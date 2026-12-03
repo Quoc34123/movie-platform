@@ -46,26 +46,6 @@ jobs:
       run:
         working-directory: backend
 
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_DB: movie_platform
-          POSTGRES_USER: movie_user
-          POSTGRES_PASSWORD: local_dev_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U movie_user -d movie_platform"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-
     steps:
       - uses: actions/checkout@v4
 
@@ -81,3 +61,34 @@ jobs:
 
       - name: Test and Build
         run: ./mvnw -B clean verify
+
+  containers:
+    name: Container smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify proxy follows changing API addresses
+        shell: pwsh
+        run: ./tests/resilience/Test-ProxyDns.ps1
+      - name: Start full local stack
+        run: docker compose --env-file .env.example up -d --build --wait --wait-timeout 300
+      - name: Verify frontend, API and private operations endpoints
+        run: |
+          curl --fail --retry 5 --retry-delay 2 http://localhost:8080/ > /dev/null
+          curl --fail http://localhost:8080/api/v1/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/health)" = "404"
+      - name: Verify worker dispatch
+        run: |
+          docker compose --env-file .env.example --profile tools run --rm seed
+          for attempt in $(seq 1 30); do
+            status=$(docker compose --env-file .env.example exec -T postgres psql -U movie_user -d movie_platform -tAc "SELECT status FROM platform_jobs WHERE deduplication_key = 'foundation-seed-v1'")
+            if [ "$status" = "succeeded" ]; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Logs on failure
+        if: failure()
+        run: docker compose --env-file .env.example logs --no-color --tail 80
+      - name: Stop stack
+        if: always()
+        run: docker compose --env-file .env.example down -v

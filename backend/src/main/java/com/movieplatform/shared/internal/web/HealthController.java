@@ -1,5 +1,5 @@
 
-package com.movieplatform.shared;
+package com.movieplatform.shared.internal.web;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
