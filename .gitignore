@@ -1,0 +1,49 @@
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Java / Maven
+**/target/
+*.class
+
+# Node / React
+**/node_modules/
+**/dist/
+**/coverage/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Logs
+*.log
+logs/
+
+# Local storage
+data/
+uploads/
+media-output/
+
+# Video files
+*.mp4
+*.mkv
+*.avi
+*.ts
+*.m3u8
+
+# TypeScript source files must remain tracked
+!**/*.ts
+
+# Operating system
+.DS_Store
+Thumbs.db

@@ -1,0 +1,14 @@
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:movie_platform}
+    username: ${POSTGRES_USER:movie_user}
+    password: ${POSTGRES_PASSWORD:local_dev_password}
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  jpa:
+    show-sql: true
