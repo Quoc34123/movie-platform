@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/profiles'
+order: 5000
+headers:
+  Authorization: 'Bearer {{profile_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Only the first owned profile is listed', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.have.length(1); pm.expect(pm.response.json()[0].name).to.equal('First'); pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store'); });

@@ -1,0 +1,18 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/profiles'
+order: 6000
+headers:
+  Authorization: 'Bearer {{profile_access}}'
+  X-CSRF-TOKEN: '{{profile_csrf}}'
+  Cookie: '{{profile_csrf_cookie}}'
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"name":" Cinema "}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Create trims name and returns a private resource', () => { pm.response.to.have.status(201); const b=pm.response.json(); pm.expect(b.name).to.equal('Cinema'); pm.expect(pm.response.headers.get('Location')).to.include('/api/v1/profiles/'); pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store'); });
+      pm.collectionVariables.set('profile_created', pm.response.json().id);

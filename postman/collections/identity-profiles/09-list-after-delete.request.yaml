@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/profiles'
+order: 9000
+headers:
+  Authorization: 'Bearer {{profile_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('First profile remains after deletion', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.have.length(1); pm.expect(pm.response.json()[0].name).to.equal('First'); });

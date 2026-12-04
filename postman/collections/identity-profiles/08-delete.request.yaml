@@ -1,0 +1,12 @@
+$kind: http-request
+method: DELETE
+url: '{{base_url}}/api/v1/profiles/{{profile_created}}'
+order: 8000
+headers:
+  Authorization: 'Bearer {{profile_access}}'
+  X-CSRF-TOKEN: '{{profile_csrf}}'
+  Cookie: '{{profile_csrf_cookie}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Deleting second profile keeps the first', () => { pm.response.to.have.status(204); });

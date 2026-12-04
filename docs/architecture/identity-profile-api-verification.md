@@ -1,0 +1,11 @@
+# Identity profile API verification
+
+Phase 03 exposes the existing `IdentityProfiles` facade through four bearer-protected HTTP operations. The validated JWT subject selects the account; neither path nor request body can select another account. PostgreSQL account-row locking in the facade serializes create/delete, so two API instances observe the same one-to-three limit. Profile IDs outside the account return the same 404 as absent IDs. Invalid names, a fourth profile and deletion of the last profile return sanitized 400 errors. All profile responses use `Cache-Control: no-store`; unsafe methods require the existing masked CSRF cookie/header handshake.
+
+The authoritative contract is OpenAPI 1.3 at `backend/src/main/resources/static/api/v1/openapi.json`. `postman/collections/identity-profiles` is a reusable nine-request real-proxy flow. The isolated operations smoke runs it through Nginx and both API instances. The authentication frontend remains future Phase 03 work; Activity has no owned data yet to cascade on profile deletion.
+
+Test-first evidence: before the adapter, two HTTP tests failed because authenticated `GET /api/v1/profiles` returned 404. After adding the adapter and private cache rule, the HTTP tests and seven existing facade tests passed. The facade suite includes ten simultaneous creates from an account with two profiles, with exactly one success, plus competing deletes that retain one profile. The HTTP tests cover missing bearer, missing CSRF, invalid names, cross-account rename/delete denial, one-to-three limits, resource location and private responses.
+
+Local `mvnw.cmd -B clean verify` passed: **72 tests, zero failures/errors/skips**. OpenAPI syntax lint and the nine-request Postman collection lint passed without issues; PowerShell smoke-script syntax parsed. The isolated CI runtime flow remains the final real-proxy gate. Local full-stack smoke is avoided on this memory-constrained host; CI runs it in its own Docker project and uploads the assertion logs.
+
+The first real-proxy smoke attempt authenticated and listed a profile, then returned 403 on create/rename/delete. The saved collection now carries the CSRF cookie from the bootstrap response explicitly on these bearer writes; its masked header token is kept in the same in-memory collection scope. No cookie or token value is written to the verification record.

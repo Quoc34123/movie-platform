@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.2.0",
-    "description": "Foundation, Identity authentication, queued verification and password recovery. Catalog, billing, playback and frontend auth remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Auth responses are no-store. Get a CSRF cookie/token before POST, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only. Unverified accounts may log in; this grants no verified or Premium entitlement."
+    "version": "1.3.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery and owned profile CRUD. Catalog, billing, playback and frontend auth remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only. Unverified accounts may log in; this grants no verified or Premium entitlement."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
@@ -59,7 +59,7 @@
     }},
     "/api/v1/auth/register": {"post": {
       "operationId": "registerViewer", "summary": "Request an unverified viewer account", "security": [],
-      "description": "New and existing valid emails receive identical 202 bodies. Only VIEWER/unverified is created, with first profile atomically. 400 invalid input; 403 CSRF; 429 IP/account limit; 503 Redis unavailable. Role/verification inputs cannot grant privileges. Email delivery is not implemented yet.",
+      "description": "New and existing valid emails receive identical 202 bodies. Only VIEWER/unverified is created, with first profile and queued verification atomically. 400 invalid input; 403 CSRF; 429 IP/account limit; 503 Redis unavailable. Role/verification inputs cannot grant privileges.",
       "parameters": [{"$ref": "#/components/parameters/CsrfToken"}],
       "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Registration"}}}},
       "responses": {"202": {"description": "Generic registration acknowledgement", "content": {"application/json": {"schema": {"type": "object", "required": ["message"], "properties": {"message": {"const": "The registration request has been processed."}}}}}}, "default": {"$ref": "#/components/responses/Problem"}}
@@ -96,6 +96,24 @@
         "profiles": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string"}}}}
       }}}}}, "default": {"$ref": "#/components/responses/Problem"}}
     }},
+    "/api/v1/profiles": {
+      "get": {"operationId": "listOwnedProfiles", "summary": "List profiles owned by the bearer account", "security": [{"BearerAuth": []}],
+        "responses": {"200": {"description": "Owned profiles in slot order", "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}, "content": {"application/json": {"schema": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "#/components/schemas/Profile"}}}}}, "default": {"$ref": "#/components/responses/Problem"}}},
+      "post": {"operationId": "createOwnedProfile", "summary": "Create a second or third owned profile", "security": [{"BearerAuth": []}],
+        "description": "Account is selected from the validated JWT subject. Account row locking enforces three profiles even across two API instances. 400 for invalid name or full account; 401 for absent/revoked bearer; 403 for missing CSRF.",
+        "parameters": [{"$ref": "#/components/parameters/CsrfToken"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProfileName"}}}},
+        "responses": {"201": {"description": "Profile created", "headers": {"Location": {"schema": {"type": "string"}}, "Cache-Control": {"schema": {"const": "no-store"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Profile"}}}}, "default": {"$ref": "#/components/responses/Problem"}}}
+    },
+    "/api/v1/profiles/{profileId}": {
+      "parameters": [{"name": "profileId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "patch": {"operationId": "renameOwnedProfile", "summary": "Rename an owned profile", "security": [{"BearerAuth": []}],
+        "description": "Foreign and absent profile IDs both return 404. Invalid name returns 400.",
+        "parameters": [{"$ref": "#/components/parameters/CsrfToken"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProfileName"}}}},
+        "responses": {"200": {"description": "Profile renamed", "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Profile"}}}}, "default": {"$ref": "#/components/responses/Problem"}}},
+      "delete": {"operationId": "deleteOwnedProfile", "summary": "Delete an owned profile while retaining at least one", "security": [{"BearerAuth": []}],
+        "description": "Foreign and absent profile IDs both return 404; deleting the last profile returns 400. Existing owned activity will cascade when that module is implemented.",
+        "parameters": [{"$ref": "#/components/parameters/CsrfToken"}], "responses": {"204": {"description": "Profile deleted", "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}}, "default": {"$ref": "#/components/responses/Problem"}}}
+    },
     "/api/v1/openapi.json": {
       "get": {
         "operationId": "getOpenApiContract",
@@ -139,6 +157,8 @@
       }
     },
     "schemas": {
+      "Profile": {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string", "maxLength": 200}}},
+      "ProfileName": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "maxLength": 200, "description": "Trimmed nonblank, at most 50 Unicode code points, no control characters"}}},
       "EmailRequest": {"type": "object", "required": ["email"], "properties": {"email": {"type": "string", "maxLength": 300, "description": "Trimmed/lowercase ASCII email, normalized length at most 254"}}},
       "EmailToken": {"type": "object", "required": ["token"], "properties": {"token": {"type": "string", "writeOnly": true, "maxLength": 43}}},
       "Credentials": {"type": "object", "required": ["email", "password"], "properties": {"email": {"type": "string", "maxLength": 300}, "password": {"type": "string", "format": "password", "writeOnly": true, "maxLength": 72, "description": "At least 12 Unicode code points, at most 72 UTF-8 bytes; no NUL/unpaired surrogates"}}},
