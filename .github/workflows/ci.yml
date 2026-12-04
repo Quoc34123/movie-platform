@@ -83,6 +83,9 @@ jobs:
           postman spec lint backend/src/main/resources/static/api/v1/openapi.json --issueType=syntax --no-report-events
           postman collection lint postman/collections/foundation -f warning
           postman environment lint postman/environments/local.environment.yaml
+      - name: Verify legal sample integrity, privacy and repeatability
+        shell: pwsh
+        run: ./tests/resilience/Test-LegalSampleSeed.ps1
       - name: Verify isolated runtime, API contract and monitoring
         shell: pwsh
         run: ./tests/resilience/Test-FoundationOperations.ps1

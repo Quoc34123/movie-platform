@@ -30,6 +30,9 @@ function Assert-Condition([bool]$Condition, [string]$Message) {
 }
 
 try {
+    if (-not (Test-Path (Join-Path $repoRoot 'scripts/Seed-Local.ps1'))) {
+        throw 'Local sample orchestration has not been implemented'
+    }
     New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
     $outputPath = (Resolve-Path $OutputDirectory).Path
     $backendImage = "$projectName-backend`:local"
@@ -109,7 +112,27 @@ services:
         Assert-Condition ($LASTEXITCODE -eq 0 -and $status -eq '404') "Operational path exposed: $path ($status)"
     }
 
-    Invoke-Compose --profile tools run --rm seed *> (Join-Path $outputPath 'seed.log')
+    $seedArguments = @{ ComposeArguments = $script:composeArguments;
+        CacheDirectory = (Join-Path $outputPath 'sample-cache');
+        OutputDirectory = (Join-Path $outputPath 'sample-seed') }
+    $badSeedArguments = $seedArguments.Clone()
+    $badSeedArguments.CacheDirectory = Join-Path $outputPath 'invalid-sample-cache'
+    New-Item -ItemType Directory -Force $badSeedArguments.CacheDirectory | Out-Null
+    [IO.File]::WriteAllText((Join-Path $badSeedArguments.CacheDirectory 'sintel_trailer-480p.mp4'), 'invalid source')
+    $seedFailure = $null
+    try { & (Join-Path $repoRoot 'scripts/Seed-Local.ps1') @badSeedArguments | Out-Null }
+    catch { $seedFailure = $_.Exception.Message }
+    Assert-Condition ($seedFailure -match 'checksum') 'Bad sample cache must fail before job seeding'
+    $jobsBeforeSeed = Invoke-Compose exec -T postgres psql -U movie_user -d movie_platform -tAc `
+        "SELECT count(*) FROM platform_jobs WHERE deduplication_key = 'foundation-seed-v1'"
+    Assert-Condition (($jobsBeforeSeed -join '').Trim() -eq '0') 'Failed media validation enqueued a job'
+    $firstSeed = & (Join-Path $repoRoot 'scripts/Seed-Local.ps1') @seedArguments
+    $secondSeed = & (Join-Path $repoRoot 'scripts/Seed-Local.ps1') @seedArguments
+    Assert-Condition ($firstSeed.created -eq 2 -and $secondSeed.created -eq 0 -and $secondSeed.unchanged -eq 2) 'Sample seed must be repeatable'
+    Assert-Condition ($firstSeed.videoLastModified -eq $secondSeed.videoLastModified -and
+        $firstSeed.manifestLastModified -eq $secondSeed.manifestLastModified) 'Sample seed rewrote an object'
+    Assert-Condition $secondSeed.anonymousReadBlocked 'Sample objects must remain private'
+    $firstSeed, $secondSeed | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $outputPath 'sample-seed-results.json')
     $jobSucceeded = $false
     for ($attempt = 0; $attempt -lt 30; $attempt++) {
         $jobStatus = Invoke-Compose exec -T postgres psql -U movie_user -d movie_platform -tAc `
@@ -118,6 +141,9 @@ services:
         Start-Sleep -Seconds 1
     }
     Assert-Condition $jobSucceeded 'Sample job did not succeed'
+    $jobCount = Invoke-Compose exec -T postgres psql -U movie_user -d movie_platform -tAc `
+        "SELECT count(*) FROM platform_jobs WHERE deduplication_key = 'foundation-seed-v1'"
+    Assert-Condition (($jobCount -join '').Trim() -eq '1') 'Repeated seed must create only one no-op job'
 
     Write-Host 'Checking both Prometheus scrape targets and the provisioned Grafana dashboard'
     $targetsReady = $false
