@@ -146,7 +146,8 @@ services:
     $requestId = 'smoke-' + [guid]::NewGuid().ToString('N')
     $response = Invoke-WebRequest "$baseUrl/api/v1/health?token=never-log-this" `
         -Headers @{ 'X-Request-ID' = $requestId } -UseBasicParsing
-    Assert-Condition ($response.Headers['X-Request-ID'] -eq $requestId) 'Correlation header changed'
+    $correlationHeaders = @($response.Headers['X-Request-ID'])
+    Assert-Condition ($correlationHeaders.Count -eq 1 -and $correlationHeaders[0] -ceq $requestId) 'Correlation header changed'
     $apiLogs = Invoke-Compose logs --no-color --no-log-prefix api-1 api-2
     $requestLog = @($apiLogs | ForEach-Object {
         try {
