@@ -102,6 +102,7 @@ jobs:
           postman collection lint postman/collections/identity-auth-outage -f warning
           postman collection lint postman/collections/identity-email -f warning
           postman collection lint postman/collections/identity-profiles -f warning
+          postman collection lint postman/collections/catalog-core -f warning
           postman environment lint postman/environments/local.environment.yaml
       - name: Verify legal sample integrity, privacy and repeatability
         shell: pwsh

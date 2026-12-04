@@ -146,6 +146,13 @@ services:
         ForEach-Object { $_.ToString() } | Set-Content (Join-Path $outputPath 'identity-profiles-postman.log')
     $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { throw 'Identity profile assertions failed; inspect identity-profiles-postman.log' }
+    Write-Host 'Checking Catalog public reads and admin denial through the real Nginx proxy'
+    $ErrorActionPreference = 'Continue'
+    & postman collection run postman/collections/catalog-core --env-var "base_url=$baseUrl" `
+        --no-report-events 2>&1 |
+        ForEach-Object { $_.ToString() } | Set-Content (Join-Path $outputPath 'catalog-core-postman.log')
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -ne 0) { throw 'Catalog contract assertions failed; inspect catalog-core-postman.log' }
     # Keep a separate live session in memory to prove logout actually revokes during the outage.
     $outageCsrf = Invoke-RestMethod "$baseUrl/api/v1/auth/csrf" -SessionVariable outageSession
     $outageCredentials = @{ email = ('outage-' + [guid]::NewGuid().ToString('N') + '@example.com');

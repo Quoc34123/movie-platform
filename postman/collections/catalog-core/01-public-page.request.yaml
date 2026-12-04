@@ -1,0 +1,15 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/movies?limit=20'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Public catalog page is bounded and cacheable', () => {
+        pm.response.to.have.status(200);
+        const page = pm.response.json();
+        pm.expect(page.items).to.be.an('array');
+        pm.expect(page.items.length).to.be.at.most(20);
+        page.items.forEach(movie => pm.expect(movie.published).to.equal(true));
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('public, max-age=60');
+      });

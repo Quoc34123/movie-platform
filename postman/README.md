@@ -25,3 +25,7 @@ The isolated `tests/resilience/Test-FoundationOperations.ps1` runs this collecti
 `identity-email` adds five saved requests/assertions for CSRF, generic forgot/resend and invalid verification/reset tokens. Run/lint it with the same commands and target override. The operations script also stops only its own Mailpit, verifies registration and a retryable email job survive SMTP failure, restores Mailpit, reads the captured token in memory, confirms email, resets the password, denies reused tokens/old bearer/old password and logs in with the replacement password. It writes only a pass summary, never credentials, token values or mail bodies. The test-only Mailpit API uses a temporary loopback port; it is not a viewer-facing application API or cloud provider test.
 
 `identity-profiles` records the real CSRF/register/login handshake, then lists, creates, renames and deletes an owned profile through the proxy. Its nine requests assert the first profile remains, name trimming, private cache headers and resource location. Cross-account denial, the one-to-three rule and ten-way concurrent creation are exercised by backend integration tests.
+
+## Catalog core
+
+The `catalog-core` collection checks the public published-movie page, missing-detail problem, and admin authentication. It runs without an admin credential against the local Compose stack. Admin write/role/CSRF and transactional behavior are covered by `CatalogApiTests` using a test-only admin account.
