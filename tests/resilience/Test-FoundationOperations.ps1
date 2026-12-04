@@ -186,7 +186,7 @@ services:
         $emailFailed = $false
         for ($attempt = 0; $attempt -lt 15; $attempt++) {
             $failed = Invoke-Compose exec -T postgres psql -U movie_user -d movie_platform -tAc `
-                "SELECT count(*) FROM platform_jobs WHERE type='identity.email' AND attempts>0 AND status IN ('queued','processing') AND payload->>'tokenId' IN (SELECT t.id::text FROM identity_email_tokens t JOIN identity_accounts a ON a.id=t.account_id WHERE a.email='$mailEmail')"
+                "SELECT count(*) FROM platform_jobs WHERE type='identity.email' AND attempts>0 AND status='queued' AND payload->>'tokenId' IN (SELECT t.id::text FROM identity_email_tokens t JOIN identity_accounts a ON a.id=t.account_id WHERE a.email='$mailEmail')"
             if (($failed -join '').Trim() -eq '1') { $emailFailed = $true; break }
             Start-Sleep -Seconds 1
         }
