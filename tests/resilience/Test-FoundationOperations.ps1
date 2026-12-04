@@ -29,6 +29,34 @@ function Assert-Condition([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw $Message }
 }
 
+function Invoke-EmailPost([string]$Path, [hashtable]$Body, $Session) {
+    $csrf = Invoke-RestMethod "$baseUrl/api/v1/auth/csrf" -WebSession $Session
+    Invoke-RestMethod "$baseUrl/api/v1/auth/$Path" -Method Post -WebSession $Session `
+        -Headers @{ 'X-CSRF-TOKEN' = $csrf.token } -ContentType 'application/json' -Body ($Body | ConvertTo-Json)
+}
+
+function Assert-HttpFailure([int]$Expected, [scriptblock]$Action) {
+    $actual = 0
+    try { $null = & $Action }
+    catch { if ($_.Exception.Response) { $actual = [int]$_.Exception.Response.StatusCode } else { throw } }
+    Assert-Condition ($actual -eq $Expected) "Expected HTTP $Expected, received $actual"
+}
+
+function Wait-EmailToken([string]$Recipient, [string]$Subject) {
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        $mail = Invoke-RestMethod "http://127.0.0.1:$mailpitPort/api/v1/messages?limit=100"
+        $message = $mail.messages | Where-Object { $_.Subject -eq $Subject -and @($_.To | Where-Object Address -eq $Recipient).Count -gt 0 } | Select-Object -First 1
+        if ($message) {
+            $detail = Invoke-RestMethod "http://127.0.0.1:$mailpitPort/api/v1/message/$($message.ID)"
+            $match = [regex]::Match($detail.Text, '#token=([A-Za-z0-9_-]{43})(?:\s|$)')
+            Assert-Condition $match.Success 'Email has no valid single-use fragment token'
+            return $match.Groups[1].Value
+        }
+        Start-Sleep -Seconds 1
+    }
+    throw 'Worker email was not captured within thirty attempts'
+}
+
 try {
     if (-not (Test-Path (Join-Path $repoRoot 'scripts/Seed-Local.ps1'))) {
         throw 'Local sample orchestration has not been implemented'
@@ -53,6 +81,7 @@ try {
     $webPort = Get-FreePort
     $prometheusPort = Get-FreePort
     $grafanaPort = Get-FreePort
+    $mailpitPort = Get-FreePort
     $grafanaPassword = [guid]::NewGuid().ToString('N')
     $overrideFile = Join-Path $outputPath "$projectName.override.yml"
     @"
@@ -73,7 +102,7 @@ services:
   minio:
     ports: !override []
   mailpit:
-    ports: !override []
+    ports: !override ["127.0.0.1:${mailpitPort}:8025"]
   prometheus:
     ports: !override ["127.0.0.1:${prometheusPort}:9090"]
   grafana:
@@ -141,6 +170,46 @@ services:
     } finally {
         Invoke-Compose up -d --wait --wait-timeout 60 redis *> (Join-Path $outputPath 'redis-recovery.log')
     }
+    Write-Host 'Checking email API contract and SMTP outage/recovery with the real worker'
+    $ErrorActionPreference = 'Continue'
+    & postman collection run postman/collections/identity-email --env-var "base_url=$baseUrl" --no-report-events 2>&1 |
+        ForEach-Object { $_.ToString() } | Set-Content (Join-Path $outputPath 'identity-email-postman.log')
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -ne 0) { throw 'Identity email contract assertions failed' }
+    $mailSession = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    $mailEmail = 'mail-' + [guid]::NewGuid().ToString('N') + '@example.com'
+    $mailPassword = 'Test-only-' + [guid]::NewGuid().ToString('N')
+    $replacementPassword = 'Reset-only-' + [guid]::NewGuid().ToString('N')
+    Invoke-Compose stop mailpit *> (Join-Path $outputPath 'email-outage.log')
+    try {
+        $null = Invoke-EmailPost 'register' @{ email = $mailEmail; password = $mailPassword; name = 'Email Viewer' } $mailSession
+        $emailFailed = $false
+        for ($attempt = 0; $attempt -lt 15; $attempt++) {
+            $failed = Invoke-Compose exec -T postgres psql -U movie_user -d movie_platform -tAc `
+                "SELECT count(*) FROM platform_jobs WHERE type='identity.email' AND attempts>0 AND status IN ('queued','processing') AND payload->>'tokenId' IN (SELECT t.id::text FROM identity_email_tokens t JOIN identity_accounts a ON a.id=t.account_id WHERE a.email='$mailEmail')"
+            if (($failed -join '').Trim() -eq '1') { $emailFailed = $true; break }
+            Start-Sleep -Seconds 1
+        }
+        Assert-Condition $emailFailed 'Registration did not retain a retryable email job during SMTP failure'
+    } finally {
+        Invoke-Compose up -d --wait --wait-timeout 60 mailpit *> (Join-Path $outputPath 'email-recovery.log')
+    }
+    $verification = Wait-EmailToken $mailEmail 'Verify your email'
+    $null = Invoke-EmailPost 'verification/confirm' @{ token = $verification } $mailSession
+    Assert-HttpFailure 400 { Invoke-EmailPost 'verification/confirm' @{ token = $verification } $mailSession }
+    $mailGrant = Invoke-EmailPost 'login' @{ email = $mailEmail; password = $mailPassword } $mailSession
+    $mailMe = Invoke-RestMethod "$baseUrl/api/v1/auth/me" -Headers @{ Authorization = "Bearer $($mailGrant.accessToken)" }
+    Assert-Condition ($mailMe.emailVerified -eq $true) 'Email confirmation did not verify the owned account'
+    $null = Invoke-EmailPost 'password/forgot' @{ email = $mailEmail } $mailSession
+    $reset = Wait-EmailToken $mailEmail 'Reset your password'
+    $null = Invoke-EmailPost 'password/reset' @{ token = $reset; password = $replacementPassword } $mailSession
+    Assert-HttpFailure 400 { Invoke-EmailPost 'password/reset' @{ token = $reset; password = $replacementPassword } $mailSession }
+    Assert-HttpFailure 401 { Invoke-RestMethod "$baseUrl/api/v1/auth/me" -Headers @{ Authorization = "Bearer $($mailGrant.accessToken)" } }
+    Assert-HttpFailure 401 { Invoke-EmailPost 'login' @{ email = $mailEmail; password = $mailPassword } $mailSession }
+    $newGrant = Invoke-EmailPost 'login' @{ email = $mailEmail; password = $replacementPassword } $mailSession
+    Assert-Condition ($newGrant.tokenType -eq 'Bearer') 'Replacement password did not authenticate'
+    'PASS: SMTP failure kept registration/job; worker retry delivered verification; confirmation/reset single-use; old JWT/password denied; replacement login succeeded.' |
+        Set-Content (Join-Path $outputPath 'identity-email-flow.log')
     $curlCommand = Get-Command curl.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $curlCommand) { $curlCommand = Get-Command curl -CommandType Application | Select-Object -First 1 }
     $nullDevice = if ($env:OS -eq 'Windows_NT') { 'NUL' } else { '/dev/null' }
