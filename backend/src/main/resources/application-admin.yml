@@ -1,0 +1,16 @@
+spring:
+  main:
+    web-application-type: none
+    banner-mode: "off"
+  datasource:
+    url: jdbc:postgresql://localhost:${MOVIE_POSTGRES_PORT:5432}/${POSTGRES_DB:movie_platform}
+    username: ${POSTGRES_USER:movie_user}
+    password: ${POSTGRES_PASSWORD:local_dev_password}
+    hikari:
+      maximum-pool-size: 2
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    root: "OFF"

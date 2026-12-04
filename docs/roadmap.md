@@ -36,6 +36,8 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 
 ## Phase 03 — Identity and authentication
 
+- [x] Prerequisite account/profile data foundation: atomic viewer + first profile, BCrypt, CLI-only admin provisioning, owned profile facade and PostgreSQL concurrency rules. See [Identity evidence](architecture/identity-foundation-verification.md). No Identity HTTP endpoints or login UI are exposed yet.
+
 - [ ] Register/login/logout; BCrypt or Argon2id; Viewer/Admin; CLI-only admin creation.
 - [ ] About ten-minute JWT access tokens; HttpOnly refresh cookies, rotation/reuse detection, logout all devices and CSRF protection.
 - [ ] IP/account rate limits and enumeration-resistant responses; account plus first profile in one transaction.
