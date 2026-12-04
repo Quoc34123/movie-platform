@@ -139,7 +139,8 @@ try {
             $put = Invoke-SeedS3 -AwsArguments @('s3api', 'put-object', '--bucket', $script:manifest.bucket,
                 '--key', $object.Key, '--body', $object.Body, '--content-type', $object.ContentType,
                 '--checksum-algorithm', 'SHA256', '--checksum-sha256', $object.Integrity.ChecksumSHA256,
-                '--if-none-match', '*') -MissingCodes @('PreconditionFailed', '412')
+                # Keep the wildcard attached to its option: Unix native argument passing expands a bare '*'.
+                '--if-none-match=*') -MissingCodes @('PreconditionFailed', '412')
             if ($put.MissingCode) { $unchanged++ } else { $created++ }
         } else { $unchanged++ }
         $object.Head = Get-SeedObject $object.Key
