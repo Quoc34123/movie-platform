@@ -43,7 +43,7 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 - [x] Shared Redis IP/account rate limits and generic registration/login errors; account plus first profile in one transaction. Timing protection remains bonus scope.
 - [x] Backend queued email verification/resend (24 hours), forgot/reset (30 minutes); hashed one-use tokens and encrypted reference-only delivery; password reset atomically revokes sessions. SMTP retry/duplicate limits and evidence in [email verification record](architecture/identity-email-verification.md). Production provider and frontend screens remain separate work.
 - [x] Backend profile CRUD with JWT ownership and minimum one/maximum three; ten concurrent creates from two profiles allow exactly one success. See [profile API verification](architecture/identity-profile-api-verification.md). Frontend profile screens remain separate work.
-- [ ] Login, Register, Verify, Reset, Profile and Settings frontend; expiry/reuse/escalation/rate-limit/email-failure tests.
+- [x] Login, Register, Verify, Reset, Profile and Settings frontend, including CSRF/refresh and fragment-token handling; see [frontend verification](architecture/identity-frontend-verification.md). Backend expiry/reuse/escalation/rate-limit/email-failure evidence remains in the linked Identity records above.
 
 ## Phase 04 — Catalog and search
 

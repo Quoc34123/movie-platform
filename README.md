@@ -127,13 +127,15 @@ Access tokens last at most ten minutes. Refresh cookies are HttpOnly and SameSit
 
 `.env.example` contains a public development signing key and disables Secure cookies for local HTTP. Production must supply a private random `MOVIE_JWT_SECRET` of at least 32 UTF-8 bytes and `MOVIE_AUTH_COOKIE_SECURE=true` over HTTPS; secure cookies use the `__Host-` prefix. Do not deploy the example key. API startup rejects missing/short keys; worker/admin non-web processes do not need this setting. Nginx overwrites forwarded client addresses; Cloudflare real-client-IP trust must be configured during production deployment.
 
-Redis shares fixed-window limits across APIs: 60 attempts per IP and five per normalized account email in sixty seconds for register/login/resend/forgot (refresh/confirm/reset use the IP limit). Redis failure returns 503 for these operations; logout and logout-all still revoke sessions using PostgreSQL. Duplicate registration uses the same acknowledgement as a new account. Accounts are created as unverified Viewers; the authentication frontend remains subsequent work. See [authentication verification](docs/architecture/identity-auth-verification.md).
+Redis shares fixed-window limits across APIs: 60 attempts per IP and five per normalized account email in sixty seconds for register/login/resend/forgot (refresh/confirm/reset use the IP limit). Redis failure returns 503 for these operations; logout and logout-all still revoke sessions using PostgreSQL. Duplicate registration uses the same acknowledgement as a new account. Accounts are created as unverified Viewers. See [authentication verification](docs/architecture/identity-auth-verification.md).
 
 Authenticated users manage their own profiles at `GET/POST /api/v1/profiles` and `PATCH/DELETE /api/v1/profiles/{profileId}`. Send the access token in `Authorization: Bearer …`; POST, PATCH and DELETE also need a fresh CSRF cookie/token pair. The API takes the account ID from the validated bearer token and returns 404 for absent or foreign profile IDs. It keeps one to three profiles per account, trims valid names, returns 201 with `Location` on create and uses `Cache-Control: no-store` for every response. See the [profile API contract](backend/src/main/resources/static/api/v1/openapi.json) and [verification record](docs/architecture/identity-profile-api-verification.md).
 
 Registration now queues verification mail in the same transaction. The worker sends it to local Mailpit; an SMTP failure leaves the account created and the job retryable. `/api/v1/auth/verification/resend` and `/password/forgot` accept `{email}` with generic 202 acknowledgements. `/verification/confirm` accepts `{token}`; `/password/reset` accepts `{token,password}`. All require the same CSRF handshake. Tokens expire after 24 hours / 30 minutes respectively and can be consumed once. Resend replaces the previous token of its purpose. Reset atomically changes the password, revokes all sessions and invalidates outstanding email tokens; it does not verify email or log in. Bootstrap CSRF again after reset.
 
-Open Mailpit at http://localhost:8025 to inspect local messages. Links use the configured `MOVIE_PUBLIC_URL` and URL fragments, ready for future `/verify` and `/reset` screens; those frontend screens are not implemented yet. For current backend testing, read the fragment token and POST it as JSON using the contract. Never log tokens or place them in query strings.
+Open Mailpit at http://localhost:8025 to inspect local messages. Links use the configured `MOVIE_PUBLIC_URL` and URL fragments, which the frontend `/verify` and `/reset` screens consume and remove from browser history. Never log tokens or place them in query strings.
+
+The frontend now provides Register, Login, Verify, Reset, Profiles and Settings. Access tokens stay in browser memory; the HttpOnly refresh cookie restores a session after reload. The UI fetches a masked CSRF token before mutations and reacquires it after login. Profile management enforces the server's one-to-three profile rules and shows safe English API errors. Catalog and playback remain future phases. See [frontend verification](docs/architecture/identity-frontend-verification.md).
 
 Set `MOVIE_EMAIL_TOKEN_KEY` to a base64-encoded random 32-byte key shared by API and worker. `.env.example` and local/test profiles contain a public fixture only. Jobs contain UUID references; delivery secrets are AES-GCM encrypted and removed after completion/invalidation. Drain or migrate pending deliveries before rotating this key. SMTP sender/timeouts use `MOVIE_EMAIL_FROM`, `MOVIE_SMTP_HOST`, `MOVIE_SMTP_SERVER_PORT` and optional username/password/auth/STARTTLS settings; Compose defaults to its private Mailpit. Production email/provider/TLS setup is future deployment work. Delivery is at least once: a crash after SMTP acceptance can still duplicate a message. See [email verification evidence and limits](docs/architecture/identity-email-verification.md).
 
@@ -150,6 +152,7 @@ Docker must be running for integration tests. Testcontainers owns isolated Postg
 cd frontend
 npm ci
 npm run lint
+npm test
 npm run build
 ```
 

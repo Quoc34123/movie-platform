@@ -3,7 +3,7 @@
   "info": {
     "title": "Movie Platform API",
     "version": "1.3.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery and owned profile CRUD. Catalog, billing, playback and frontend auth remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only. Unverified accounts may log in; this grants no verified or Premium entitlement."
+    "description": "Foundation, Identity authentication, queued verification, password recovery and owned profile CRUD. Catalog, billing and playback remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only. Unverified accounts may log in; this grants no verified or Premium entitlement."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
