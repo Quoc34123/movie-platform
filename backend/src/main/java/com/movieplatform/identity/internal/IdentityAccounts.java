@@ -3,6 +3,7 @@ package com.movieplatform.identity.internal;
 import com.movieplatform.identity.IdentityRuleViolation;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -16,13 +17,15 @@ class IdentityAccounts {
     private final IdentityPasswords passwords;
     private final IdentityInput input;
     private final TransactionTemplate transactions;
+    private final IdentityEmails emails;
 
     IdentityAccounts(JdbcTemplate jdbc, IdentityPasswords passwords, IdentityInput input,
-                     PlatformTransactionManager manager) {
+                     PlatformTransactionManager manager, @Lazy IdentityEmails emails) {
         this.jdbc = jdbc;
         this.passwords = passwords;
         this.input = input;
         this.transactions = new TransactionTemplate(manager);
+        this.emails = emails;
     }
 
     UUID createViewer(String email, String password, String name) {
@@ -49,6 +52,7 @@ class IdentityAccounts {
                     profileId, id, name);
             jdbc.update("INSERT INTO identity_audit_log (id, account_id, profile_id, event) VALUES (?, ?, ?, ?)",
                     UUID.randomUUID(), id, profileId, role.equals("ADMIN") ? "ADMIN_CREATED" : "ACCOUNT_CREATED");
+            if (role.equals("VIEWER")) emails.issue(id, "VERIFY");
             return id;
         });
     }

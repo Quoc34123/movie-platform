@@ -13,6 +13,10 @@ x-backend: &backend
     DATABASE_USER: ${POSTGRES_USER:-movie_user}
     DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
     REDIS_HOST: redis
+    MOVIE_EMAIL_TOKEN_KEY: ${MOVIE_EMAIL_TOKEN_KEY:?Set MOVIE_EMAIL_TOKEN_KEY using .env.example for local development}
+    MOVIE_PUBLIC_URL: ${MOVIE_PUBLIC_URL:-http://localhost:8080}
+    MOVIE_EMAIL_FROM: ${MOVIE_EMAIL_FROM:-no-reply@movie.local}
+    MOVIE_SMTP_HOST: mailpit
     MOVIE_JWT_SECRET: ${MOVIE_JWT_SECRET:?Set MOVIE_JWT_SECRET using .env.example for local development}
     MOVIE_AUTH_COOKIE_SECURE: ${MOVIE_AUTH_COOKIE_SECURE:-true}
     JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65
