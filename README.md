@@ -68,7 +68,7 @@ The command verifies and stores the original **Sintel 480p trailer** and a JSON 
 
 The first run downloads 4.4 MB from Blender over HTTPS and checks the pinned size/SHA-256 before any storage write. Verified bytes and attribution are cached under ignored `.artifacts/legal-samples/`; later runs use that cache. A bad cache, conflicting object, existing bucket policy, authentication failure or anonymous access fails the command. The seed never overwrites existing content or changes a bucket policy. If SQL seeding fails after storage succeeds, rerun the command; verified objects are retained. Storage and SQL are not a distributed transaction.
 
-The tool uses a digest-pinned official AWS CLI container, local Compose credentials and the fixed `http://minio:9000` endpoint. It does not contact AWS or R2. Reports are in `.artifacts/legal-sample-seed/`. The previous SQL-only command remains available as `docker compose --profile tools run --rm seed`.
+The tool uses a digest-pinned official AWS CLI container, local Compose credentials and the fixed `http://minio:9000` endpoint. It does not contact AWS or R2. Reports are in `.artifacts/legal-sample-seed/` and describe the last successful run; a later failed attempt leaves those files unchanged. Always check the command exit code for the current attempt. The previous SQL-only command remains available as `docker compose --profile tools run --rm seed`.
 
 If infrastructure is already running and you prefer host development, start only dependencies with `docker compose up -d postgres redis minio mailpit`, then use the commands below. Avoid running a containerized and host application on the same HTTP port; `.env.example` lists configurable host ports.
 

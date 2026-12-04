@@ -54,3 +54,9 @@ The AWS CLI is a development tool; the existing application runtime-image scan e
 - A PowerShell wrapper provides the complete seed while preserving the old SQL command; the complete seed therefore requires that wrapper rather than the legacy SQL-only command.
 - Existing backend/frontend suites run again in remote CI because their code did not change; local verification concentrates on the new storage/orchestration behavior. This does not claim a fresh local Java/frontend test run.
 - Native PowerShell records the execution ledger because the installed Git Bash helpers previously returned no artifacts; those helper scripts are not exercised by this work.
+
+## Final review
+
+A fresh read-only review of `b3c9f66..335a816` found no confirmed Critical or Important defects. One Minor finding was retained: fixed JSON report paths preserve an earlier success after a later failed attempt. The README now explicitly defines them as last-success reports and requires checking the current command exit code. Attempt timestamps and failure reports are deferred; this does not affect failure exit codes or CI gates.
+
+The review did not independently establish legal sufficiency, hostile concurrent policy changes, execution on every platform, external image security, or future business modules. Rulings: official source/license links and attribution are recorded without claiming a legal opinion; object checks are not an atomic transaction with administrator policy edits; actual local execution is recorded above and remote CI remains a separate gate; a pinned tool image is not a claim that every third-party image is vulnerability-free; Identity, Catalog ingestion and HLS remain outside this slice.
