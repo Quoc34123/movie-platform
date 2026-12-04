@@ -1,0 +1,15 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/health'
+order: 5000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Unsafe requests without CSRF are denied consistently', () => {
+        pm.response.to.have.status(403);
+        pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(pm.response.json().code).to.equal('ACCESS_DENIED');
+        pm.expect(pm.response.json().status).to.equal(403);
+        pm.expect(pm.response.json().requestId).to.equal(pm.response.headers.get('X-Request-ID'));
+      });

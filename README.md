@@ -4,7 +4,7 @@ A full-stack movie streaming platform built with React, TypeScript, Spring Boot,
 
 ## Project Status
 
-Under development — architecture foundation. Business modules are declared and checked; authentication, payments and video processing remain upcoming work.
+Under development — Phase 02 foundation API and operations. Business modules are declared and checked; authentication, payments and video processing remain upcoming work. The [roadmap checklist](docs/roadmap.md) distinguishes implemented slices from outstanding phase acceptance.
 
 ## Architecture
 
@@ -53,6 +53,8 @@ docker compose up -d --build --wait
 
 Open http://localhost:8080. Nginx serves the frontend and balances `/api/` across two backend containers. Actuator routes are internal and blocked at the public proxy. All published local service ports bind to loopback. These files are a local stack, not a production deployment with TLS or production credentials.
 
+Prometheus at http://localhost:9090 scrapes both APIs on the unpublished management port 9091. Grafana at http://localhost:3000 loads the **Movie Platform Foundation** dashboard; use the local monitoring credentials configured in `.env`. Host development with the explicit `local` profile binds management to `127.0.0.1`. Monitoring has bounded memory and three-day/512 MB Prometheus retention. The worker remains non-web. Provisioned metrics cover API availability, request rate, latency and JVM heap; business/queue metrics and alerts remain later work.
+
 Seed and process a repeatable sample job:
 
 ```powershell
@@ -91,10 +93,14 @@ npm run dev
 | Public API health | http://localhost:8080/api/v1/health |
 | MinIO | http://localhost:9001 |
 | Mailpit | http://localhost:8025 |
+| Prometheus (local only) | http://localhost:9090 |
+| Grafana (local only) | http://localhost:3000 |
 
 ## Documentation
 
-Architecture decisions and policies are in `docs/`. ERD, business OpenAPI contracts, private HLS edge authorization, monitoring, backups and production/load evidence remain to be implemented in their roadmap phases.
+Architecture decisions and policies are in `docs/`. The [foundation OpenAPI contract](backend/src/main/resources/static/api/v1/openapi.json) is served at `/api/v1/openapi.json`; [saved Postman checks](postman/README.md) exercise the real proxy. The contract describes implemented foundation operations only. ERD, the full ADR set, business contracts, legal sample movie/video data, private HLS edge authorization, operational alerts, backups and production/load evidence remain acceptance work in the [roadmap](docs/roadmap.md).
+
+API errors use English RFC 9457 JSON with `code` and `requestId`. A valid `X-Request-ID` (1–64 ASCII letters/digits/dot/underscore/hyphen) is returned; absent/invalid IDs are replaced. Error bodies omit query parameters, rejected values and exception messages. JSON request logs correlate that ID with method, normalized route, status and duration; request bodies and authentication headers are not logged. CSRF stays enabled. Identity will replace the disabled fallback in-memory user with real authentication in Phase 03.
 
 ## Verification
 
@@ -113,6 +119,24 @@ npm run build
 ```
 
 CI also builds and starts the Compose stack, checks frontend/API/proxy access and verifies sample-job completion. Performance numbers in the project plan are targets, not measured results.
+
+Run the isolated API/monitoring smoke test (requires Postman CLI, Docker Compose 2.24.4+ and Windows PowerShell 5 or PowerShell 7):
+
+```powershell
+.\tests\resilience\Test-FoundationOperations.ps1
+```
+
+It uses a unique Compose project, fresh volumes and temporary loopback ports, runs the saved Postman assertions, checks private routing, both scrape targets, the dashboard, sample dispatch and correlated JSON logs, then removes only its own stack. Reports are kept under `.artifacts/foundation-operations/`.
+
+CI uses digest-pinned Gitleaks/Trivy images for source secrets, frontend runtime/development dependencies and actual backend/frontend runtime-image dependencies. All findings are retained; fixed High/Critical vulnerabilities fail the gate. These configured gates do not imply a remotely observed green CI run. Run the same checks locally after building the scan targets:
+
+```powershell
+docker build -t movie-platform-backend:ci backend
+docker build -t movie-platform-web:ci frontend
+.\tests\security\Test-SecurityScans.ps1 -IncludeImages
+```
+
+Reports are in `.artifacts/security/` and uploaded by CI. A scanner/network failure fails the check; it does not count as a clean scan. The source-only job scans the frontend lockfile; backend dependency evidence comes from the actual packaged Java image, avoiding a second remote resolution of Maven BOMs. See [verification evidence](docs/architecture/foundation-operations-verification.md) for results and limits.
 
 ## Content and Credits
 

@@ -6,7 +6,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S movie && adduser -S -G movie movie
+RUN apk upgrade --no-cache && addgroup -S movie && adduser -S -G movie movie
 WORKDIR /app
 COPY --from=build --chown=movie:movie /build/target/backend-0.0.1-SNAPSHOT.jar app.jar
 USER movie

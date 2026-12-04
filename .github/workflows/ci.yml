@@ -67,28 +67,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install pinned Postman CLI
+        run: npm install --global postman-cli@1.75.0
       - name: Verify proxy follows changing API addresses
         shell: pwsh
         run: ./tests/resilience/Test-ProxyDns.ps1
-      - name: Start full local stack
-        run: docker compose --env-file .env.example up -d --build --wait --wait-timeout 300
-      - name: Verify frontend, API and private operations endpoints
+      - name: Lint API contract and saved requests
         run: |
-          curl --fail --retry 5 --retry-delay 2 http://localhost:8080/ > /dev/null
-          curl --fail http://localhost:8080/api/v1/health
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/health)" = "404"
-      - name: Verify worker dispatch
+          postman spec lint backend/src/main/resources/static/api/v1/openapi.json --issueType=syntax --no-report-events
+          postman collection lint postman/collections/foundation -f warning
+          postman environment lint postman/environments/local.environment.yaml
+      - name: Verify isolated runtime, API contract and monitoring
+        shell: pwsh
+        run: ./tests/resilience/Test-FoundationOperations.ps1
+      - name: Build scan targets
         run: |
-          docker compose --env-file .env.example --profile tools run --rm seed
-          for attempt in $(seq 1 30); do
-            status=$(docker compose --env-file .env.example exec -T postgres psql -U movie_user -d movie_platform -tAc "SELECT status FROM platform_jobs WHERE deduplication_key = 'foundation-seed-v1'")
-            if [ "$status" = "succeeded" ]; then exit 0; fi
-            sleep 1
-          done
-          exit 1
-      - name: Logs on failure
-        if: failure()
-        run: docker compose --env-file .env.example logs --no-color --tail 80
-      - name: Stop stack
+          docker build -t movie-platform-backend:ci backend
+          docker build -t movie-platform-web:ci frontend
+      - name: Scan runtime dependencies and images
+        shell: pwsh
+        run: ./tests/security/Test-SecurityScans.ps1 -IncludeImages
+      - name: Keep smoke and security evidence
         if: always()
-        run: docker compose --env-file .env.example down -v
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundation-runtime-and-security
+          path: .artifacts/
+          retention-days: 7
+
+  source-security:
+    name: Source secret and frontend dependency scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan source without application startup
+        shell: pwsh
+        run: ./tests/security/Test-SecurityScans.ps1
+      - name: Keep source security evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-security
+          path: .artifacts/security/
+          retention-days: 7

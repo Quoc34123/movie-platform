@@ -1,0 +1,75 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Movie Platform Foundation API",
+    "version": "1.0.0",
+    "description": "Implemented foundation operations only. Identity, catalog, billing and playback contracts are upcoming. Error responses use RFC 9457 with English, sanitized details; all responses carry X-Request-ID."
+  },
+  "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "getApiHealth",
+        "summary": "Check that an API process serves HTTP requests",
+        "description": "Not a dependency readiness probe. Operational probes are private on the management listener.",
+        "security": [],
+        "parameters": [{"$ref": "#/components/parameters/RequestId"}],
+        "responses": {
+          "200": {
+            "description": "API process is serving requests",
+            "headers": {"X-Request-ID": {"$ref": "#/components/headers/RequestId"}},
+            "content": {"application/json": {"schema": {
+              "type": "object", "required": ["status", "service"],
+              "properties": {"status": {"const": "UP"}, "service": {"const": "movie-platform-api"}}
+            }, "example": {"status": "UP", "service": "movie-platform-api"}}}
+          },
+          "default": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "operationId": "getOpenApiContract",
+        "summary": "Read the versioned foundation contract",
+        "security": [],
+        "parameters": [{"$ref": "#/components/parameters/RequestId"}],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 document",
+            "headers": {"X-Request-ID": {"$ref": "#/components/headers/RequestId"}},
+            "content": {"application/json": {"schema": {"type": "object", "required": ["openapi", "info", "paths"]}}}
+          },
+          "default": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "RequestId": {"name": "X-Request-ID", "in": "header", "required": false,
+        "description": "Optional correlation ID. Invalid or absent IDs are replaced by a generated UUID. Do not send credentials or personal data.",
+        "schema": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$"}}
+    },
+    "headers": {"RequestId": {"description": "Correlation ID selected for this request", "schema": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$"}}},
+    "responses": {
+      "Problem": {
+        "description": "Sanitized failure. Authentication failures use 401/AUTHENTICATION_REQUIRED; authorization or CSRF failures use 403/ACCESS_DENIED. MVC uses 400/INVALID_REQUEST, 404/NOT_FOUND, 405/METHOD_NOT_ALLOWED, 406/NOT_ACCEPTABLE, 415/UNSUPPORTED_MEDIA_TYPE; unexpected failures use 500/INTERNAL_ERROR. Reverse-proxy rejections (including blocked operational routes) are outside this application error contract.",
+        "headers": {"X-Request-ID": {"$ref": "#/components/headers/RequestId"}, "Cache-Control": {"schema": {"const": "no-store"}}},
+        "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"},
+          "example": {"type": "about:blank", "title": "Unauthorized", "status": 401, "detail": "Authentication is required.", "instance": "/api/v1/private", "code": "AUTHENTICATION_REQUIRED", "requestId": "example-123"}}}
+      }
+    },
+    "schemas": {
+      "Problem": {
+        "type": "object", "required": ["type", "title", "status", "detail", "instance", "code", "requestId"],
+        "properties": {
+          "type": {"const": "about:blank"}, "title": {"type": "string"}, "status": {"type": "integer", "minimum": 400, "maximum": 599},
+          "detail": {"type": "string", "description": "Safe English summary; never exception messages or submitted values"},
+          "instance": {"type": "string", "description": "Request path without query parameters"},
+          "code": {"type": "string", "description": "Stable machine-readable error code"},
+          "requestId": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$"}
+        }
+      }
+    }
+  }
+}

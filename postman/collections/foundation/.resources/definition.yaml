@@ -1,0 +1,5 @@
+$kind: collection
+name: Movie Platform Foundation
+description: 'Regression requests for the real local proxy. Contract source: backend/src/main/resources/static/api/v1/openapi.json. No account or cloud publishing required.'
+variables:
+  base_url: 'http://localhost:8080'

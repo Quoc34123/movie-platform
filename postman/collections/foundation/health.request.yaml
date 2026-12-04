@@ -1,0 +1,16 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/health'
+order: 1000
+headers:
+  X-Request-ID: 'postman-health-123'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Health retains the public response', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json()).to.deep.equal({status: 'UP', service: 'movie-platform-api'});
+      });
+      pm.test('Valid request ID is propagated', () => {
+        pm.expect(pm.response.headers.get('X-Request-ID')).to.equal('postman-health-123');
+      });

@@ -1,0 +1,11 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/actuator/prometheus'
+order: 7000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Proxy does not publish management metrics', () => {
+        pm.response.to.have.status(404);
+        pm.expect(pm.response.text()).not.to.include('jvm_memory');
+      });

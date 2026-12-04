@@ -1,0 +1,23 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/private?token=never-echo-this'
+queryParams:
+  token: 'never-echo-this'
+order: 4000
+headers:
+  X-Request-ID: 'postman-unauthorized-123'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Anonymous protected requests use a sanitized RFC 9457 problem', () => {
+        pm.response.to.have.status(401);
+        pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(pm.response.json()).to.deep.equal({
+          type: 'about:blank', title: 'Unauthorized', status: 401,
+          detail: 'Authentication is required.', instance: '/api/v1/private',
+          code: 'AUTHENTICATION_REQUIRED', requestId: 'postman-unauthorized-123'
+        });
+        pm.expect(pm.response.headers.get('X-Request-ID')).to.equal('postman-unauthorized-123');
+        pm.expect(pm.response.text()).not.to.include('never-echo-this');
+      });
