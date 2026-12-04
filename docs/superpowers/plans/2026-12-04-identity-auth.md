@@ -32,8 +32,9 @@
 ### Task 3: Reproducible proxy evidence and delivery
 
 **Files:** saved auth collection, `Test-IdentityAuth.ps1`/existing operations smoke integration, CI, README/roadmap and verification record.
-- [ ] Add saved Postman requests and observe the changed flow fail without auth capability, then run it against the real two-instance proxy. Check generic register, login/me, rotate, logout and denial; runtime credential values/reporting stay local.
-- [ ] Run full backend verify, source/image/runtime gates, CLI isolation regression, contract/collection lint and real proxy requests; document actual limits.
-- [ ] Fresh review, one blocking-fix pass with RED/GREEN, push new branch, create PR into develop and wait for both CI workflows. Preserve host-owned worktree.
+- [x] Add saved Postman requests, then run against the real two-instance proxy. Check generic register, login/me, rotate, logout and denial; runtime credential values/reporting stay local. HTTP integration RED preceded implementation; the separate saved collection was not rerun against a historical pre-auth stack (documented ruling).
+- [x] Run full backend verify, CLI isolation regression, contract/collection lint and real proxy/outage requests; document the failed RAM-constrained local smoke and successful independent CI runtime. Source/image scan and final workflow evidence is attached to PR #6.
+- [x] Fresh review, one blocking-fix pass with RED/GREEN, push new branch and create PR #6 into develop. Preserve host-owned worktree.
+- Final delivery gate: wait for both latest push/PR CI workflows and attach exact runs/artifact results to PR #6 before reporting completion.
 
 Execution uses the existing user-approved roadmap and established inline/PR workflow. Record decisions and test evidence in `docs/architecture/identity-auth-verification.md`; no extra approval ceremony for routine reversible implementation choices.
