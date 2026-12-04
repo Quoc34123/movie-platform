@@ -29,8 +29,8 @@ Source: the user's **Movie Streaming Platform — Technical Development Plan v1.
 - [x] Common English API errors and versioned OpenAPI foundation contract (verified API tests; proxy smoke evidence is a separate gate).
 - [x] JSON logging with request IDs; private health/metrics and local monitoring (isolated runtime verified).
 - [x] CI secret, dependency and image scan gates configured; local gates passed with saved evidence.
-- [ ] Remote GitHub Actions evidence for the updated runtime/security jobs.
-- [ ] Legal sample movie/video seed (the current no-op job is not domain data).
+- [x] Remote GitHub Actions evidence for the API/operations/runtime/security slice ([PR #3](https://github.com/Quoc34123/movie-platform/pull/3)).
+- [x] Private legal sample video and movie/rights manifest, one-command seed and repeat/failure checks. This is a portable Catalog/Media fixture; business-table ingestion remains future module work. See [sample evidence](architecture/legal-sample-seed-verification.md).
 
 Acceptance: one-command local startup/seed, CI evidence and a failing architecture check for illegal module access. This phase is not fully accepted merely because the architecture-foundation plan is complete.
 

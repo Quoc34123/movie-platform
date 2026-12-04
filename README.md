@@ -4,7 +4,7 @@ A full-stack movie streaming platform built with React, TypeScript, Spring Boot,
 
 ## Project Status
 
-Under development — Phase 02 foundation API and operations. Business modules are declared and checked; authentication, payments and video processing remain upcoming work. The [roadmap checklist](docs/roadmap.md) distinguishes implemented slices from outstanding phase acceptance.
+Under development — Phase 02 foundation API, operations and private legal sample fixtures. Business modules are declared and checked; authentication, payments and video processing remain upcoming work. The [roadmap checklist](docs/roadmap.md) distinguishes implemented slices from outstanding phase acceptance.
 
 ## Architecture
 
@@ -43,6 +43,7 @@ Business modules:
 - Node.js LTS
 - Docker Desktop
 - Git
+- Windows PowerShell 5 or PowerShell 7, and curl, for local seed/verification scripts
 
 ### Start the Complete Local Stack
 
@@ -55,15 +56,19 @@ Open http://localhost:8080. Nginx serves the frontend and balances `/api/` acros
 
 Prometheus at http://localhost:9090 scrapes both APIs on the unpublished management port 9091. Grafana at http://localhost:3000 loads the **Movie Platform Foundation** dashboard; use the local monitoring credentials configured in `.env`. Host development with the explicit `local` profile binds management to `127.0.0.1`. Monitoring has bounded memory and three-day/512 MB Prometheus retention. The worker remains non-web. Provisioned metrics cover API availability, request rate, latency and JVM heap; business/queue metrics and alerts remain later work.
 
-Seed and process a repeatable sample job:
+Seed the private legal sample and process a repeatable sample job:
 
 ```powershell
-docker compose --profile tools run --rm seed
+.\scripts\Seed-Local.ps1
 docker compose logs worker
 docker compose exec postgres psql -U movie_user -d movie_platform -c "SELECT type, status, attempts FROM platform_jobs;"
 ```
 
-The seed uses a side-effect-free `foundation.noop` handler. It is not sample movie/account data. Running it repeatedly creates one job.
+The command verifies and stores the original **Sintel 480p trailer** and a JSON movie/rights manifest in the private `movie-platform-samples` MinIO bucket, then enqueues the side-effect-free `foundation.noop` job. A repeat run leaves the two objects unchanged and creates no duplicate job. These are fixtures for later Catalog/Media ingestion; they do not create a published movie, playable asset or account.
+
+The first run downloads 4.4 MB from Blender over HTTPS and checks the pinned size/SHA-256 before any storage write. Verified bytes and attribution are cached under ignored `.artifacts/legal-samples/`; later runs use that cache. A bad cache, conflicting object, existing bucket policy, authentication failure or anonymous access fails the command. The seed never overwrites existing content or changes a bucket policy. If SQL seeding fails after storage succeeds, rerun the command; verified objects are retained. Storage and SQL are not a distributed transaction.
+
+The tool uses a digest-pinned official AWS CLI container, local Compose credentials and the fixed `http://minio:9000` endpoint. It does not contact AWS or R2. Reports are in `.artifacts/legal-sample-seed/`. The previous SQL-only command remains available as `docker compose --profile tools run --rm seed`.
 
 If infrastructure is already running and you prefer host development, start only dependencies with `docker compose up -d postgres redis minio mailpit`, then use the commands below. Avoid running a containerized and host application on the same HTTP port; `.env.example` lists configurable host ports.
 
@@ -118,7 +123,15 @@ npm run lint
 npm run build
 ```
 
-CI also builds and starts the Compose stack, checks frontend/API/proxy access and verifies sample-job completion. Performance numbers in the project plan are targets, not measured results.
+CI also builds and starts the Compose stack, checks frontend/API/proxy access, verifies the legal sample seed twice and checks sample-job completion. Performance numbers in the project plan are targets, not measured results.
+
+Run the focused seed checks using an isolated MinIO project:
+
+```powershell
+.\tests\resilience\Test-LegalSampleSeed.ps1
+```
+
+They verify source integrity, stored attribution, private access, repeatability, invalid credentials and refusal of a public policy or conflicting object. The test changes only its own temporary MinIO project. See [sample seed evidence and boundaries](docs/architecture/legal-sample-seed-verification.md).
 
 Run the isolated API/monitoring smoke test (requires Postman CLI, Docker Compose 2.24.4+ and Windows PowerShell 5 or PowerShell 7):
 
@@ -140,6 +153,6 @@ Reports are in `.artifacts/security/` and uploaded by CI. A scanner/network fail
 
 ## Content and Credits
 
-The platform will use legally permitted video content only. Movie metadata and sample content credits will be documented before public release.
+The development fixture is the unmodified [Sintel official trailer](https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4): **© copyright Blender Foundation | durian.blender.org**, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), under the project's [sharing terms](https://durian.blender.org/sharing/). Source bytes and trailer credits are preserved. The [fixture manifest](infrastructure/docker/sample-seed/sintel-trailer.json) travels with the video; retain its attribution/license/source links in future public presentation. No trademark rights or endorsement are implied. TMDB credits belong to the future metadata integration.
 
 Payments will operate in sandbox mode only.

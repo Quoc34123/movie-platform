@@ -43,10 +43,10 @@
 
 **Interfaces:** `Seed-Local.ps1` accepts the same Compose/cache/output arguments, returns the storage result after invoking the existing SQL seed. Smoke consumes these results, invokes the command twice and still checks the existing queue status. CI runs `Test-LegalSampleSeed.ps1` before the full operations smoke.
 
-- [ ] Extend operations smoke to assert two runs preserve the sample objects and no-op job deduplication; confirm the orchestration command is missing before implementation.
-- [ ] Implement the orchestration command and add the focused CI check; update README credits, usage, cache/failure behavior and fixture boundaries.
-- [ ] Run focused seed checks, complete operations smoke, Compose validation and source scans; use CI to verify PowerShell 7 and unchanged backend/frontend checks.
-- [ ] Record actual local/remote results and remaining design/domain gates. Commit and push the completed branch; keep this host-owned worktree.
+- [x] Extend operations smoke to assert two runs preserve the sample objects and no-op job deduplication; confirm the orchestration command is missing before implementation.
+- [x] Implement the orchestration command and add the focused CI check; update README credits, usage, cache/failure behavior and fixture boundaries.
+- [x] Run focused seed checks, complete operations smoke, Compose validation and source scans; configure CI to verify PowerShell 7 and unchanged backend/frontend checks on push.
+- [x] Record actual local/remote results and remaining design/domain gates. Commit and push the completed branch; keep this host-owned worktree.
 
 ## Execution ledger
 
