@@ -1,0 +1,13 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/auth/password/reset'
+order: 5000
+headers:
+  X-CSRF-TOKEN: '{{email_csrf}}'
+body:
+  type: json
+  content: '{"token":"invalid","password":"Public-invalid-token-test-password"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Invalid reset token cannot change credentials', () => { pm.response.to.have.status(400); pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store'); });

@@ -1,0 +1,13 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/auth/password/forgot'
+order: 2000
+headers:
+  X-CSRF-TOKEN: '{{email_csrf}}'
+body:
+  type: json
+  content: '{"email":"absent-email-flow@example.com"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Forgot uses a generic private acknowledgement', () => { pm.response.to.have.status(202); pm.expect(pm.response.json().message).to.equal('The request has been processed.'); pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store'); });

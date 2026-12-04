@@ -5,7 +5,14 @@ useDefault = true
 
 # Generated dependencies, build output and isolated test reports are not source inputs.
 [allowlist]
-description = "Generated local artifacts"
+description = "Generated artifacts and the explicit public local/test email-key fixture only"
+# Match only the documented fixture, including its decoded representation.
+# Do not exempt key names, configuration files or other generated keys.
+regexTarget = "secret"
+regexes = [
+  '''^MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=$''',
+  '''^0123456789abcdef0123456789abcdef$'''
+]
 paths = [
   '''(^|/)(node_modules|target|dist|\.git|\.superpowers|\.artifacts)(/|$)''',
   '''(^|/)postman/(skills|results)(/|$)''',

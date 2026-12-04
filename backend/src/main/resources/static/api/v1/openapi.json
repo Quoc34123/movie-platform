@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.1.0",
-    "description": "Foundation and Identity authentication. Catalog, email/reset, billing, playback and frontend auth remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Auth responses are no-store. Get a CSRF cookie/token before POST, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout. Same-origin only. Unverified accounts may log in; this grants no verified or Premium entitlement."
+    "version": "1.2.0",
+    "description": "Foundation, Identity authentication, queued verification and password recovery. Catalog, billing, playback and frontend auth remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Auth responses are no-store. Get a CSRF cookie/token before POST, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only. Unverified accounts may log in; this grants no verified or Premium entitlement."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
@@ -27,6 +27,30 @@
         }
       }
     },
+    "/api/v1/auth/verification/resend": {"post": {
+      "operationId": "resendVerification", "summary": "Queue verification for an unverified account", "security": [],
+      "description": "Generic 202 for existing, absent or verified emails. Shared limits: five per normalized email and sixty per IP per sixty seconds. No SMTP in request; new token invalidates the old verification token.",
+      "parameters": [{"$ref": "#/components/parameters/CsrfToken"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EmailRequest"}}}},
+      "responses": {"202": {"$ref": "#/components/responses/EmailAccepted"}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
+    "/api/v1/auth/password/forgot": {"post": {
+      "operationId": "forgotPassword", "summary": "Queue a password reset link", "security": [],
+      "description": "Generic 202 for existing or absent accounts. Same shared email/IP limits as resend/login/register. Reset token lasts thirty minutes; previous reset token invalidated. Redis outage returns 503.",
+      "parameters": [{"$ref": "#/components/parameters/CsrfToken"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EmailRequest"}}}},
+      "responses": {"202": {"$ref": "#/components/responses/EmailAccepted"}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
+    "/api/v1/auth/verification/confirm": {"post": {
+      "operationId": "confirmEmail", "summary": "Consume a twenty-four-hour verification token once", "security": [],
+      "description": "Token in JSON only. Invalid, expired, consumed or wrong-purpose tokens return 400. No account/session is selected from client IDs. Shared IP attempt limit applies.",
+      "parameters": [{"$ref": "#/components/parameters/CsrfToken"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EmailToken"}}}},
+      "responses": {"204": {"description": "Email verified; no automatic login"}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
+    "/api/v1/auth/password/reset": {"post": {
+      "operationId": "resetPassword", "summary": "Consume reset token and revoke all sessions atomically", "security": [],
+      "description": "New password uses registration policy. Invalid/expired/used/wrong-purpose token returns 400. Success revokes access/refresh sessions and all outstanding email tokens, clears local auth cookies, does not verify email or log in. Shared IP limit applies.",
+      "parameters": [{"$ref": "#/components/parameters/CsrfToken"}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["token", "password"], "properties": {"token": {"type": "string", "writeOnly": true, "maxLength": 43}, "password": {"type": "string", "writeOnly": true, "format": "password", "maxLength": 72}}}}}},
+      "responses": {"204": {"description": "Password changed and sessions revoked; refresh/CSRF cookies cleared"}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
     "/api/v1/auth/csrf": {"get": {
       "operationId": "getCsrfToken", "summary": "Get a cookie-backed masked CSRF token", "security": [],
       "description": "200 sets HttpOnly SameSite=Strict CSRF cookie. Secure deployments use __Host-movie-csrf; local HTTP uses movie-csrf. No servlet session or sticky routing.",
@@ -103,6 +127,7 @@
     },
     "headers": {"RequestId": {"description": "Correlation ID selected for this request", "schema": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$"}}},
     "responses": {
+      "EmailAccepted": {"description": "Generic acknowledgement, independent of account existence/eligibility", "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}, "content": {"application/json": {"schema": {"type": "object", "required": ["message"], "properties": {"message": {"const": "The request has been processed."}}}}}},
       "AccessGrant": {"description": "JWT access grant and rotated HttpOnly refresh cookie; no raw refresh token in JSON",
         "headers": {"Cache-Control": {"schema": {"const": "no-store"}}, "Set-Cookie": {"description": "Refresh cookie, and CSRF deletion on login", "schema": {"type": "string"}}},
         "content": {"application/json": {"schema": {"type": "object", "required": ["accessToken", "tokenType", "expiresIn"], "properties": {"accessToken": {"type": "string"}, "tokenType": {"const": "Bearer"}, "expiresIn": {"type": "integer", "minimum": 1, "maximum": 600}}}}}},
@@ -114,6 +139,8 @@
       }
     },
     "schemas": {
+      "EmailRequest": {"type": "object", "required": ["email"], "properties": {"email": {"type": "string", "maxLength": 300, "description": "Trimmed/lowercase ASCII email, normalized length at most 254"}}},
+      "EmailToken": {"type": "object", "required": ["token"], "properties": {"token": {"type": "string", "writeOnly": true, "maxLength": 43}}},
       "Credentials": {"type": "object", "required": ["email", "password"], "properties": {"email": {"type": "string", "maxLength": 300}, "password": {"type": "string", "format": "password", "writeOnly": true, "maxLength": 72, "description": "At least 12 Unicode code points, at most 72 UTF-8 bytes; no NUL/unpaired surrogates"}}},
       "Registration": {"type": "object", "required": ["email", "password", "name"], "properties": {"email": {"type": "string", "maxLength": 300, "description": "Trim/lowercase; normalized ASCII email up to 254 characters"}, "password": {"type": "string", "format": "password", "writeOnly": true, "maxLength": 72}, "name": {"type": "string", "maxLength": 200, "description": "Trimmed nonblank, at most 50 Unicode code points, no control characters"}}},
       "Problem": {

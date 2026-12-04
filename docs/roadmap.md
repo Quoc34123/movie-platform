@@ -41,7 +41,7 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 - [x] Backend register/login/logout; BCrypt; Viewer/Admin; CLI-only admin creation.
 - [x] About ten-minute JWT access tokens; HttpOnly refresh cookies, rotation/reuse detection, logout all devices and CSRF protection, including bearer logout-all. See [auth evidence and boundaries](architecture/identity-auth-verification.md).
 - [x] Shared Redis IP/account rate limits and generic registration/login errors; account plus first profile in one transaction. Timing protection remains bonus scope.
-- [ ] Queued email verification/resend (24 hours), forgot/reset (30 minutes); hashed one-use tokens; password reset revokes sessions.
+- [x] Backend queued email verification/resend (24 hours), forgot/reset (30 minutes); hashed one-use tokens and encrypted reference-only delivery; password reset atomically revokes sessions. SMTP retry/duplicate limits and evidence in [email verification record](architecture/identity-email-verification.md). Production provider and frontend screens remain separate work.
 - [ ] Profile CRUD with ownership and minimum one/maximum three; ten concurrent creates from two profiles allow exactly one success.
 - [ ] Login, Register, Verify, Reset, Profile and Settings frontend; expiry/reuse/escalation/rate-limit/email-failure tests.
 

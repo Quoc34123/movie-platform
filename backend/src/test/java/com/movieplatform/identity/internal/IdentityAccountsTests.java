@@ -30,7 +30,7 @@ class IdentityAccountsTests {
 
     @BeforeEach
     void clean() {
-        jdbc.execute("TRUNCATE identity_refresh_tokens, identity_sessions, identity_audit_log, identity_profiles, identity_accounts");
+        jdbc.execute("TRUNCATE identity_email_deliveries, identity_email_tokens, identity_refresh_tokens, identity_sessions, identity_audit_log, identity_profiles, identity_accounts");
     }
 
     @Test
