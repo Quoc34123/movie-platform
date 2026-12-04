@@ -5,6 +5,7 @@ order: 6000
 headers:
   Authorization: 'Bearer {{profile_access}}'
   X-CSRF-TOKEN: '{{profile_csrf}}'
+  Cookie: '{{profile_csrf_cookie}}'
   Content-Type: application/json
 body:
   type: json
