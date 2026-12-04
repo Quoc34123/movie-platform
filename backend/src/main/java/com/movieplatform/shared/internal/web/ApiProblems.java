@@ -11,7 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 
 @Component
-public class ApiProblems {
+public class ApiProblems implements com.movieplatform.shared.ApiErrorWriter {
     private final JsonMapper json;
 
     public ApiProblems(JsonMapper json) {
@@ -53,6 +53,7 @@ public class ApiProblems {
 
     public void write(HttpServletRequest request, HttpServletResponse response, int status) throws IOException {
         response.setStatus(status);
+        if (status == 401) response.setHeader("WWW-Authenticate", "Bearer");
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setHeader("Cache-Control", "no-store");
         json.writeValue(response.getOutputStream(), create(request, status));

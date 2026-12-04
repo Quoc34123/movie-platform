@@ -16,3 +16,8 @@ spring:
 management:
   server:
     address: 127.0.0.1
+
+movie:
+  identity:
+    jwt-secret: ${MOVIE_JWT_SECRET:movie-platform-local-signing-key-for-development-only}
+    cookie-secure: ${MOVIE_AUTH_COOKIE_SECURE:false}
