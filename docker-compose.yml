@@ -186,6 +186,36 @@ services:
     cpus: 1.0
     restart: unless-stopped
 
+  seed-media:
+    image: public.ecr.aws/aws-cli/aws-cli:2.39.6@sha256:eccdb3ec77e159d43ca6a750a70738c546883138be7f094498294a1477ec7e42
+    profiles: [tools]
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-movieadmin}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_CONFIG_FILE: /aws-config
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_MAX_ATTEMPTS: "2"
+      AWS_RETRY_MODE: standard
+      HOME: /tmp
+    volumes:
+      - type: bind
+        source: ${MOVIE_SAMPLE_CACHE_DIR:-./.artifacts/legal-samples}
+        target: /aws/input
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./infrastructure/docker/sample-seed/aws-config:/aws-config:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 0.5
+
   seed:
     image: postgres:17-alpine
     profiles: [tools]

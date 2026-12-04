@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "sampleId": "sintel-trailer-480p",
+  "title": "Sintel",
+  "year": 2010,
+  "kind": "trailer",
+  "description": "The official trailer for the Blender Foundation's Sintel open movie. Local development fixture; not a published catalog record.",
+  "source": {
+    "url": "https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4",
+    "page": "https://durian.blender.org/download/",
+    "fileName": "sintel_trailer-480p.mp4"
+  },
+  "rights": {
+    "holder": "Blender Foundation",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+    "termsUrl": "https://durian.blender.org/sharing/",
+    "attribution": "© copyright Blender Foundation | durian.blender.org",
+    "modifications": "None. The original trailer bytes and credits are preserved.",
+    "notice": "No trademark rights or endorsement are implied. Retain this attribution and license/source links when using this fixture. A later public player must display the credit."
+  },
+  "bucket": "movie-platform-samples",
+  "video": {
+    "key": "sintel/trailer-480p.mp4",
+    "contentType": "video/mp4",
+    "bytes": 4372373,
+    "sha256": "b670602fa00934ca27c4351bb0efe7ea7a07fae57284e44226025eeed7c51254"
+  },
+  "manifest": {
+    "key": "sintel/manifest.json",
+    "contentType": "application/json"
+  }
+}
