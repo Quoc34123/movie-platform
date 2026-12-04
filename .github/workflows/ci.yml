@@ -68,7 +68,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install pinned Postman CLI
-        run: npm install --global postman-cli@1.75.0
+        run: |
+          npm install --global --prefix "$RUNNER_TEMP/postman-cli" postman-cli@1.75.0
+          echo "$RUNNER_TEMP/postman-cli/bin" >> "$GITHUB_PATH"
+      - name: Verify Postman CLI installation
+        run: |
+          command -v postman
+          postman --version
       - name: Verify proxy follows changing API addresses
         shell: pwsh
         run: ./tests/resilience/Test-ProxyDns.ps1
