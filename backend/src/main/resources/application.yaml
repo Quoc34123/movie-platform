@@ -1,10 +1,10 @@
 
 spring:
   application:
-    name: movie-platform-api
+    name: movie-platform
 
   profiles:
-    default: local
+    default: api
 
   jpa:
     hibernate:
@@ -29,3 +29,12 @@ management:
       probes:
         enabled: true
       show-details: never
+      group:
+        readiness:
+          include: readinessState,db
+
+movie:
+  jobs:
+    lease: 60s
+    retry-delay: 5s
+    poll-interval: 1000
