@@ -1,0 +1,14 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/openapi.json'
+order: 6000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Published contract describes implemented foundation operations', () => {
+        pm.response.to.have.status(200);
+        const spec = pm.response.json();
+        pm.expect(spec.openapi).to.equal('3.1.0');
+        pm.expect(spec.paths['/api/v1/health'].get.responses['200']).to.be.an('object');
+        pm.expect(spec.components.schemas.Problem.required).to.include.members(['status', 'code', 'requestId']);
+      });

@@ -27,7 +27,7 @@ try {
     for ($index = 0; $index -lt 2; $index++) {
         Invoke-Docker run -d --name $apiNames[$index] --network $network --network-alias "api-$($index + 1)" busybox:1.37 sh -c 'mkdir -p /www/api/v1; printf UP > /www/api/v1/health; exec httpd -f -p 8080 -h /www' | Out-Null
     }
-    Invoke-Docker run -d --name $proxy --network $network --mount "type=bind,source=$configPath,target=/etc/nginx/conf.d/default.conf,readonly" nginxinc/nginx-unprivileged:1.28-alpine | Out-Null
+    Invoke-Docker run -d --name $proxy --network $network --mount "type=bind,source=$configPath,target=/etc/nginx/conf.d/default.conf,readonly" nginx/nginx-unprivileged:1.30.8-alpine3.24 | Out-Null
     $ready = $false
     for ($attempt = 0; $attempt -lt 20; $attempt++) {
         if (Test-Proxy) { $ready = $true; break }

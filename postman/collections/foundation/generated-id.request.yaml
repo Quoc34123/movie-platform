@@ -1,0 +1,11 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/health'
+order: 2000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Missing request ID is generated', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('X-Request-ID')).to.match(/^[0-9a-f-]{36}$/);
+      });

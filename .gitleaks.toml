@@ -1,0 +1,13 @@
+title = "Movie Platform source secret scanning"
+
+[extend]
+useDefault = true
+
+# Generated dependencies, build output and isolated test reports are not source inputs.
+[allowlist]
+description = "Generated local artifacts"
+paths = [
+  '''(^|/)(node_modules|target|dist|\.git|\.superpowers|\.artifacts)(/|$)''',
+  '''(^|/)postman/(skills|results)(/|$)''',
+  '''\.log$'''
+]

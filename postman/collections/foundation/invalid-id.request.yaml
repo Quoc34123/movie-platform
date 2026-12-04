@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/health'
+order: 3000
+headers:
+  X-Request-ID: 'invalid,identifier'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Invalid request ID is replaced', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('X-Request-ID')).to.match(/^[0-9a-f-]{36}$/);
+      });

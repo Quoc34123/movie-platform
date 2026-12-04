@@ -1,0 +1,23 @@
+{
+  "uid": "movie-foundation", "title": "Movie Platform Foundation", "schemaVersion": 39,
+  "version": 1, "editable": false, "refresh": "15s", "timezone": "browser",
+  "time": {"from": "now-30m", "to": "now"}, "tags": ["movie-platform", "foundation"],
+  "panels": [
+    {"id": 1, "title": "Healthy API scrape targets (expected 2)", "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "movie-prometheus"},
+      "gridPos": {"h": 6, "w": 8, "x": 0, "y": 0},
+      "targets": [{"refId": "A", "expr": "sum(up{job=\"movie-api\"})"}]},
+    {"id": 2, "title": "API requests per second", "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "movie-prometheus"},
+      "gridPos": {"h": 6, "w": 16, "x": 8, "y": 0},
+      "targets": [{"refId": "A", "expr": "sum by (instance) (rate(http_server_requests_seconds_count{job=\"movie-api\",uri!~\"/actuator.*\"}[5m]))", "legendFormat": "{{instance}}"}]},
+    {"id": 3, "title": "API p95 request duration (seconds)", "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "movie-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 6},
+      "targets": [{"refId": "A", "expr": "histogram_quantile(0.95, sum by (le, instance) (rate(http_server_requests_seconds_bucket{job=\"movie-api\",uri!~\"/actuator.*\"}[5m])))", "legendFormat": "{{instance}}"}]},
+    {"id": 4, "title": "JVM heap used (bytes)", "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "movie-prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 6},
+      "targets": [{"refId": "A", "expr": "sum by (instance) (jvm_memory_used_bytes{job=\"movie-api\",area=\"heap\"})", "legendFormat": "{{instance}}"}]}
+  ]
+}

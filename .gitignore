@@ -47,3 +47,9 @@ media-output/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Generated Postman tooling and local reports
+postman/skills/
+.postman/skills.json
+postman/results/
+.artifacts/

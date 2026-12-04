@@ -1,0 +1,90 @@
+# Technical development roadmap
+
+Source: the user's **Movie Streaming Platform — Technical Development Plan v1.0**, dated 2026-12-03, supplied in the development conversation on 2026-12-04. This is the repository's implementation checklist; it does not replace the original requirements document, which has not been supplied. A1–A12 and B1–B9 take priority over bonus features. The proposed sixteen weeks are not a delivery commitment.
+
+## Constraints
+
+- Public portfolio, English UI/API errors, legal content with Blender/TMDB attribution, sandbox payments only.
+- Java 21/Spring Boot modular monolith, seven business modules, two API processes and a separate non-web worker sharing one artifact. PostgreSQL is authoritative; Redis is auxiliary.
+- React/TypeScript/Vite, React Router, CSS Modules, Lucide, HLS/hls.js, FFmpeg, R2 (MinIO locally), Docker Compose, GitHub Actions, Cloudflare.
+- Target host: 4 CPU / 8 GB RAM. No Kubernetes, microservices, viewer uploads, real payments or DRM claims.
+- Module root contracts only; internals own their tables; UUID references, Flyway, explicit transactions and keyset pagination.
+- Existing [architecture policies](architecture/foundation.md) refine the original roadmap: private edge authorization, fail-closed device enforcement, explicit progress RPO, at-least-once jobs and stale-worker fencing.
+- Done requires reproducible evidence. Performance values are targets until measured.
+
+## Phase 01 — Research and system design
+
+- [ ] Fourteen ADRs D1–D14, with alternatives, rationale and revision triggers. The source defining the fourteen decision subjects has not been supplied; do not invent those IDs.
+- [ ] Reviewed ERD: ownership, constraints, indexes, transactions and UUID references.
+- [ ] Reviewed business REST/OpenAPI contracts and auth/payment/upload/playback/cache/job flows.
+- [ ] Wireframes, failure/recovery table, verified sandbox accounts and provider limits.
+- [x] Initial runtime/module/job ADR and architecture policy (a subset of Phase 01).
+
+## Phase 02 — Project foundation
+
+- [x] Monorepo, React/Vite, Java 21, PostgreSQL/Redis/Flyway.
+- [x] Local Compose with two APIs, non-web worker, PostgreSQL, Redis, MinIO, Nginx and Mailpit.
+- [x] CI frontend lint/build, backend tests/build and enforced module boundaries.
+- [x] Durable job queue, retry/lease/heartbeat/fencing tests and repeatable sample-job seed.
+- [x] Common English API errors and versioned OpenAPI foundation contract (verified API tests; proxy smoke evidence is a separate gate).
+- [x] JSON logging with request IDs; private health/metrics and local monitoring (isolated runtime verified).
+- [x] CI secret, dependency and image scan gates configured; local gates passed with saved evidence.
+- [ ] Remote GitHub Actions evidence for the updated runtime/security jobs.
+- [ ] Legal sample movie/video seed (the current no-op job is not domain data).
+
+Acceptance: one-command local startup/seed, CI evidence and a failing architecture check for illegal module access. This phase is not fully accepted merely because the architecture-foundation plan is complete.
+
+## Phase 03 — Identity and authentication
+
+- [ ] Register/login/logout; BCrypt or Argon2id; Viewer/Admin; CLI-only admin creation.
+- [ ] About ten-minute JWT access tokens; HttpOnly refresh cookies, rotation/reuse detection, logout all devices and CSRF protection.
+- [ ] IP/account rate limits and enumeration-resistant responses; account plus first profile in one transaction.
+- [ ] Queued email verification/resend (24 hours), forgot/reset (30 minutes); hashed one-use tokens; password reset revokes sessions.
+- [ ] Profile CRUD with ownership and minimum one/maximum three; ten concurrent creates from two profiles allow exactly one success.
+- [ ] Login, Register, Verify, Reset, Profile and Settings frontend; expiry/reuse/escalation/rate-limit/email-failure tests.
+
+## Phase 04 — Catalog and search
+
+- [ ] Admin movie/genre/list CRUD; bounded TMDB jobs retaining last good data on failure.
+- [ ] Home/browse/detail/search; cache aside, TTL jitter, negative caching/invalidation and correct public/private cache headers.
+- [ ] PostgreSQL FTS/pg_trgm; search projection updates in the same transaction; keyset pagination; no raw TMDB HTML.
+- [ ] Tests: `intersteller` finds `Interstellar`, rename searchable immediately, TMDB failure preserves data.
+
+## Phase 05 — Media and billing
+
+- [ ] Expiring admin upload grants; size/object verification; abandoned upload cleanup after 24 hours.
+- [ ] Asset states: pending_upload → uploaded → processing → ready/failed; abandoned for expired uploads.
+- [ ] Non-root FFmpeg worker with time/memory bounds, adaptive HLS through 1080p, cleanup/idempotent retries; ready/playable publication in one transaction.
+- [ ] Private playlists/segments/originals behind authorization before cache delivery; no direct-origin bypass.
+- [ ] Sandbox hosted checkout, conspicuous test banner, signed webhook, durable event/job deduplication, subscriptions and cancel-at-period-end.
+- [ ] Admin Upload, Pricing, Subscription; invalid state/expired upload/forged webhook/cancellation tests and working sample HLS.
+
+## Phase 06 — Playback and activity
+
+- [ ] My List/Continue Watching per owned profile; profile removal removes its activity.
+- [ ] Server checks verified email, entitlement, ownership and playable status; Free viewers get trailers only.
+- [ ] Adaptive hls.js, progress every ten seconds, latest-position resume and short-lived playback sessions.
+- [ ] Account deletion/revocation/provider cancellation workflow and privacy page.
+- [ ] E2E register → verify → sandbox upgrade → play → leave → resume; cross-profile and Free/full denial tests.
+
+## Phase 07 — Advanced and testing
+
+- [ ] Same-key distributed stampede coordination: 1,000 misses across both APIs cause one database query; TMDB breaker/backoff/jitter.
+- [ ] Worker crash/claim/idempotent-output tests; complete auth/profile concurrency checks.
+- [ ] Ordered Redis progress write-behind, explicit outage RPO; atomic two-device limit with expiring sessions and entitlement rechecks.
+- [ ] Webhook deduplication, out-of-order handling, durable fast acknowledgement and retries.
+- [ ] Keyset pagination/security tests/dashboards/alerts and representative k6 measurements.
+- [ ] Measure progress 5,000 writes/s with p95 < 50 ms and homepage p95 < 100 ms/cache hit > 95%; document unachieved targets.
+
+## Phase 08 — Production and handover
+
+- [ ] HTTPS deployment with two APIs, private operational endpoints and GitHub Actions.
+- [ ] Nightly off-host PostgreSQL backup, seven-day retention, actual restore evidence and operational/budget alerts.
+- [ ] External load generator; controlled Cloudflare bypass; host/dataset/duration/concurrency/error/throughput/p95 evidence and before/after results.
+- [ ] README evidence links/credits/sandbox guide/single-host limits; estimate 1M users and 50k concurrent viewers with bottlenecks and extraction triggers.
+
+## Deferred bonus scope
+
+Only after mandatory acceptance: B10 HLS AES-128 (not a replacement for private delivery); B11 CAPTCHA/timing; B12 extra FFmpeg sandboxing; B13 separate outbox; B14 general request idempotency; B15 automated fault injection; B16 tracing; B17 SLO budget; B18 zero-downtime deployment; B19 recommendations; B20 payment reconciliation; ZAP baseline.
+
+Required failures still need evidence even when full CI fault automation is deferred: TMDB/Redis/worker/FFmpeg/API/email/payment failure. Resolve webhook-loss acceptance and the original D7/B10 encryption conflict before claiming those criteria.

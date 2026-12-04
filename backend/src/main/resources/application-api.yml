@@ -1,3 +1,10 @@
 spring:
+  autoconfigure:
+    # Identity will supply a real authentication provider; never create/log a fallback user password.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   main:
     web-application-type: servlet
+
+management:
+  server:
+    port: 9091
