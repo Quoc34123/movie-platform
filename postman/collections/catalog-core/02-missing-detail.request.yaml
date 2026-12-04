@@ -1,0 +1,12 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/movies/00000000-0000-0000-0000-000000000000'
+order: 2000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Missing movie has a safe, uncached problem', () => {
+        pm.response.to.have.status(404);
+        pm.expect(pm.response.json().code).to.equal('NOT_FOUND');
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+      });
