@@ -62,6 +62,19 @@ jobs:
       - name: Test and Build
         run: ./mvnw -B clean verify
 
+      - name: Verify packaged Identity admin command
+        shell: pwsh
+        run: ../tests/resilience/Test-IdentityAdmin.ps1
+
+      - name: Keep Identity command evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: identity-admin-cli
+          path: .artifacts/identity-admin/
+          include-hidden-files: true
+          retention-days: 7
+
   containers:
     name: Container smoke test
     runs-on: ubuntu-latest
