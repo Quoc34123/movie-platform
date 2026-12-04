@@ -58,7 +58,7 @@
 - [x] Run new tests before CLI implementation; expected RED.
 - [x] Implement dedicated main/launcher and focused docs; never register a provisioning runner on ordinary API/worker startup.
 - [x] Run `./mvnw.cmd -B clean verify` sequentially, build then execute real CLI smoke, source scans, Compose validation and diff checks. Expected all GREEN; record actual evidence and any unverified boundaries.
-- [ ] Fresh whole-branch review, handle blocking findings, push `feature/identity-foundation` and wait for all remote CI jobs. Preserve host-owned worktree.
+- [x] Fresh whole-branch review, handle blocking findings, push `feature/identity-foundation` and wait for all remote CI jobs. Preserve host-owned worktree.
 
 ## Execution record
 

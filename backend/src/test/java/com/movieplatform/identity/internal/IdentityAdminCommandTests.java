@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -53,6 +54,27 @@ class IdentityAdminCommandTests {
             assertThat(context.containsBean("jobWorker")).isFalse();
             assertThat(context.getEnvironment().getActiveProfiles()).containsExactly("admin");
         }
+    }
+
+    @Test
+    void includedWorkerProfileIsRejectedBeforeCommandBeansStart() {
+        refusesAdditionalProfiles("--spring.profiles.include=worker");
+    }
+
+    @Test
+    void groupedWorkerProfileIsRejectedBeforeCommandBeansStart() {
+        refusesAdditionalProfiles("--spring.profiles.group.admin[0]=worker");
+    }
+
+    private void refusesAdditionalProfiles(String profileSetting) {
+        var arguments = new ArrayList<>(Arrays.asList(databaseArguments()));
+        arguments.add(profileSetting);
+        assertThatThrownBy(() -> {
+            try (var ignored = IdentityAdminCommand.application().run(arguments.toArray(String[]::new))) {
+                // Even a briefly started worker violates this operator command's isolation.
+            }
+        }).isInstanceOf(IllegalStateException.class)
+                .hasMessage("Administrator command requires only the admin profile");
     }
 
     @Test

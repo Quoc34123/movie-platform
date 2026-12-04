@@ -42,3 +42,13 @@ The packaged smoke owns a uniquely named PostgreSQL container and removes only t
 - Focused components reuse existing validation/transaction beans; a separate configuration class would add no behavior.
 - Native PowerShell records the ignored execution ledger because the installed Bash helpers returned no artifacts in earlier work. Helper automation is not exercised.
 - Full Phase 01 review and Phase 03 auth/email/UI acceptance remain open in the roadmap.
+
+## Fresh branch review and rulings
+
+Review of `a1c94bd..39f3437` found one Important issue and no Critical/Minor findings: overriding active profiles did not suppress inherited includes/profile groups, allowing worker activation in the command. Both regression tests failed before the fix. The dedicated application now checks resolved profiles in a context initializer and refuses anything except `admin` before bean registration. This intentionally rejects even harmless extra profiles; operators configure the database through environment variables. Full-suite and packaged verification must pass again after this change.
+
+Post-fix `mvnw.cmd -B clean verify`: **44 tests**, zero failures/errors/skips, package successful in 2m47s. Both include/group regression tests pass, alongside all existing architecture, account/profile, subprocess, job/worker and API infrastructure checks.
+
+The rebuilt package then passed the real launcher/PostgreSQL smoke again; no owned test container remained. Final source secret/dependency scans, explicit `.env.example` Compose validation and diff checks passed. Remote checks are linked from the branch/PR rather than inferred from these local results.
+
+Reviewer scope rulings: HTTP auth/session/email/browser behavior and anonymous duplicate concealment remain later work, so internal failures are not claimed as public-safe registration responses. Production permissions/configuration and BCrypt/lock load measurements remain unverified. Minimum one profile is intentionally enforced by the facade, while the database caps the maximum. Activity deletion integration and retention beyond current account-owned rows are deferred until those workflows exist. Local suites/scans and remote gates supply execution evidence separately from the read-only review. Interactive prompting beyond the tested hidden-input adapter and arbitrary hostile JVM agents/triggers/bootstrap overrides are not claimed as covered; this is a local operator command, not a sandbox against its operator.

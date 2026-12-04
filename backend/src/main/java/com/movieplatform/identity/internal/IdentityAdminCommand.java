@@ -60,6 +60,12 @@ public final class IdentityAdminCommand {
         application.setBannerMode(Banner.Mode.OFF);
         application.setLogStartupInfo(false);
         application.setDefaultProperties(Map.of("logging.level.root", "OFF"));
+        // Config data resolves includes/groups before initializers, before any worker bean can be registered.
+        application.addInitializers(context -> {
+            if (!Arrays.equals(context.getEnvironment().getActiveProfiles(), new String[]{"admin"})) {
+                throw new IllegalStateException("Administrator command requires only the admin profile");
+            }
+        });
         return application;
     }
 }
