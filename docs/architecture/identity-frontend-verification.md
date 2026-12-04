@@ -1,0 +1,7 @@
+# Identity frontend verification
+
+The Phase 03 frontend adds English Register, Login, Verify, Reset, Profiles and Settings routes to the React/Vite application. Registration and resend/forgot show generic acknowledgements. Verification and reset links read their one-use token from the URL fragment, remove the fragment from browser history, and submit the token only in a JSON body. The app keeps access tokens in memory and restores sessions with the HttpOnly refresh cookie. Every unsafe request obtains the masked CSRF token and same-origin cookie; login and reset clear the cached token. Protected profile and account requests use bearer auth. The server remains authoritative for profile ownership and one-to-three limits.
+
+The homepage clearly says that catalog is upcoming. No client-side route claims playback or Premium entitlement. Nginx already falls back to `index.html` for deep links.
+
+Reproduce from `frontend/`: `npm ci`, `npm run lint`, `npm test`, `npm run build`. The Vitest suite covers generic registration, fragment removal, session restoration/profile creation, CSRF bootstrap and refresh, token storage in memory, safe API errors, CSRF reacquisition after login, and expired-access renewal. CI now runs these tests before the frontend build. The backend Identity verification documents cover token expiry/reuse, rate limiting, ownership/concurrency and SMTP failure separately. A full browser E2E test across registration through playback is Phase 06, after catalog/media/billing exist.
