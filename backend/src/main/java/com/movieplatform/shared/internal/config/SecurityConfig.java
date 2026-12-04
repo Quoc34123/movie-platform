@@ -2,6 +2,8 @@
 package com.movieplatform.shared.internal.config;
 
 import com.movieplatform.shared.internal.web.ApiProblems;
+import com.movieplatform.shared.HttpSecurityPolicy;
+import org.springframework.beans.factory.ObjectProvider;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,7 +30,9 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http, ApiProblems problems) throws Exception {
+            HttpSecurity http, ApiProblems problems, ObjectProvider<HttpSecurityPolicy> policies) throws Exception {
+
+        for (var policy : policies.orderedStream().toList()) policy.configure(http);
 
         http.authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()

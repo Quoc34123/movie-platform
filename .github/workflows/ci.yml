@@ -95,6 +95,8 @@ jobs:
         run: |
           postman spec lint backend/src/main/resources/static/api/v1/openapi.json --issueType=syntax --no-report-events
           postman collection lint postman/collections/foundation -f warning
+          postman collection lint postman/collections/identity-auth -f warning
+          postman collection lint postman/collections/identity-auth-outage -f warning
           postman environment lint postman/environments/local.environment.yaml
       - name: Verify legal sample integrity, privacy and repeatability
         shell: pwsh

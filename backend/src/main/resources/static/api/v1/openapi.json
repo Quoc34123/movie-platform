@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Movie Platform Foundation API",
-    "version": "1.0.0",
-    "description": "Implemented foundation operations only. Identity, catalog, billing and playback contracts are upcoming. Error responses use RFC 9457 with English, sanitized details; all responses carry X-Request-ID."
+    "title": "Movie Platform API",
+    "version": "1.1.0",
+    "description": "Foundation and Identity authentication. Catalog, email/reset, billing, playback and frontend auth remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Auth responses are no-store. Get a CSRF cookie/token before POST, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout. Same-origin only. Unverified accounts may log in; this grants no verified or Premium entitlement."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
@@ -27,6 +27,51 @@
         }
       }
     },
+    "/api/v1/auth/csrf": {"get": {
+      "operationId": "getCsrfToken", "summary": "Get a cookie-backed masked CSRF token", "security": [],
+      "description": "200 sets HttpOnly SameSite=Strict CSRF cookie. Secure deployments use __Host-movie-csrf; local HTTP uses movie-csrf. No servlet session or sticky routing.",
+      "responses": {"200": {"description": "CSRF token", "headers": {"Cache-Control": {"schema": {"const": "no-store"}}},
+        "content": {"application/json": {"schema": {"type": "object", "required": ["token", "headerName"], "properties": {"token": {"type": "string"}, "headerName": {"const": "X-CSRF-TOKEN"}}}}}}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
+    "/api/v1/auth/register": {"post": {
+      "operationId": "registerViewer", "summary": "Request an unverified viewer account", "security": [],
+      "description": "New and existing valid emails receive identical 202 bodies. Only VIEWER/unverified is created, with first profile atomically. 400 invalid input; 403 CSRF; 429 IP/account limit; 503 Redis unavailable. Role/verification inputs cannot grant privileges. Email delivery is not implemented yet.",
+      "parameters": [{"$ref": "#/components/parameters/CsrfToken"}],
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Registration"}}}},
+      "responses": {"202": {"description": "Generic registration acknowledgement", "content": {"application/json": {"schema": {"type": "object", "required": ["message"], "properties": {"message": {"const": "The registration request has been processed."}}}}}}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
+    "/api/v1/auth/login": {"post": {
+      "operationId": "login", "summary": "Create an authentication session", "security": [],
+      "description": "Unknown/wrong credentials share 401. 60 login/register/refresh POSTs per IP and 5 login/register attempts per normalized email per 60-second window, shared through Redis; 429 on excess, 503 when Redis is unavailable. Success sets a refresh cookie and clears CSRF; reacquire CSRF before the next POST.",
+      "parameters": [{"$ref": "#/components/parameters/CsrfToken"}],
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Credentials"}}}},
+      "responses": {"200": {"$ref": "#/components/responses/AccessGrant"}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
+    "/api/v1/auth/refresh": {"post": {
+      "operationId": "refreshSession", "summary": "Rotate the one-use refresh token",
+      "description": "Requires refresh cookie and CSRF, no bearer. Invalid/expired/revoked/reused token returns 401 and clears refresh cookie. Replay revokes the family and its access tokens. Concurrent refreshes rotate once then revoke the family. Absolute session expiry is 30 days and never extends. IP limit/Redis failures apply.",
+      "security": [{"SecureRefresh": []}, {"LocalRefresh": []}], "parameters": [{"$ref": "#/components/parameters/CsrfToken"}],
+      "responses": {"200": {"$ref": "#/components/responses/AccessGrant"}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
+    "/api/v1/auth/logout": {"post": {
+      "operationId": "logoutSession", "summary": "Revoke a refresh family and clear cookies", "security": [],
+      "description": "Optional refresh cookie plus mandatory CSRF; omit an expired bearer header. Returns 204 for absent/unknown cookies too. Clears refresh/CSRF. Revocation does not depend on Redis.",
+      "parameters": [{"$ref": "#/components/parameters/CsrfToken"}],
+      "responses": {"204": {"description": "Logged out"}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
+    "/api/v1/auth/logout-all": {"post": {
+      "operationId": "logoutAllSessions", "summary": "Revoke every current session for the authenticated account", "security": [{"BearerAuth": []}],
+      "parameters": [{"$ref": "#/components/parameters/CsrfToken"}],
+      "responses": {"204": {"description": "All sessions revoked; refresh/CSRF cookies cleared"}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
+    "/api/v1/auth/me": {"get": {
+      "operationId": "getCurrentAccount", "summary": "Read the authenticated account and owned profiles", "security": [{"BearerAuth": []}],
+      "description": "Requires a signed, nonexpired HS256 JWT with movie-platform issuer/audience and a live database session. A refresh cookie alone never authenticates. Session/account/role are rechecked at each bearer validation; in-flight requests may finish after logout.",
+      "responses": {"200": {"description": "Private account", "content": {"application/json": {"schema": {"type": "object", "required": ["id", "email", "role", "emailVerified", "profiles"], "properties": {
+        "id": {"type": "string", "format": "uuid"}, "email": {"type": "string", "format": "email"}, "role": {"enum": ["VIEWER", "ADMIN"]}, "emailVerified": {"type": "boolean"},
+        "profiles": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "string", "format": "uuid"}, "name": {"type": "string"}}}}
+      }}}}}, "default": {"$ref": "#/components/responses/Problem"}}
+    }},
     "/api/v1/openapi.json": {
       "get": {
         "operationId": "getOpenApiContract",
@@ -45,13 +90,22 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "BearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"},
+      "SecureRefresh": {"type": "apiKey", "in": "cookie", "name": "__Host-movie-refresh", "description": "HttpOnly, Secure, SameSite=Strict, Path=/, no Domain; absolute expiry 30 days"},
+      "LocalRefresh": {"type": "apiKey", "in": "cookie", "name": "movie-refresh", "description": "Explicit local HTTP only; HttpOnly/SameSite=Strict/Path=/"}
+    },
     "parameters": {
+      "CsrfToken": {"name": "X-CSRF-TOKEN", "in": "header", "required": true, "description": "Masked token from GET /api/v1/auth/csrf, with its matching HttpOnly cookie", "schema": {"type": "string"}},
       "RequestId": {"name": "X-Request-ID", "in": "header", "required": false,
         "description": "Optional correlation ID. Invalid or absent IDs are replaced by a generated UUID. Do not send credentials or personal data.",
         "schema": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$"}}
     },
     "headers": {"RequestId": {"description": "Correlation ID selected for this request", "schema": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$"}}},
     "responses": {
+      "AccessGrant": {"description": "JWT access grant and rotated HttpOnly refresh cookie; no raw refresh token in JSON",
+        "headers": {"Cache-Control": {"schema": {"const": "no-store"}}, "Set-Cookie": {"description": "Refresh cookie, and CSRF deletion on login", "schema": {"type": "string"}}},
+        "content": {"application/json": {"schema": {"type": "object", "required": ["accessToken", "tokenType", "expiresIn"], "properties": {"accessToken": {"type": "string"}, "tokenType": {"const": "Bearer"}, "expiresIn": {"type": "integer", "minimum": 1, "maximum": 600}}}}}},
       "Problem": {
         "description": "Sanitized failure. Authentication failures use 401/AUTHENTICATION_REQUIRED; authorization or CSRF failures use 403/ACCESS_DENIED. MVC uses 400/INVALID_REQUEST, 404/NOT_FOUND, 405/METHOD_NOT_ALLOWED, 406/NOT_ACCEPTABLE, 415/UNSUPPORTED_MEDIA_TYPE; unexpected failures use 500/INTERNAL_ERROR. Reverse-proxy rejections (including blocked operational routes) are outside this application error contract.",
         "headers": {"X-Request-ID": {"$ref": "#/components/headers/RequestId"}, "Cache-Control": {"schema": {"const": "no-store"}}},
@@ -60,6 +114,8 @@
       }
     },
     "schemas": {
+      "Credentials": {"type": "object", "required": ["email", "password"], "properties": {"email": {"type": "string", "maxLength": 300}, "password": {"type": "string", "format": "password", "writeOnly": true, "maxLength": 72, "description": "At least 12 Unicode code points, at most 72 UTF-8 bytes; no NUL/unpaired surrogates"}}},
+      "Registration": {"type": "object", "required": ["email", "password", "name"], "properties": {"email": {"type": "string", "maxLength": 300, "description": "Trim/lowercase; normalized ASCII email up to 254 characters"}, "password": {"type": "string", "format": "password", "writeOnly": true, "maxLength": 72}, "name": {"type": "string", "maxLength": 200, "description": "Trimmed nonblank, at most 50 Unicode code points, no control characters"}}},
       "Problem": {
         "type": "object", "required": ["type", "title", "status", "detail", "instance", "code", "requestId"],
         "properties": {

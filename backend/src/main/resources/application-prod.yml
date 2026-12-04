@@ -12,3 +12,4 @@ spring:
 
 server:
   shutdown: graceful
+  forward-headers-strategy: native

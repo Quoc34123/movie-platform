@@ -103,6 +103,44 @@ services:
         ForEach-Object { $_.ToString() } | Set-Content (Join-Path $outputPath 'postman.log')
     $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { throw 'Postman assertions failed; inspect postman.log' }
+    Write-Host 'Checking Identity authentication through both API instances'
+    $ErrorActionPreference = 'Continue'
+    & postman collection run postman/collections/identity-auth --env-var "base_url=$baseUrl" `
+        --no-report-events 2>&1 |
+        ForEach-Object { $_.ToString() } | Set-Content (Join-Path $outputPath 'identity-auth-postman.log')
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -ne 0) { throw 'Identity Postman assertions failed; inspect identity-auth-postman.log' }
+    # Keep a separate live session in memory to prove logout actually revokes during the outage.
+    $outageCsrf = Invoke-RestMethod "$baseUrl/api/v1/auth/csrf" -SessionVariable outageSession
+    $outageCredentials = @{ email = ('outage-' + [guid]::NewGuid().ToString('N') + '@example.com');
+        password = ('Test-only-' + [guid]::NewGuid().ToString('N')); name = 'Outage Viewer' } | ConvertTo-Json
+    $outageHeaders = @{ 'X-CSRF-TOKEN' = $outageCsrf.token }
+    $null = Invoke-RestMethod "$baseUrl/api/v1/auth/register" -Method Post -WebSession $outageSession `
+        -Headers $outageHeaders -ContentType 'application/json' -Body $outageCredentials
+    $outageGrant = Invoke-RestMethod "$baseUrl/api/v1/auth/login" -Method Post -WebSession $outageSession `
+        -Headers $outageHeaders -ContentType 'application/json' -Body $outageCredentials
+    $outageCsrf = Invoke-RestMethod "$baseUrl/api/v1/auth/csrf" -WebSession $outageSession
+    $outageHeaders = @{ 'X-CSRF-TOKEN' = $outageCsrf.token }
+    $null = Invoke-RestMethod "$baseUrl/api/v1/auth/me" -Headers @{ Authorization = "Bearer $($outageGrant.accessToken)" }
+    Write-Host 'Checking fail-closed authentication and available logout while Redis is stopped'
+    Invoke-Compose stop redis *> (Join-Path $outputPath 'redis-outage.log')
+    try {
+        $ErrorActionPreference = 'Continue'
+        & postman collection run postman/collections/identity-auth-outage --env-var "base_url=$baseUrl" `
+            --no-report-events 2>&1 |
+            ForEach-Object { $_.ToString() } | Set-Content (Join-Path $outputPath 'identity-outage-postman.log')
+        $ErrorActionPreference = 'Stop'
+        if ($LASTEXITCODE -ne 0) { throw 'Identity outage assertions failed; inspect identity-outage-postman.log' }
+        $null = Invoke-RestMethod "$baseUrl/api/v1/auth/logout" -Method Post -WebSession $outageSession -Headers $outageHeaders
+        $revokedStatus = 0
+        try { $null = Invoke-RestMethod "$baseUrl/api/v1/auth/me" -Headers @{ Authorization = "Bearer $($outageGrant.accessToken)" } }
+        catch { if ($_.Exception.Response) { $revokedStatus = [int]$_.Exception.Response.StatusCode } else { throw } }
+        Assert-Condition ($revokedStatus -eq 401) 'Outage logout failed to revoke the live bearer session'
+        'Live session usable before outage; logout succeeded with Redis stopped; bearer denied with 401.' |
+            Set-Content (Join-Path $outputPath 'identity-outage-revocation.log')
+    } finally {
+        Invoke-Compose up -d --wait --wait-timeout 60 redis *> (Join-Path $outputPath 'redis-recovery.log')
+    }
     $curlCommand = Get-Command curl.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $curlCommand) { $curlCommand = Get-Command curl -CommandType Application | Select-Object -First 1 }
     $nullDevice = if ($env:OS -eq 'Windows_NT') { 'NUL' } else { '/dev/null' }

@@ -13,6 +13,8 @@ x-backend: &backend
     DATABASE_USER: ${POSTGRES_USER:-movie_user}
     DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
     REDIS_HOST: redis
+    MOVIE_JWT_SECRET: ${MOVIE_JWT_SECRET:?Set MOVIE_JWT_SECRET using .env.example for local development}
+    MOVIE_AUTH_COOKIE_SECURE: ${MOVIE_AUTH_COOKIE_SECURE:-true}
     JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65
   depends_on:
     postgres:

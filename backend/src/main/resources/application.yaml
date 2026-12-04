@@ -6,6 +6,11 @@ spring:
   profiles:
     default: api
 
+  data:
+    redis:
+      connect-timeout: 500ms
+      timeout: 500ms
+
   jpa:
     hibernate:
       ddl-auto: validate
@@ -44,6 +49,9 @@ management:
           include: readinessState,db
 
 movie:
+  identity:
+    jwt-secret: ${MOVIE_JWT_SECRET:}
+    cookie-secure: ${MOVIE_AUTH_COOKIE_SECURE:true}
   jobs:
     lease: 60s
     retry-delay: 5s

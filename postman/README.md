@@ -1,4 +1,4 @@
-# Foundation API checks
+# API checks
 
 The authoritative OpenAPI document is [openapi.json](../backend/src/main/resources/static/api/v1/openapi.json), served at `/api/v1/openapi.json`. This collection checks the real implementation through Nginx; it is not a mock.
 
@@ -12,3 +12,12 @@ postman collection run postman/collections/foundation -e postman/environments/lo
 No API key, cloud workspace, publication or account is needed. `--env-var base_url=http://localhost:18080` overrides the target for an isolated stack. The smoke script saves console assertions and the exit status in local ignored artifacts; CI uploads those logs. CLI 1.75's optional `--output` YAML reporting requires sign-in and is deliberately omitted. Extend this contract and the saved assertions when business modules ship; do not describe unimplemented features as callable endpoints.
 
 Postman CLI 1.75 requires a real bound `workspace.id` for workspace lint, and governance lint requires sign-in. Neither is configured here. Collection/environment lint and OpenAPI syntax lint are the local/CI checks; no placeholder workspace ID is committed.
+
+The `identity-auth` collection runs the real CSRF/cookie handshake, generic registration and duplicate acknowledgement, login, Viewer/unverified account inspection, refresh, logout and denial of the revoked bearer token. It generates ephemeral credentials in runtime collection variables; do not export these variables or publish a run containing credentials.
+
+```powershell
+postman collection lint postman/collections/identity-auth -f warning
+postman collection run postman/collections/identity-auth -e postman/environments/local.environment.yaml --no-report-events
+```
+
+The isolated `tests/resilience/Test-FoundationOperations.ps1` runs this collection through Nginx and two APIs, stops only its own Redis, then runs `identity-auth-outage`: CSRF remains available, registration returns 503 and logout returns 204. It restores Redis before the remaining monitoring checks and removes only its temporary project. Run the outage collection only against a deliberately unavailable test Redis; do not stop a developer's stack. Console evidence stays in ignored local artifacts and CI artifacts, without cloud publication.

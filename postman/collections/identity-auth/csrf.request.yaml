@@ -1,0 +1,14 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/auth/csrf'
+order: 1000
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set('auth_email', 'auth-' + pm.variables.replaceIn('{{$guid}}') + '@example.com');
+      pm.collectionVariables.set('auth_password', 'Test-only-' + pm.variables.replaceIn('{{$guid}}'));
+  - type: afterResponse
+    code: |-
+      pm.test('CSRF cookie handshake succeeds', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().headerName).to.equal('X-CSRF-TOKEN'); });
+      pm.test('CSRF cookie is private and same-site on the real server', () => { const c = pm.response.headers.get('Set-Cookie'); pm.expect(c).to.include('HttpOnly'); pm.expect(c).to.include('SameSite=Strict'); });
+      pm.collectionVariables.set('auth_csrf', pm.response.json().token);

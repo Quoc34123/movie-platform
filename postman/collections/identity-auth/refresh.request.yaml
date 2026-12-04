@@ -1,0 +1,11 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/auth/refresh'
+order: 7000
+headers:
+  X-CSRF-TOKEN: '{{auth_csrf}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Refresh rotates the cookie and renews access', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().tokenType).to.equal('Bearer'); });
+      pm.collectionVariables.set('auth_access', pm.response.json().accessToken);
