@@ -20,19 +20,20 @@ Progress and rulings are recorded in `docs/architecture/identity-email-verificat
 
 Files: `V5__create_identity_email.sql`, `identity/internal/IdentityEmails.java`, `EmailCipher.java`, `IdentityEmailDelivery.java`, `IdentityEmailJobHandler.java`; modify `IdentityAccounts.java`, POM and configuration. Test `IdentityEmailsTests.java`.
 Interfaces: `IdentityEmails.issue(UUID,String)` (existing transaction); `request(String,String)` generic lookup; `confirm(String)`; `reset(String,String)`; `IdentityEmailDelivery.deliver(UUID)`; purposes `VERIFY` and `RESET`. Cipher `seal(UUID,String)`/`open(UUID,String)`.
-- [ ] Add tests and run `mvnw.cmd -B -Dtest=IdentityEmailsTests test`: expect missing types/behavior RED.
-- [ ] Implement account-first transactions and lazy admin-safe wiring. Test old-password/login and refresh/reset races, malformed/expired/purpose tokens, atomic queue rollback, encrypted/AAD storage, SMTP fail/recovery and completed replay. Run focused GREEN; commit.
+- [x] Add tests and run `mvnw.cmd -B -Dtest=IdentityEmailsTests test`: expect missing types/behavior RED.
+- [x] Implement account-first transactions and lazy admin-safe wiring. Test old-password/login and refresh/reset races, malformed/expired/purpose tokens, atomic queue rollback, encrypted/AAD storage, SMTP fail/recovery and completed replay. Run focused GREEN; commit.
 
 ### Task 2
 
 Files: authoritative `static/api/v1/openapi.json`, `IdentityEmailController.java`, `AuthSecurityConfiguration.java`; `IdentityEmailApiTests.java`.
-- [ ] Specify routes/statuses before implementation; real CSRF HTTP RED must observe route denial/missing behavior.
-- [ ] Add controller and shared limits, generic acknowledgement and safe invalid-token errors. Run HTTP GREEN then `mvnw.cmd -B clean verify` and `Test-IdentityAdmin.ps1`; commit.
+- [x] Specify routes/statuses before implementation; real CSRF HTTP RED must observe route denial/missing behavior.
+- [x] Add controller and shared limits, generic acknowledgement and safe invalid-token errors. Run HTTP GREEN then `mvnw.cmd -B clean verify` and `Test-IdentityAdmin.ps1`; commit.
 
 ### Task 3
 
 Files: `postman/collections/identity-email/`, existing `tests/resilience/Test-FoundationOperations.ps1`, CI lint, README/roadmap and verification record.
-- [ ] Save reproducible valid/invalid email requests. Runtime smoke obtains token only from isolated Mailpit, never production mail; stdout/artifacts omit bodies/tokens. Test SMTP outage/retry against a captured server, plus actual worker delivery on CI.
-- [ ] Lint and run full CI gates; record failed local runtime if host remains exhausted rather than weakening timeouts. Fresh reviewer reads base-to-head plus current diff; fix Important/Critical once with RED/GREEN and rerun checks. Commit/push/PR into develop, wait latest push/PR CI.
+- [x] Save reproducible invalid/generic email requests; HTTP integration RED/GREEN covers the valid flow before the saved requests. Runtime smoke obtains valid token only from isolated Mailpit, never production mail; stdout/artifacts omit bodies/tokens. Lifecycle SMTP outage/retry passed; whole-worker proof is a final CI gate.
+- [x] Lint, fresh whole-change review and one blocking-fix RED/GREEN pass. Local full verify:70 GREEN; CLI isolation passed; fixture-only Gitleaks exception verified with a positive control.
+- Final delivery gate: push/create PR into develop, wait latest push/PR CI, inspect real worker/proxy/outage evidence and attach exact runs/results to PR before reporting completion. Preserve host-owned worktree; no merge.
 
 Review focus: reset versus in-flight login/refresh; stale token versus resend; ciphertext swapping/key misconfiguration; SMTP acceptance/commit window; sender/base URL injection. Pin the first three in lifecycle tests, last two in SMTP/config tests; document the unavoidable duplicate window.

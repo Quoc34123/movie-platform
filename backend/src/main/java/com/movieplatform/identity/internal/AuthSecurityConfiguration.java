@@ -52,7 +52,8 @@ class AuthSecurityConfiguration {
                                 }
                             }))
                     .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
-                            .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll())
+                            .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
+                                    "/api/v1/auth/verification/resend", "/api/v1/auth/verification/confirm", "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset").permitAll())
                     .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.decoder(tokens.decoder()).jwtAuthenticationConverter(converter))
                             .authenticationEntryPoint((request, response, exception) -> errors.write(request, response, 401))
                             .accessDeniedHandler((request, response, exception) -> errors.write(request, response, 403)))
@@ -63,7 +64,8 @@ class AuthSecurityConfiguration {
     private static class AuthFilter extends OncePerRequestFilter {
         private final AuthRateLimiter limits;
         private final ApiErrorWriter errors;
-        private static final Set<String> LIMITED = Set.of("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/refresh");
+        private static final Set<String> LIMITED = Set.of("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/refresh",
+                "/api/v1/auth/verification/resend", "/api/v1/auth/verification/confirm", "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset");
         AuthFilter(AuthRateLimiter limits, ApiErrorWriter errors) { this.limits = limits; this.errors = errors; }
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {

@@ -96,6 +96,57 @@ class IdentityEmailsTests {
         assertThatThrownBy(() -> cipher.open(UUID.randomUUID(),encrypted)).isInstanceOf(IllegalStateException.class);
     }
 
+    @Test void resetRacingLoginAndRefreshLeavesNoActiveOldSession() throws Exception {
+        var initial=sessions.login("viewer@example.com",IdentityAccountsTests.PASSWORD);
+        emails.request("viewer@example.com","RESET"); String raw=token("RESET");
+        var start=new CountDownLatch(1);
+        try(var pool=Executors.newFixedThreadPool(3)) {
+            var reset=pool.submit(() -> { start.await(); emails.reset(raw,"Replacement-password-42"); return true; });
+            var refresh=pool.submit(() -> { start.await(); try { sessions.refresh(initial.refreshToken()); } catch(AuthFailure rejected) { assertThat(rejected.status()).isEqualTo(401); } return true; });
+            var login=pool.submit(() -> { start.await(); try { sessions.login("viewer@example.com",IdentityAccountsTests.PASSWORD); } catch(AuthFailure rejected) { assertThat(rejected.status()).isEqualTo(401); } return true; });
+            start.countDown(); reset.get(20,TimeUnit.SECONDS); refresh.get(20,TimeUnit.SECONDS); login.get(20,TimeUnit.SECONDS);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM identity_sessions WHERE revoked_at IS NULL",Integer.class)).isZero();
+        assertThatThrownBy(() -> sessions.login("viewer@example.com",IdentityAccountsTests.PASSWORD)).isInstanceOf(AuthFailure.class);
+        assertThat(sessions.login("viewer@example.com","Replacement-password-42")).isNotNull();
+    }
+
+    @Test void concurrentResendsKeepOneOutstandingTokenAndConfigurationRejectsUnsafeValues() throws Exception {
+        var start=new CountDownLatch(1);
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var one=pool.submit(() -> { start.await(); emails.request("viewer@example.com","VERIFY"); return true; });
+            var two=pool.submit(() -> { start.await(); emails.request("viewer@example.com","VERIFY"); return true; });
+            start.countDown(); one.get(15,TimeUnit.SECONDS); two.get(15,TimeUnit.SECONDS);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM identity_email_tokens WHERE used_at IS NULL",Integer.class)).isEqualTo(1);
+        for(String key:new String[]{"","bad-base64","c2hvcnQ="}) assertThatThrownBy(() -> new EmailCipher(key)).isInstanceOf(IllegalStateException.class).hasMessageContaining("MOVIE_EMAIL_TOKEN_KEY");
+        for(String url:new String[]{"javascript:alert(1)","https://user@movie.example","https://movie.example?query=x","https://movie.example#fragment"})
+            assertThatThrownBy(() -> new IdentityEmailDelivery(jdbc,cipher,sender,manager,url,"no-reply@movie.local")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new IdentityEmailDelivery(jdbc,cipher,sender,manager,"https://movie.example","sender@movie.local\r\nBcc: injected@example.com")).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test void tokenExpiringWhileWaitingForAccountLockCannotBeConsumed() throws Exception {
+        String raw=token("VERIFY");
+        var locked=new CountDownLatch(1); var release=new CountDownLatch(1);
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var owner=pool.submit(() -> { new TransactionTemplate(manager).executeWithoutResult(tx -> {
+                jdbc.queryForList("SELECT id FROM identity_accounts WHERE id=? FOR UPDATE",account); locked.countDown();
+                try { if(!release.await(15,TimeUnit.SECONDS)) throw new AssertionError("Lock release timeout"); }
+                catch(InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
+            }); return true; });
+            try {
+                assertThat(locked.await(5,TimeUnit.SECONDS)).isTrue();
+                jdbc.update("UPDATE identity_email_tokens SET expires_at=clock_timestamp()+interval '2 seconds' WHERE account_id=?",account);
+                var consume=pool.submit(() -> { try { emails.confirm(raw); return true; } catch(AuthFailure rejected) { return false; } });
+                org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).until(() -> jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE 'SELECT id FROM identity_accounts%FOR UPDATE%')",Boolean.class));
+                org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).until(() -> jdbc.queryForObject("SELECT expires_at<clock_timestamp() FROM identity_email_tokens WHERE account_id=?",Boolean.class,account));
+                release.countDown(); owner.get(5,TimeUnit.SECONDS);
+                assertThat(consume.get(5,TimeUnit.SECONDS)).isFalse();
+                assertThat(jdbc.queryForObject("SELECT email_verified FROM identity_accounts WHERE id=?",Boolean.class,account)).isFalse();
+            } finally { release.countDown(); }
+        }
+    }
+
     @Test void smtpFailureKeepsDurableDeliveryRecoverySendsOnceAndClearsCiphertext() throws Exception {
         UUID id = id("VERIFY"); String raw=token("VERIFY");
         int savedPort=sender.getPort(); String savedHost=sender.getHost();

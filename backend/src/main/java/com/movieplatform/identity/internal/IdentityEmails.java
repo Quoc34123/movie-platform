@@ -68,7 +68,7 @@ class IdentityEmails {
             if(owners.isEmpty()) return false;
             UUID account=owners.getFirst();
             if(jdbc.queryForList("SELECT id FROM identity_accounts WHERE id=? FOR UPDATE",UUID.class,account).isEmpty()) return false;
-            int used=jdbc.update("UPDATE identity_email_tokens SET used_at=CURRENT_TIMESTAMP WHERE token_hash=? AND purpose=? AND used_at IS NULL AND expires_at>CURRENT_TIMESTAMP",hash(raw),purpose);
+            int used=jdbc.update("UPDATE identity_email_tokens SET used_at=clock_timestamp() WHERE token_hash=? AND purpose=? AND used_at IS NULL AND expires_at>clock_timestamp()",hash(raw),purpose);
             if(used!=1) return false;
             if(purpose.equals("VERIFY")) {
                 jdbc.update("UPDATE identity_accounts SET email_verified=TRUE WHERE id=?",account);

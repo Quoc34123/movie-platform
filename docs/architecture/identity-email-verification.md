@@ -20,3 +20,24 @@ SMTP integration uses Boot-managed JavaMailSender, based on [official Spring Boo
 - Test table cleanup lists include new foreign-key tables. New SMTP dependency remains managed by Spring Boot. Admin-only startup must stay independent of email key configuration through lazy email workflow wiring.
 - Avoid another whole local Docker stack while the 7.7 GB host is memory-starved. The previous slice's local full-stack timeout is not repeated or reclassified as a pass; isolated lifecycle SMTP and independent CI runtime provide separate evidence.
 - Native verification document acts as durable execution ledger, avoiding the prior policy-blocked recursive cleanup of disposable scratch directories. Interface preflight: transaction-based issue -> public JobQueue; JSON UUID -> worker delivery; same account lock -> login/refresh/reset; HTTP routes -> shared CSRF/limits. No unresolved interface conflict.
+
+## Independent review and regression evidence
+
+One fresh read-only whole-change review found no Critical issue and two Important issues:
+
+- Expiry after account-lock waits: PostgreSQL `CURRENT_TIMESTAMP` is fixed at transaction start. A deterministic test held the account lock, began token consumption, waited until database expiry, then released the lock. RED observed an expired token being accepted. The expiry predicate now uses `clock_timestamp()` after acquiring the lock. See [PostgreSQL time semantics](https://www.postgresql.org/docs/17/functions-datetime.html).
+- Runtime smoke retry state: the initial query used `pending`; `JobStore.fail` returns retryable work to `queued`. A failing diagnostic identified the mismatch and the query now checks `queued/processing`. The actual worker outage/recovery flow remains the acceptance check on CI, not this text diagnostic.
+
+All declined-to-judge items were ruled on explicitly: independent runtime/latest CI execution belongs to the executor; production SMTP authentication/TLS/provider/origin, key rotation/draining, terminal ciphertext cleanup, frontend fragment handling and proxy trust remain documented follow-up; load performance is unmeasured. Exactly-once delivery across SMTP acceptance/database failure is unavailable and its duplicate window is accepted rather than claimed solved. No second review is required/requested; the blocking-fix pass and green verification close this review.
+
+## Observed checks
+
+- First full `mvnw.cmd -B clean verify`: **69 tests, zero failures/errors/skips**, BUILD SUCCESS in 4m01s. Includes two new race/config tests beyond initial lifecycle/HTTP checks, all existing authentication/profile/job/architecture/runtime-isolation checks.
+- Packaged `Test-IdentityAdmin.ps1`: PASS for real admin creation, duplicate refusal, unverified state, private input and environment restoration. Admin-only process remains independent of email-key initialization.
+- OpenAPI 1.2 syntax lint, five saved email requests, Compose configuration and PowerShell parsing passed. No live provider, cloud publication or production delivery is claimed.
+- Final reviewed backend verification (including the new lock-wait expiry regression), real proxy/worker outage flow and source/runtime-image scans are recorded by the final PR checks/artifacts. Existing full-stack local RAM limitation is respected; no full-stack local pass is claimed.
+- Initial branch CI passed backend/frontend/runtime behavior but source and container gates failed on the public email encryption fixture. The exact public fixture and its decoded 32-byte form are now narrowly allowlisted in Gitleaks, without excluding configuration paths or key names. A real local source scan returned 0/no leaks; a synthetic random-key stdin control returned 1/detected as required. Runtime image dependency gates had no blocking finding in that initial run; latest whole-flow/PR gates remain mandatory.
+- Postman CLI 1.75 reports `unknown command 'status'`; existing local OpenAPI/collections are reused without inventing a cloud workspace or claiming cloud reporting. Reports remain local/CI artifacts.
+- Final reviewed `mvnw.cmd -B clean verify`: **70 tests, zero failures/errors/skips**, BUILD SUCCESS in 4m21s (2026-12-04). Eight lifecycle tests now include lock-wait expiry rejection, reset/login/refresh race, concurrent resends, configuration validation, actual isolated SMTP failure/recovery and durable secret handling; two HTTP tests cover generic acknowledgements, shared limits, CSRF, verification/reset and old bearer/password rejection. The required review fix pass is GREEN.
+
+Remote correctness, source/runtime-image gates and final artifact summaries are attached to the feature PR. They are a separate gate from local backend/SMTP evidence; no production/load result is implied.
