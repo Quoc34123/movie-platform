@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /**
  * Owned profile operations. Callers must supply the account UUID from trusted authentication,
- * never an untrusted request field. HTTP authentication adapters are not implemented yet.
+ * never an untrusted request field. The HTTP adapter derives it from a validated JWT.
  */
 public interface IdentityProfiles {
     List<Profile> list(UUID accountId);

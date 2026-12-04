@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/auth/csrf'
+order: 1000
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set('profile_email', 'profile-' + pm.variables.replaceIn('{{$guid}}') + '@example.com');
+      pm.collectionVariables.set('profile_password', 'Test-only-' + pm.variables.replaceIn('{{$guid}}'));
+  - type: afterResponse
+    code: |-
+      pm.test('Profile flow gets a CSRF token', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().token).to.be.a('string'); });
+      pm.collectionVariables.set('profile_csrf', pm.response.json().token);

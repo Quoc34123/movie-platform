@@ -1,0 +1,16 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/v1/profiles/{{profile_created}}'
+order: 7000
+headers:
+  Authorization: 'Bearer {{profile_access}}'
+  X-CSRF-TOKEN: '{{profile_csrf}}'
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"name":"Family"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Owned profile can be renamed', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().name).to.equal('Family'); });
