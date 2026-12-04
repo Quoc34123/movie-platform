@@ -19,15 +19,15 @@
 
 **Files:** `V4__create_identity_sessions.sql`, internal `AuthSessions`, `AuthFailure`, `SessionGrant`; `AuthSessionsTests`.
 **Interfaces:** `login(email,password): SessionGrant`; `refresh(raw): SessionGrant`; `logout(raw): void`; `logoutAll(accountId): void`; `isActive(accountId,sessionId,role): boolean`. Grant carries account/session UUID, role, raw refresh and absolute expiry, stays internal.
-- [ ] Write/observe RED PostgreSQL tests for login/dummy rejection, hashed storage, rotation/replay, expiry, parallel refresh and logout-all revocation.
-- [ ] Implement new transactions with account locks, raw-token hashing and committed failure results; run lifecycle tests GREEN, commit.
+- [x] Write/observe RED PostgreSQL tests for login/dummy rejection, hashed storage, rotation/replay, expiry, parallel refresh and logout-all revocation.
+- [x] Implement new transactions with account locks, raw-token hashing and committed failure results; run lifecycle tests GREEN, commit.
 
 ### Task 2: HTTP contract and security adapters
 
 **Files:** shared root security/error contracts, Identity internal JWT/settings/security policy/rate limiter/controller/filter, dependency/config, authoritative OpenAPI; `AuthApiTests` and limiter tests.
 **Interfaces:** spec routes and DTOs; shared `HttpSecurityPolicy.configure(HttpSecurity)` and `ApiErrorWriter.write(request,response,status)`; Identity owns implementation.
-- [ ] Update authoritative OpenAPI before implementation. Write/observe RED integration tests for generic register, no escalation, login/rotation/me/logout-all, real CSRF, signature/expiry/claims, cache/cookie flags and throttling.
-- [ ] Implement maintained JOSE validation/live-session check, stateless CSRF cookies, safe error mapping and atomic Redis limits; preserve fallback/private management. Run focused + full backend GREEN; commit.
+- [x] Update authoritative OpenAPI before implementation. Write/observe RED integration tests for generic register, no escalation, login/rotation/me/logout-all, real CSRF, signature/expiry/claims, cache/cookie flags and throttling.
+- [x] Implement maintained JOSE validation/live-session check, stateless CSRF cookies, safe error mapping and atomic Redis limits; preserve fallback/private management. Run focused + full backend GREEN; commit.
 
 ### Task 3: Reproducible proxy evidence and delivery
 

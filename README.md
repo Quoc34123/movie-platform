@@ -115,9 +115,19 @@ Account/profile persistence and owned profile operations are available internall
 
 ## Documentation
 
-Architecture decisions and policies are in `docs/`. The [foundation OpenAPI contract](backend/src/main/resources/static/api/v1/openapi.json) is served at `/api/v1/openapi.json`; [saved Postman checks](postman/README.md) exercise the real proxy. The contract describes implemented foundation operations only. ERD, the full ADR set, business contracts, legal sample movie/video data, private HLS edge authorization, operational alerts, backups and production/load evidence remain acceptance work in the [roadmap](docs/roadmap.md).
+Architecture decisions and policies are in `docs/`. The [OpenAPI contract](backend/src/main/resources/static/api/v1/openapi.json) is served at `/api/v1/openapi.json`; [saved Postman checks](postman/README.md) exercise the real proxy. The contract covers implemented foundation and authentication operations. ERD, the full ADR set, remaining business contracts, private HLS edge authorization, operational alerts, backups and production/load evidence remain acceptance work in the [roadmap](docs/roadmap.md).
 
-API errors use English RFC 9457 JSON with `code` and `requestId`. A valid `X-Request-ID` (1–64 ASCII letters/digits/dot/underscore/hyphen) is returned; absent/invalid IDs are replaced. Error bodies omit query parameters, rejected values and exception messages. JSON request logs correlate that ID with method, normalized route, status and duration; request bodies and authentication headers are not logged. CSRF stays enabled. Identity will replace the disabled fallback in-memory user with real authentication in Phase 03.
+API errors use English RFC 9457 JSON with `code` and `requestId`. A valid `X-Request-ID` (1–64 ASCII letters/digits/dot/underscore/hyphen) is returned; absent/invalid IDs are replaced. Error bodies omit query parameters, rejected values and exception messages. JSON request logs correlate that ID with method, normalized route, status and duration; request bodies and authentication headers are not logged. Identity authenticates bearer tokens against live PostgreSQL sessions; the fallback user remains disabled.
+
+## Authentication backend
+
+The [API contract](backend/src/main/resources/static/api/v1/openapi.json) exposes register, login, refresh, logout, logout-all, current account and CSRF bootstrap under `/api/v1/auth`. Before any authentication POST, GET `/api/v1/auth/csrf`, retain its cookie and send the returned masked `token` in `X-CSRF-TOKEN`. Login clears the CSRF cookie, so bootstrap again before refresh or logout. Send the returned access token as `Authorization: Bearer …` for `me` and `logout-all`; cookies alone do not authenticate these routes.
+
+Access tokens last at most ten minutes. Refresh cookies are HttpOnly and SameSite=Strict, rotate on use and expire thirty days after login without extending the session. Reusing a consumed refresh token revokes its session family, including its access tokens. Logout revokes one family; logout-all revokes all account sessions. Only refresh hashes are stored. Expired/used session records currently remain in PostgreSQL; scheduled retention cleanup is future work.
+
+`.env.example` contains a public development signing key and disables Secure cookies for local HTTP. Production must supply a private random `MOVIE_JWT_SECRET` of at least 32 UTF-8 bytes and `MOVIE_AUTH_COOKIE_SECURE=true` over HTTPS; secure cookies use the `__Host-` prefix. Do not deploy the example key. API startup rejects missing/short keys; worker/admin non-web processes do not need this setting. Nginx overwrites forwarded client addresses; Cloudflare real-client-IP trust must be configured during production deployment.
+
+Redis shares fixed-window limits across APIs: 60 attempts per IP and five per normalized account email in sixty seconds for register/login (refresh uses the IP limit). Redis failure returns 503 for these operations; logout and logout-all still revoke sessions using PostgreSQL. Duplicate registration uses the same acknowledgement as a new account. Accounts are created as unverified Viewers; verification/reset email, profile HTTP CRUD and the authentication frontend remain subsequent work. See [authentication verification](docs/architecture/identity-auth-verification.md).
 
 ## Verification
 

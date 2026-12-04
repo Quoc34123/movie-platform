@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/auth/me'
+order: 5000
+headers:
+  Authorization: 'Bearer {{auth_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Owned account remains unverified VIEWER', () => { pm.response.to.have.status(200); const b = pm.response.json(); pm.expect(b.role).to.equal('VIEWER'); pm.expect(b.emailVerified).to.equal(false); pm.expect(b.profiles.length).to.equal(1); pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store'); });

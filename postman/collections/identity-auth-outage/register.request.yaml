@@ -1,0 +1,19 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/auth/register'
+order: 2000
+headers:
+  X-CSRF-TOKEN: '{{auth_csrf}}'
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"email":"outage@example.com","password":"Test-only-outage-password","name":"Outage"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Authentication fails closed during Redis outage', () => {
+        pm.response.to.have.status(503);
+        pm.expect(pm.response.json().code).to.equal('SERVICE_UNAVAILABLE');
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+      });
