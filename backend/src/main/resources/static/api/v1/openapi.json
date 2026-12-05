@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Billing and playback remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
@@ -101,7 +101,7 @@
       "post": {
         "operationId": "completeMediaUpload",
         "summary": "Verify exact object size/type and record uploaded state",
-        "description": "Administrator role and CSRF required. All responses no-store.",
+        "description": "Administrator role and CSRF required. All responses no-store. Completion is idempotent after upload, including processing, ready and failed states; returns current state. The worker processes verified uploads asynchronously. Ready means internal HLS availability, not viewer authorization.",
         "security": [
           {
             "BearerAuth": []

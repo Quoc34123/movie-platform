@@ -44,7 +44,7 @@ class MediaUploads {
 
     MediaAsset complete(UUID id) {
         MediaAsset current = asset(id);
-        if (current.state().equals("uploaded")) return current;
+        if (java.util.Set.of("uploaded","processing","ready","failed").contains(current.state())) return current;
         if (!current.state().equals("pending_upload") || !unexpired(id)) throw new MediaProblem(409);
         String key = jdbc.queryForObject("SELECT object_key FROM media_assets WHERE id=?", String.class, id);
         StoredObject object = objects.head(key);
