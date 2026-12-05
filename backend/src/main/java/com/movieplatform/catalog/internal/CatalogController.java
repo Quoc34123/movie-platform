@@ -12,16 +12,35 @@ import java.util.UUID;
 class CatalogController {
     private final CatalogStore store;
     private final CatalogTmdbSync tmdbSync;
-    CatalogController(CatalogStore store, CatalogTmdbSync tmdbSync) { this.store = store; this.tmdbSync = tmdbSync; }
+    private final CatalogPublicCache cache;
+    CatalogController(CatalogStore store, CatalogTmdbSync tmdbSync, CatalogPublicCache cache) {
+        this.store = store; this.tmdbSync = tmdbSync; this.cache = cache;
+    }
 
     @GetMapping("/api/v1/movies")
-    ResponseEntity<MoviePage> published(@RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) UUID before) {
-        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(store.movies(true, limit, before));
+    ResponseEntity<MoviePage> published(@RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) UUID before,
+                                        @RequestParam(required = false) UUID genre) {
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(
+                cache.read("movies:" + limit + ":" + before + ":" + genre, MoviePage.class, () -> store.movies(true, limit, before, genre)));
+    }
+
+    @GetMapping("/api/v1/search")
+    ResponseEntity<MoviePage> search(@RequestParam String q, @RequestParam(defaultValue = "20") int limit,
+                                    @RequestParam(required = false) UUID before) {
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(
+                cache.read("search:" + limit + ":" + before + ":" + q, MoviePage.class, () -> store.search(q, limit, before)));
+    }
+
+    @GetMapping("/api/v1/genres")
+    ResponseEntity<GenrePage> publicGenres(@RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) UUID after) {
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(
+                cache.read("genres:" + limit + ":" + after, GenrePage.class, () -> store.genres(limit, after)));
     }
 
     @GetMapping("/api/v1/movies/{id}")
     ResponseEntity<CatalogMovie> publishedMovie(@PathVariable UUID id) {
-        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(store.movie(id, true));
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(
+                cache.read("movie:" + id, CatalogMovie.class, () -> store.movie(id, true)));
     }
 
     @GetMapping("/api/v1/admin/genres")

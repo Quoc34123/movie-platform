@@ -1,0 +1,12 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/search?q=a'
+order: 3000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Short queries return a private safe problem', () => {
+        pm.response.to.have.status(400);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(pm.response.json().status).to.equal(400);
+      });

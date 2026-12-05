@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/movies?genre=00000000-0000-0000-0000-000000000000&limit=20'
+order: 4000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Unknown genre returns an empty bounded page', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().items).to.eql([]);
+        pm.expect(pm.response.json().nextCursor).to.equal(null);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('public, max-age=60');
+      });

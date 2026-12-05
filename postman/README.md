@@ -38,3 +38,16 @@ The `catalog-lists-tmdb` collection checks the public list page, safe missing-li
 postman collection lint postman/collections/catalog-lists-tmdb -f warning
 postman collection run postman/collections/catalog-lists-tmdb -e postman/environments/local.environment.yaml --no-report-events
 ```
+
+
+## Catalog discovery
+
+`catalog-search-browse` saves four public checks: a bounded typo-search page, public genres, safe short-query rejection, and an empty page for an unknown genre. The typo request permits an empty catalog; the isolated smoke test seeds Interstellar and explicitly requires `intersteller` to find it while excluding a draft.
+
+```powershell
+postman collection lint postman/collections/catalog-search-browse -f warning
+postman collection run postman/collections/catalog-search-browse -e postman/environments/local.environment.yaml --no-report-events
+.\tests\resilience\Test-CatalogDiscovery.ps1
+```
+
+The smoke script needs Java 21, Docker and Postman CLI, plus a freshly packaged backend (`cd backend; .\mvnw.cmd -B clean verify`). It starts a loopback-only API with disposable PostgreSQL/Redis, runs saved requests and verifies immediate rename, unpublish, and actual Redis pause/recovery. It removes only its own processes/containers and saves local evidence under `.artifacts/catalog-search-browse/`. This is a direct packaged API check, not a two-API proxy or live TMDB check. The installed Postman CLI lacks `status`; cloud dependency/consumer discovery was unavailable and has not been claimed.

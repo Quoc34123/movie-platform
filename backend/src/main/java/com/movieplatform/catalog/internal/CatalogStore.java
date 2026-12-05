@@ -61,7 +61,9 @@ class CatalogStore {
     CatalogGenre renameGenre(UUID id, GenreInput input) {
         String name = validGenre(input);
         try {
-            if (jdbc.update("UPDATE catalog_genres SET name = ? WHERE id = ?", name, id) == 0) throw new CatalogProblem(404);
+            transactions.executeWithoutResult(status -> {
+                if (jdbc.update("UPDATE catalog_genres SET name = ? WHERE id = ?", name, id) == 0) throw new CatalogProblem(404);
+            });
         } catch (DataIntegrityViolationException failure) {
             throw new CatalogProblem(409);
         }
@@ -70,7 +72,9 @@ class CatalogStore {
 
     void deleteGenre(UUID id) {
         try {
-            if (jdbc.update("DELETE FROM catalog_genres WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+            transactions.executeWithoutResult(status -> {
+                if (jdbc.update("DELETE FROM catalog_genres WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+            });
         } catch (DataIntegrityViolationException failure) {
             throw new CatalogProblem(409);
         }
@@ -113,7 +117,9 @@ class CatalogStore {
     }
 
     void deleteMovie(UUID id) {
-        if (jdbc.update("DELETE FROM catalog_movies WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+        transactions.executeWithoutResult(status -> {
+            if (jdbc.update("DELETE FROM catalog_movies WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+        });
     }
 
     CatalogMovie movie(UUID id, boolean publishedOnly) {
@@ -125,21 +131,45 @@ class CatalogStore {
     }
 
     MoviePage movies(boolean publishedOnly, int limit, UUID before) {
+        return filteredMovies(publishedOnly, limit, before, null, null);
+    }
+
+    MoviePage movies(boolean publishedOnly, int limit, UUID before, UUID genre) {
+        return filteredMovies(publishedOnly, limit, before, genre, null);
+    }
+
+    MoviePage search(String query, int limit, UUID before) {
+        if (query == null) throw new CatalogProblem(400);
+        String text = query.strip();
+        int length = text.codePointCount(0, text.length());
+        if (length < 2 || length > 120 || controls(query) || unsafeUnicode(query)) throw new CatalogProblem(400);
+        return filteredMovies(true, limit, before, null, text);
+    }
+
+    private MoviePage filteredMovies(boolean publishedOnly, int limit, UUID before, UUID genre, String query) {
         if (limit < 1 || limit > 50) throw new CatalogProblem(400);
+        String condition = (publishedOnly ? " AND published" : "")
+                + (genre == null ? "" : " AND id IN (SELECT movie_id FROM catalog_movie_genres WHERE genre_id = ?)")
+                + (query == null ? "" : " AND (search_document @@ plainto_tsquery('simple', ?) OR title % ?)");
+        List<Object> parameters = new ArrayList<>();
+        if (genre != null) parameters.add(genre);
+        if (query != null) { parameters.add(query); parameters.add(query); }
         Instant cursorTime = null;
         if (before != null) {
-            String cursorSql = "SELECT created_at FROM catalog_movies WHERE id = ?" + (publishedOnly ? " AND published" : "");
-            var cursor = jdbc.query(cursorSql, (rs, row) -> rs.getTimestamp("created_at").toInstant(), before);
+            String cursorSql = "SELECT created_at FROM catalog_movies WHERE id = ?" + condition;
+            List<Object> cursorParameters = new ArrayList<>();
+            cursorParameters.add(before); cursorParameters.addAll(parameters);
+            var cursor = jdbc.query(cursorSql, (rs, row) -> rs.getTimestamp("created_at").toInstant(), cursorParameters.toArray());
             if (cursor.isEmpty()) throw new CatalogProblem(400);
             cursorTime = cursor.getFirst();
         }
         String sql = "SELECT id, title, synopsis, release_year, published, created_at FROM catalog_movies WHERE 1=1"
-                + (publishedOnly ? " AND published" : "")
+                + condition
                 + (before != null ? " AND (created_at, id) < (?, ?)" : "")
                 + " ORDER BY created_at DESC, id DESC LIMIT ?";
-        List<MovieRow> rows = before == null
-                ? jdbc.query(sql, CatalogStore::row, limit + 1)
-                : jdbc.query(sql, CatalogStore::row, Timestamp.from(cursorTime), before, limit + 1);
+        if (before != null) { parameters.add(Timestamp.from(cursorTime)); parameters.add(before); }
+        parameters.add(limit + 1);
+        List<MovieRow> rows = jdbc.query(sql, CatalogStore::row, parameters.toArray());
         boolean more = rows.size() > limit;
         if (more) rows = rows.subList(0, limit);
         List<CatalogMovie> items = hydrate(rows);
@@ -197,7 +227,7 @@ class CatalogStore {
         if (title.isEmpty() || title.codePointCount(0, title.length()) > 200 || controls(title) || unsafeUnicode(title)
                 || synopsis.codePointCount(0, synopsis.length()) > 4000 || unsafeUnicode(synopsis)
                 || input.releaseYear() != null && (input.releaseYear() < 1888 || input.releaseYear() > 2100)
-                || input.genreIds().size() > 20 || input.genreIds().contains(null)
+                || input.genreIds().size() > 20 || input.genreIds().stream().anyMatch(id -> id == null)
                 || new HashSet<>(input.genreIds()).size() != input.genreIds().size())
             throw new CatalogProblem(400);
         return new ValidMovie(title, synopsis, input.releaseYear(), input.published(), List.copyOf(input.genreIds()));

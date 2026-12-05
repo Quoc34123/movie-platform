@@ -1,0 +1,83 @@
+param([string]$Jar = 'backend/target/backend-0.0.1-SNAPSHOT.jar')
+
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$jarPath = (Resolve-Path (Join-Path $repo $Jar)).Path
+$evidence = Join-Path $repo '.artifacts/catalog-search-browse'
+New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+$suffix = [Guid]::NewGuid().ToString('N').Substring(0, 10)
+$postgresName = "catalog-smoke-pg-$suffix"
+$redisName = "catalog-smoke-redis-$suffix"
+$apiProcess = $null
+$listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$listener.Start()
+$apiPort = $listener.LocalEndpoint.Port
+$listener.Stop()
+
+function Invoke-Sql([string]$Sql) {
+    & docker exec $postgresName psql -v ON_ERROR_STOP=1 -U movies -d movies -c $Sql | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Fixture SQL failed' }
+}
+
+try {
+    # Disposable local fixtures; these are public test credentials, not deployment secrets.
+    & docker run --rm -d --name $postgresName -e POSTGRES_DB=movies -e POSTGRES_USER=movies -e POSTGRES_PASSWORD=public-smoke-fixture -p '127.0.0.1::5432' postgres:17-alpine | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not start fixture PostgreSQL' }
+    & docker run --rm -d --name $redisName -p '127.0.0.1::6379' redis:7-alpine | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not start fixture Redis' }
+    $postgresPort = ((& docker port $postgresName 5432) -split ':')[-1].Trim()
+    $redisPort = ((& docker port $redisName 6379) -split ':')[-1].Trim()
+    $ready = $false
+    for ($i = 0; $i -lt 60; $i++) {
+        & docker exec $postgresName pg_isready -U movies -d movies *> $null
+        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not $ready) { throw 'PostgreSQL did not become ready' }
+    $arguments = @('-jar', "`"$jarPath`"", '--spring.profiles.active=api', '--server.address=127.0.0.1', "--server.port=$apiPort", '--management.server.port=0',
+        "--spring.datasource.url=jdbc:postgresql://127.0.0.1:$postgresPort/movies", '--spring.datasource.username=movies', '--spring.datasource.password=public-smoke-fixture',
+        '--spring.data.redis.host=127.0.0.1', "--spring.data.redis.port=$redisPort", '--movie.identity.jwt-secret=public-smoke-fixture-signing-key-not-for-production',
+        "--movie.identity.email-key=$([Convert]::ToBase64String([byte[]]::new(32)))")
+    $apiProcess = Start-Process java -ArgumentList $arguments -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $evidence 'api.log') -RedirectStandardError (Join-Path $evidence 'api-error.log')
+    $baseUrl = "http://127.0.0.1:$apiPort"
+    $ready = $false
+    for ($i = 0; $i -lt 120; $i++) {
+        if ($apiProcess.HasExited) { throw 'Fixture API exited; inspect .artifacts/catalog-search-browse/api.log and api-error.log' }
+        try {
+            $null = Invoke-RestMethod "$baseUrl/api/v1/health" -TimeoutSec 2
+            $ready = $true; break
+        } catch { Start-Sleep -Milliseconds 500 }
+    }
+    if (-not $ready) { throw 'Fixture API did not become ready' }
+    Invoke-Sql "INSERT INTO catalog_movies(id,title,synopsis,published) VALUES ('40000000-0000-0000-0000-000000000001','Interstellar','A voyage through distant galaxies',true),('40000000-0000-0000-0000-000000000002','Intersteller draft','Private draft',false)"
+    Push-Location $repo
+    try {
+        & postman collection run postman/collections/catalog-search-browse --env-var "base_url=$baseUrl" --no-report-events *> (Join-Path $evidence 'postman.log')
+        if ($LASTEXITCODE -ne 0) { throw 'Saved Catalog collection failed' }
+    } finally { Pop-Location }
+    $page = Invoke-RestMethod "$baseUrl/api/v1/search?q=intersteller"
+    if ($page.items.Count -ne 1 -or $page.items[0].title -ne 'Interstellar') { throw 'Typo search or draft filtering failed' }
+    Invoke-Sql "UPDATE catalog_movies SET title='Arrival' WHERE id='40000000-0000-0000-0000-000000000001'"
+    if ((Invoke-RestMethod "$baseUrl/api/v1/search?q=intersteller").items.Count -ne 0) { throw 'Old cached search survived rename' }
+    if ((Invoke-RestMethod "$baseUrl/api/v1/search?q=Arrival").items.Count -ne 1) { throw 'Rename was not searchable immediately' }
+    $null = Invoke-RestMethod "$baseUrl/api/v1/movies/40000000-0000-0000-0000-000000000001"
+    Invoke-Sql "UPDATE catalog_movies SET published=false WHERE id='40000000-0000-0000-0000-000000000001'"
+    try {
+        $null = Invoke-RestMethod "$baseUrl/api/v1/movies/40000000-0000-0000-0000-000000000001"
+        throw 'Unpublished cached movie remained visible'
+    } catch {
+        if (-not $_.Exception.Response -or [int]$_.Exception.Response.StatusCode -ne 404) { throw }
+    }
+    & docker pause $redisName | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not pause fixture Redis' }
+    Invoke-Sql "UPDATE catalog_movies SET title='Recovered', published=true WHERE id='40000000-0000-0000-0000-000000000001'"
+    if ((Invoke-RestMethod "$baseUrl/api/v1/movies/40000000-0000-0000-0000-000000000001" -TimeoutSec 10).title -ne 'Recovered') { throw 'Redis outage did not fall back to PostgreSQL' }
+    & docker unpause $redisName | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not restore fixture Redis' }
+    if ((Invoke-RestMethod "$baseUrl/api/v1/movies/40000000-0000-0000-0000-000000000001" -TimeoutSec 10).title -ne 'Recovered') { throw 'Redis recovery restored stale data' }
+    'PASS: four saved requests; typo/draft filtering; immediate rename search; cached detail unpublish; real Redis outage and recovery. Direct packaged API with disposable PostgreSQL/Redis, no proxy or TMDB.' |
+        Tee-Object -FilePath (Join-Path $evidence 'summary.txt')
+} finally {
+    if ($apiProcess -and -not $apiProcess.HasExited) { Stop-Process -Id $apiProcess.Id -Force }
+    & docker rm -f $postgresName $redisName *> $null
+}
