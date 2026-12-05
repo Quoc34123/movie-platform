@@ -11,7 +11,8 @@ import java.util.UUID;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class CatalogController {
     private final CatalogStore store;
-    CatalogController(CatalogStore store) { this.store = store; }
+    private final CatalogTmdbSync tmdbSync;
+    CatalogController(CatalogStore store, CatalogTmdbSync tmdbSync) { this.store = store; this.tmdbSync = tmdbSync; }
 
     @GetMapping("/api/v1/movies")
     ResponseEntity<MoviePage> published(@RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) UUID before) {
@@ -72,5 +73,10 @@ class CatalogController {
     ResponseEntity<Void> deleteMovie(@PathVariable UUID id) {
         store.deleteMovie(id);
         return ResponseEntity.noContent().header("Cache-Control", "no-store").build();
+    }
+
+    @PostMapping("/api/v1/admin/movies/{id}/tmdb-sync")
+    ResponseEntity<TmdbSyncQueued> syncMovie(@PathVariable UUID id, @RequestBody TmdbSyncInput input) {
+        return ResponseEntity.accepted().header("Cache-Control", "no-store").body(tmdbSync.enqueue(id, input));
     }
 }

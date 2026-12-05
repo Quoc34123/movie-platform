@@ -56,6 +56,7 @@ services:
     environment:
       <<: *backend-environment
       SPRING_PROFILES_ACTIVE: prod,worker
+      MOVIE_TMDB_TOKEN: ${MOVIE_TMDB_TOKEN:-}
 
   web:
     build: ./frontend
