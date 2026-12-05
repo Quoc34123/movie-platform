@@ -51,3 +51,15 @@ postman collection run postman/collections/catalog-search-browse -e postman/envi
 ```
 
 The smoke script needs Java 21, Docker and Postman CLI, plus a freshly packaged backend (`cd backend; .\mvnw.cmd -B clean verify`). It starts a loopback-only API with disposable PostgreSQL/Redis, runs saved requests and verifies immediate rename, unpublish, and actual Redis pause/recovery. It removes only its own processes/containers and saves local evidence under `.artifacts/catalog-search-browse/`. This is a direct packaged API check, not a two-API proxy or live TMDB check. The installed Postman CLI lacks `status`; cloud dependency/consumer discovery was unavailable and has not been claimed.
+
+## Media upload foundation
+
+`media-upload` contains three credential-free checks for private asset authentication and upload/completion CSRF denial. `media-upload-admin` acquires CSRF and asserts that an authenticated administrator submitting an empty upload body receives a safe, private 400. The latter requires `admin_access_token`; keep it in runtime variables and do not export or publish credentials.
+
+```powershell
+postman collection lint postman/collections/media-upload -f warning
+postman collection lint postman/collections/media-upload-admin -f warning
+.\tests\resilience\Test-CatalogDiscovery.ps1 -AdditionalCollection postman/collections/media-upload
+```
+
+The smoke command creates an administrator only in its disposable fixture database and supplies its token in memory. It runs both Media collections and existing Catalog checks against the packaged API. Real signed uploads, storage outage/recovery, metadata verification and cleanup are covered by backend tests using private MinIO, not by these saved denial checks. See [Media evidence](../docs/architecture/media-upload-verification.md).

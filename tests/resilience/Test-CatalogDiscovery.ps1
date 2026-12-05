@@ -1,4 +1,7 @@
-param([string]$Jar = 'backend/target/backend-0.0.1-SNAPSHOT.jar')
+param(
+    [string]$Jar = 'backend/target/backend-0.0.1-SNAPSHOT.jar',
+    [string]$AdditionalCollection = ''
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -37,7 +40,7 @@ try {
     $arguments = @('-jar', "`"$jarPath`"", '--spring.profiles.active=api', '--server.address=127.0.0.1', "--server.port=$apiPort", '--management.server.port=0',
         "--spring.datasource.url=jdbc:postgresql://127.0.0.1:$postgresPort/movies", '--spring.datasource.username=movies', '--spring.datasource.password=public-smoke-fixture',
         '--spring.data.redis.host=127.0.0.1', "--spring.data.redis.port=$redisPort", '--movie.identity.jwt-secret=public-smoke-fixture-signing-key-not-for-production',
-        "--movie.identity.email-key=$([Convert]::ToBase64String([byte[]]::new(32)))")
+        "--movie.identity.email-key=$([Convert]::ToBase64String([byte[]]::new(32)))", '--movie.identity.cookie-secure=false')
     $apiProcess = Start-Process java -ArgumentList $arguments -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $evidence 'api.log') -RedirectStandardError (Join-Path $evidence 'api-error.log')
     $baseUrl = "http://127.0.0.1:$apiPort"
     $ready = $false
@@ -54,6 +57,20 @@ try {
     try {
         & postman collection run postman/collections/catalog-search-browse --env-var "base_url=$baseUrl" --no-report-events *> (Join-Path $evidence 'postman.log')
         if ($LASTEXITCODE -ne 0) { throw 'Saved Catalog collection failed' }
+        if ($AdditionalCollection) {
+            & postman collection run $AdditionalCollection --env-var "base_url=$baseUrl" --no-report-events *> (Join-Path $evidence 'postman-additional.log')
+            if ($LASTEXITCODE -ne 0) { throw 'Additional saved collection failed' }
+        }
+        if ($AdditionalCollection -eq 'postman/collections/media-upload') {
+            # Disposable test-only administrator, consistent with backend integration fixtures.
+            # Tokens/passwords stay in memory; no deployment account is created.
+            Invoke-Sql "CREATE EXTENSION IF NOT EXISTS pgcrypto; INSERT INTO identity_accounts(id,email,password_hash,role,email_verified) VALUES ('40000000-0000-0000-0000-000000000010','media-fixture@example.com','{bcrypt}' || crypt('Public-media-fixture-password42',gen_salt('bf',4)),'ADMIN',true); INSERT INTO identity_profiles(id,account_id,slot,name) VALUES ('40000000-0000-0000-0000-000000000011','40000000-0000-0000-0000-000000000010',1,'Fixture')"
+            $csrf = Invoke-RestMethod "$baseUrl/api/v1/auth/csrf" -SessionVariable fixtureSession
+            $login = Invoke-RestMethod "$baseUrl/api/v1/auth/login" -Method Post -WebSession $fixtureSession -ContentType 'application/json' -Headers @{ 'X-CSRF-TOKEN' = $csrf.token } -Body '{"email":"media-fixture@example.com","password":"Public-media-fixture-password42"}'
+            & postman collection run postman/collections/media-upload-admin --env-var "base_url=$baseUrl" --env-var "admin_access_token=$($login.accessToken)" --no-report-events *> (Join-Path $evidence 'postman-media-admin.log')
+            if ($LASTEXITCODE -ne 0) { throw 'Authenticated Media validation collection failed' }
+            $login = $null
+        }
     } finally { Pop-Location }
     $page = Invoke-RestMethod "$baseUrl/api/v1/search?q=intersteller"
     if ($page.items.Count -ne 1 -or $page.items[0].title -ne 'Interstellar') { throw 'Typo search or draft filtering failed' }
@@ -75,9 +92,19 @@ try {
     & docker unpause $redisName | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Could not restore fixture Redis' }
     if ((Invoke-RestMethod "$baseUrl/api/v1/movies/40000000-0000-0000-0000-000000000001" -TimeoutSec 10).title -ne 'Recovered') { throw 'Redis recovery restored stale data' }
-    'PASS: four saved requests; typo/draft filtering; immediate rename search; cached detail unpublish; real Redis outage and recovery. Direct packaged API with disposable PostgreSQL/Redis, no proxy or TMDB.' |
+    "PASS: four saved Catalog requests; additional collection: $AdditionalCollection; authenticated Media invalid-input checks when Media is selected; typo/draft filtering; immediate rename search; cached detail unpublish; real Redis outage and recovery. Direct packaged API with disposable PostgreSQL/Redis, no proxy or TMDB." |
         Tee-Object -FilePath (Join-Path $evidence 'summary.txt')
 } finally {
-    if ($apiProcess -and -not $apiProcess.HasExited) { Stop-Process -Id $apiProcess.Id -Force }
+    if ($apiProcess) {
+        # Oracle's Windows PATH launcher can spawn a child JVM; stop the owned process tree.
+        $runningApi = Get-Process -Id $apiProcess.Id -ErrorAction SilentlyContinue
+        if ($runningApi) {
+            if ($env:OS -eq 'Windows_NT') {
+                & taskkill /PID $runningApi.Id /T /F *> $null
+                if ($LASTEXITCODE -ne 0) { throw 'Could not stop the fixture API process tree' }
+            } else { Stop-Process -InputObject $runningApi -Force }
+            $runningApi.WaitForExit()
+        }
+    }
     & docker rm -f $postgresName $redisName *> $null
 }

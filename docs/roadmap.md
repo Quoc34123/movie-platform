@@ -55,7 +55,8 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 
 ## Phase 05 — Media and billing
 
-- [ ] Expiring admin upload grants; size/object verification; abandoned upload cleanup after 24 hours.
+- [x] Expiring admin upload grants; size/object verification; abandoned upload cleanup after 24 hours. Private MP4 input foundation and evidence: [verification record](architecture/media-upload-verification.md).
+- [x] Input asset states pending_upload to uploaded or abandoned, with durable cleanup retries and daily reconciliation for late uploads. Uploaded does not mean playable.
 - [ ] Asset states: pending_upload → uploaded → processing → ready/failed; abandoned for expired uploads.
 - [ ] Non-root FFmpeg worker with time/memory bounds, adaptive HLS through 1080p, cleanup/idempotent retries; ready/playable publication in one transaction.
 - [ ] Private playlists/segments/originals behind authorization before cache delivery; no direct-origin bypass.
