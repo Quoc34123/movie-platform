@@ -122,6 +122,15 @@ jobs:
           docker build -t movie-platform-web:ci frontend
       - name: Verify bounded FFmpeg using non-root toolchain
         run: docker build --target media-test -t movie-platform-media-test:ci backend
+      - name: Setup Java 21 for packaged worker verification
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Grant Maven Wrapper permission
+        working-directory: backend
+        run: chmod +x mvnw
       - name: Verify packaged worker with private storage
         working-directory: backend
         env:
