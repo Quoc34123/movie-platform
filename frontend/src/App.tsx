@@ -4,6 +4,7 @@ import { ArrowRight, Clapperboard, Film, Plus, ShieldCheck, Trash2 } from 'lucid
 import { ApiError, identity, type Account, type Profile } from './services/identity'
 import styles from './App.module.css'
 import tmdbLogo from './assets/tmdb-logo.svg'
+import { Browse, CatalogHome, ListDetail, MovieDetail, SearchPage } from './features/catalog/CatalogPages'
 
 function errorText(error: unknown) {
   if (error instanceof ApiError) {
@@ -208,12 +209,12 @@ function Settings({ account, onUpdate, onLogout }: { account: Account; onUpdate:
 }
 
 function Home({ account }: { account: Account | null }) {
-  return <main className={styles.home}><div className={styles.heroCopy}><span className={styles.tag}><Film size={16} /> MOVIE STREAMING PLATFORM</span>
+  return <><main className={styles.home}><div className={styles.heroCopy}><span className={styles.tag}><Film size={16} /> MOVIE STREAMING PLATFORM</span>
     <h1>Stories worth <em>staying in</em> for.</h1><p>A home for memorable films and the people who love them. Set up your account and make movie night yours.</p>
     <div className={styles.heroLinks}><Link className={styles.primaryLink} to={account ? '/profiles' : '/register'}>{account ? 'Choose a profile' : 'Get started'} <ArrowRight size={18} /></Link>
       {!account && <Link to="/login">Sign in</Link>}</div>
-    <div className={styles.note}><ShieldCheck size={18} /> Account and profile setup are available now. The film catalog is coming next.</div></div>
-    <div className={styles.poster} aria-hidden="true"><span>01 / 03</span><Clapperboard size={90} strokeWidth={1} /><strong>THE NEXT<br />SCENE</strong><small>YOUR STORY STARTS HERE</small></div></main>
+    <div className={styles.note}><ShieldCheck size={18} /> Discover films and curated collections. Make your next movie night yours.</div></div>
+    <div className={styles.poster} aria-hidden="true"><span>01 / 03</span><Clapperboard size={90} strokeWidth={1} /><strong>THE NEXT<br />SCENE</strong><small>YOUR STORY STARTS HERE</small></div></main><CatalogHome /></>
 }
 
 function Shell() {
@@ -228,10 +229,14 @@ function Shell() {
     return () => { active = false }
   }, [])
   return <div className={styles.app}><header className={styles.header}><Link className={styles.brand} to="/"><span><Clapperboard size={20} /></span>MOVIE<b>PLATFORM</b></Link>
-    <nav aria-label="Main navigation"><Link to="/">Home</Link>{account ? <><Link to="/profiles">Profiles</Link><Link to="/settings">Settings</Link></> : <><Link to="/login">Sign in</Link><Link className={styles.navCta} to="/register">Join now</Link></>}</nav></header>
+    <nav aria-label="Main navigation"><Link to="/">Home</Link><Link to="/browse">Browse</Link><Link to="/search">Search</Link>{account ? <><Link to="/profiles">Profiles</Link><Link to="/settings">Settings</Link></> : <><Link to="/login">Sign in</Link><Link className={styles.navCta} to="/register">Join now</Link></>}</nav></header>
     {startupError && <div className={styles.banner} role="alert">{startupError}</div>}
     {loading ? <main className={styles.loading} role="status">Restoring your session…</main> : <Routes>
       <Route path="/" element={<Home account={account} />} />
+      <Route path="/browse" element={<Browse />} />
+      <Route path="/search" element={<SearchPage />} />
+      <Route path="/movies/:id" element={<MovieDetail />} />
+      <Route path="/lists/:slug" element={<ListDetail />} />
       <Route path="/login" element={account ? <Navigate to="/profiles" replace /> : <Login onLogin={setAccount} />} />
       <Route path="/register" element={<Register />} />
       <Route path="/verify" element={<Verify />} />
