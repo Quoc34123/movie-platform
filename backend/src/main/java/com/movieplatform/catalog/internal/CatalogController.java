@@ -15,8 +15,20 @@ class CatalogController {
     CatalogController(CatalogStore store, CatalogTmdbSync tmdbSync) { this.store = store; this.tmdbSync = tmdbSync; }
 
     @GetMapping("/api/v1/movies")
-    ResponseEntity<MoviePage> published(@RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) UUID before) {
-        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(store.movies(true, limit, before));
+    ResponseEntity<MoviePage> published(@RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) UUID before,
+                                        @RequestParam(required = false) UUID genre) {
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(store.movies(true, limit, before, genre));
+    }
+
+    @GetMapping("/api/v1/search")
+    ResponseEntity<MoviePage> search(@RequestParam String q, @RequestParam(defaultValue = "20") int limit,
+                                    @RequestParam(required = false) UUID before) {
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(store.search(q, limit, before));
+    }
+
+    @GetMapping("/api/v1/genres")
+    ResponseEntity<GenrePage> publicGenres(@RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) UUID after) {
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(store.genres(limit, after));
     }
 
     @GetMapping("/api/v1/movies/{id}")
