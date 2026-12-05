@@ -2,6 +2,7 @@ param(
     [switch]$IncludeImages,
     [string]$BackendImage = 'movie-platform-backend:ci',
     [string]$FrontendImage = 'movie-platform-web:ci',
+    [string]$WorkerImage = '',
     [string]$OutputDirectory = '.artifacts/security'
 )
 
@@ -45,7 +46,9 @@ try {
     if ($script:scanExitCode -ne 0) { $failed.Add('dependency gate') }
 
     if ($IncludeImages) {
-        foreach ($target in @(@{Name='backend'; Image=$BackendImage}, @{Name='frontend'; Image=$FrontendImage})) {
+        $targets = @(@{Name='backend'; Image=$BackendImage}, @{Name='frontend'; Image=$FrontendImage})
+        if ($WorkerImage) { $targets += @{Name='worker'; Image=$WorkerImage} }
+        foreach ($target in $targets) {
             $imageDocker = @('run', '--rm', '--mount', $reportMount,
                 '--mount', 'type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock,readonly',
                 '--mount', 'type=volume,source=movie-platform-trivy-cache,target=/cache',

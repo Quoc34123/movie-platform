@@ -28,6 +28,7 @@ import static org.mockito.Mockito.*;
 class MediaUploadTests {
     @Autowired MediaUploads uploads;
     @Autowired JdbcTemplate jdbc;
+    @Autowired MediaProcessingStore processing;
     @MockitoBean MediaObjectStore objects;
     UUID movie;
     UUID admin = UUID.randomUUID();
@@ -103,6 +104,29 @@ class MediaUploadTests {
             var second = executor.submit(() -> uploads.complete(asset.id()));
             assertThat(first.get(5, TimeUnit.SECONDS).state()).isEqualTo("uploaded");
             assertThat(second.get(5, TimeUnit.SECONDS).state()).isEqualTo("uploaded");
+        }
+    }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"processing","ready","failed"})
+    void concurrentCompletionRemainsIdempotentAfterWorkerAdvances(String state) throws Exception {
+        var asset=create().asset();
+        var waiting=new java.util.concurrent.CountDownLatch(1);
+        var release=new java.util.concurrent.CountDownLatch(1);
+        var calls=new java.util.concurrent.atomic.AtomicInteger();
+        doAnswer(call->{
+            if(calls.getAndIncrement()==0) { waiting.countDown(); if(!release.await(5,TimeUnit.SECONDS)) throw new AssertionError("HEAD not released"); }
+            return new StoredObject(4,"video/mp4","fixture-etag");
+        }).when(objects).head(anyString());
+        try(var pool=Executors.newSingleThreadExecutor()) {
+            var first=pool.submit(()->uploads.complete(asset.id()));
+            try {
+                assertThat(waiting.await(5,TimeUnit.SECONDS)).isTrue();
+                assertThat(uploads.complete(asset.id()).state()).isEqualTo("uploaded");
+                var claim=processing.claim().orElseThrow();
+                if(state.equals("ready")) assertThat(processing.publish(claim)).isTrue();
+                if(state.equals("failed")) processing.fail(claim,false);
+            } finally { release.countDown(); }
+            assertThat(first.get(5,TimeUnit.SECONDS).state()).isEqualTo(state);
         }
     }
 

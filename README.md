@@ -4,7 +4,7 @@ A full-stack movie streaming platform built with React, TypeScript, Spring Boot,
 
 ## Project Status
 
-Under development: Identity account/profile flows, Phase 04 Catalog discovery/cache, and private Media upload grants with verified input assets and abandoned cleanup are implemented. Media transcoding, billing and playback remain upcoming. The [roadmap checklist](docs/roadmap.md) distinguishes implemented slices from outstanding phase acceptance.
+Under development: Identity account/profile flows, Phase 04 Catalog discovery/cache, private Media uploads and bounded FFmpeg/HLS processing are implemented. Billing and authorized viewer playback remain upcoming. See [HLS operation and verification](docs/architecture/media-hls-verification.md) and the [roadmap checklist](docs/roadmap.md).
 
 ## Architecture
 

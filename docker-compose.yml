@@ -58,11 +58,20 @@ services:
 
   worker:
     <<: *backend
+    image: ${COMPOSE_PROJECT_NAME:-movie-platform}-worker:local
+    build:
+      context: ./backend
+      target: worker
+    mem_limit: 1536m
+    cpus: 2.0
+    volumes:
+      - media_work:/media-work
     networks: [default]
     environment:
       <<: *backend-environment
       SPRING_PROFILES_ACTIVE: prod,worker
       MOVIE_TMDB_TOKEN: ${MOVIE_TMDB_TOKEN:-}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=40
 
   web:
     build: ./frontend
@@ -250,6 +259,7 @@ services:
         condition: service_healthy
 
 volumes:
+  media_work:
   postgres_data:
   redis_data:
   minio_data:

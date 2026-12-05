@@ -57,8 +57,8 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 
 - [x] Expiring admin upload grants; size/object verification; abandoned upload cleanup after 24 hours. Private MP4 input foundation and evidence: [verification record](architecture/media-upload-verification.md).
 - [x] Input asset states pending_upload to uploaded or abandoned, with durable cleanup retries and daily reconciliation for late uploads. Uploaded does not mean playable.
-- [ ] Asset states: pending_upload → uploaded → processing → ready/failed; abandoned for expired uploads.
-- [ ] Non-root FFmpeg worker with time/memory bounds, adaptive HLS through 1080p, cleanup/idempotent retries; ready/playable publication in one transaction.
+- [x] Asset states: pending_upload → uploaded → processing → ready/failed; abandoned for expired uploads.
+- [x] Non-root FFmpeg worker with time/memory bounds, adaptive HLS through 1080p, cleanup/idempotent retries; ready/playable publication in one transaction. See [HLS verification and operating limits](architecture/media-hls-verification.md).
 - [ ] Private playlists/segments/originals behind authorization before cache delivery; no direct-origin bypass.
 - [ ] Sandbox hosted checkout, conspicuous test banner, signed webhook, durable event/job deduplication, subscriptions and cancel-at-period-end.
 - [ ] Admin Upload, Pricing, Subscription; invalid state/expired upload/forged webhook/cancellation tests and working sample HLS.

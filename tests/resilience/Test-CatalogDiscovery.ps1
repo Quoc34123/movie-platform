@@ -37,7 +37,7 @@ try {
         Start-Sleep -Milliseconds 500
     }
     if (-not $ready) { throw 'PostgreSQL did not become ready' }
-    $arguments = @('-jar', "`"$jarPath`"", '--spring.profiles.active=api', '--server.address=127.0.0.1', "--server.port=$apiPort", '--management.server.port=0',
+    $arguments = @('-Xmx512m', '-jar', "`"$jarPath`"", '--spring.profiles.active=api', '--server.address=127.0.0.1', "--server.port=$apiPort", '--management.server.port=0',
         "--spring.datasource.url=jdbc:postgresql://127.0.0.1:$postgresPort/movies", '--spring.datasource.username=movies', '--spring.datasource.password=public-smoke-fixture',
         '--spring.data.redis.host=127.0.0.1', "--spring.data.redis.port=$redisPort", '--movie.identity.jwt-secret=public-smoke-fixture-signing-key-not-for-production',
         "--movie.identity.email-key=$([Convert]::ToBase64String([byte[]]::new(32)))", '--movie.identity.cookie-secure=false')
@@ -69,6 +69,11 @@ try {
             $login = Invoke-RestMethod "$baseUrl/api/v1/auth/login" -Method Post -WebSession $fixtureSession -ContentType 'application/json' -Headers @{ 'X-CSRF-TOKEN' = $csrf.token } -Body '{"email":"media-fixture@example.com","password":"Public-media-fixture-password42"}'
             & postman collection run postman/collections/media-upload-admin --env-var "base_url=$baseUrl" --env-var "admin_access_token=$($login.accessToken)" --no-report-events *> (Join-Path $evidence 'postman-media-admin.log')
             if ($LASTEXITCODE -ne 0) { throw 'Authenticated Media validation collection failed' }
+            # Synthetic ready metadata tests HTTP idempotence only; actual HLS is verified by FFmpeg tests.
+            $mediaAsset = '40000000-0000-0000-0000-000000000020'
+            Invoke-Sql "INSERT INTO media_assets(id,movie_id,created_by,state,expected_bytes,content_type,object_key,verified_etag,uploaded_at,playable,manifest_key) VALUES ('$mediaAsset','40000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000010','ready',4,'video/mp4','originals/fixture.mp4','fixture-etag',CURRENT_TIMESTAMP,true,'hls/fixture/master.m3u8')"
+            & postman collection run postman/collections/media-processing-admin --env-var "base_url=$baseUrl" --env-var "admin_access_token=$($login.accessToken)" --env-var "media_asset_id=$mediaAsset" --no-report-events *> (Join-Path $evidence 'postman-media-processing.log')
+            if ($LASTEXITCODE -ne 0) { throw 'Completed-upload idempotence collection failed' }
             $login = $null
         }
     } finally { Pop-Location }

@@ -90,6 +90,30 @@ class MediaProcessingTests {
         assertThat(library.findPlayable(asset)).isEmpty();
         assertThat(uploads.complete(asset).state()).isEqualTo("processing");
     }
+    @Test void publisherBlockedAcrossLeaseExpiryCannotPublishGarbage() throws Exception {
+        var claim=store.claim().orElseThrow();
+        jdbc.update("UPDATE media_assets SET processing_lease_until=clock_timestamp()+INTERVAL '2 seconds' WHERE id=?",asset);
+        jdbc.update("UPDATE media_processing_attempts SET lease_until=clock_timestamp()+INTERVAL '2 seconds' WHERE token=?",claim.token());
+        try(var lock=jdbc.getDataSource().getConnection();var pool=Executors.newSingleThreadExecutor()) {
+            lock.setAutoCommit(false);
+            try(var statement=lock.prepareStatement("SELECT id FROM media_assets WHERE id=? FOR UPDATE")) { statement.setObject(1,asset); statement.executeQuery().close(); }
+            var publishing=pool.submit(()->store.publish(claim));
+            try {
+                boolean blocked=false;
+                for(int i=0;i<80;i++) {
+                    blocked=jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%media_assets%')",Boolean.class);
+                    if(blocked) break;
+                    Thread.sleep(10);
+                }
+                assertThat(blocked).isTrue();
+                while(!jdbc.queryForObject("SELECT clock_timestamp()>processing_lease_until FROM media_assets WHERE id=?",Boolean.class,asset)) Thread.sleep(30);
+                assertThat(store.claim()).isEmpty();
+            } finally { lock.commit(); }
+            assertThat(publishing.get(5,java.util.concurrent.TimeUnit.SECONDS)).isFalse();
+            assertThat(store.findPlayable(asset)).isEmpty();
+            assertThat(store.claimGarbage()).extracting(ProcessingGarbage::token).contains(claim.token());
+        }
+    }
     private void expire() {
         jdbc.update("UPDATE media_assets SET processing_lease_until=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE id=?",asset);
         jdbc.update("UPDATE media_processing_attempts SET lease_until=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE asset_id=?",asset);

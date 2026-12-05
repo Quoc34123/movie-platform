@@ -44,11 +44,20 @@ class MediaProcessingStore implements MediaLibrary {
     }
     boolean publish(ProcessingClaim claim) {
         return Boolean.TRUE.equals(tx.execute(status->{
+            // Lock before checking wall-clock leases: transaction-start time can be stale after a lock wait.
+            var owned=jdbc.query("SELECT id FROM media_assets WHERE id=? AND processing_token=? AND state='processing' FOR UPDATE",
+                    (rs,n)->rs.getObject("id",UUID.class),claim.assetId(),claim.token());
+            if(owned.isEmpty()) return false;
+            int protectedAttempt=jdbc.update("""
+                UPDATE media_processing_attempts SET state='published'
+                WHERE token=? AND state='active' AND lease_until>clock_timestamp()
+                """,claim.token());
+            if(protectedAttempt!=1) return false;
             int changed=jdbc.update("""
                 UPDATE media_assets SET state='ready',playable=true,manifest_key=?
-                WHERE id=? AND processing_token=? AND state='processing' AND processing_lease_until>CURRENT_TIMESTAMP
+                WHERE id=? AND processing_token=? AND state='processing' AND processing_lease_until>clock_timestamp()
                 """,claim.prefix()+"master.m3u8",claim.assetId(),claim.token());
-            if(changed==1) jdbc.update("UPDATE media_processing_attempts SET state='published' WHERE token=? AND state='active'",claim.token());
+            if(changed!=1) status.setRollbackOnly();
             return changed==1;
         }));
     }
