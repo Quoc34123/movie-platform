@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,5 +55,28 @@ class CatalogTmdbClientTests {
     @Test void missingTokenDoesNotMakeNetworkRequest() {
         assertThatThrownBy(() -> new CatalogTmdbClient(baseUrl, "").fetch(11)).isInstanceOf(IllegalStateException.class);
         assertThat(authorization.get()).isNull();
+    }
+
+    @Test void slowBodyCannotHoldWorkerPastResponseTimeout() throws Exception {
+        server.createContext("/3/movie/12", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            try (var stream = exchange.getResponseBody()) {
+                stream.write("{\"id\":12,".getBytes(StandardCharsets.UTF_8));
+                stream.flush();
+                Thread.sleep(800);
+                stream.write("\"title\":\"Late\",\"overview\":\"Text\",\"release_date\":\"2014-11-05\"}".getBytes(StandardCharsets.UTF_8));
+            } catch (java.io.IOException ignored) { /* client timed out and closed its stream */ }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        });
+        CatalogTmdbClient client = new CatalogTmdbClient(baseUrl, "test-token", Duration.ofMillis(200));
+        assertThatThrownBy(() -> client.fetch(12)).isInstanceOf(java.net.http.HttpTimeoutException.class);
+    }
+
+    @Test void rejectsNonIntegralMovieIds() {
+        CatalogTmdbClient client = new CatalogTmdbClient(baseUrl, "test-token");
+        response.set("{\"id\":\"11\",\"title\":\"Wrong type\",\"overview\":\"Text\",\"release_date\":\"2014-11-05\"}");
+        assertThatThrownBy(() -> client.fetch(11)).isInstanceOf(Exception.class);
+        response.set("{\"id\":11.5,\"title\":\"Fractional\",\"overview\":\"Text\",\"release_date\":\"2014-11-05\"}");
+        assertThatThrownBy(() -> client.fetch(11)).isInstanceOf(Exception.class);
     }
 }

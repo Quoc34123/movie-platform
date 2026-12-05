@@ -95,7 +95,7 @@ class CatalogListStore {
                 insertMembership(id, valid.movieIds());
             });
         } catch (DataIntegrityViolationException conflict) {
-            throw new CatalogProblem(409);
+            throw integrityProblem(conflict);
         }
         return adminList(id);
     }
@@ -114,7 +114,7 @@ class CatalogListStore {
                 insertMembership(id, valid.movieIds());
             });
         } catch (DataIntegrityViolationException conflict) {
-            throw new CatalogProblem(409);
+            throw integrityProblem(conflict);
         }
         return adminList(id);
     }
@@ -140,6 +140,12 @@ class CatalogListStore {
             jdbc.update("INSERT INTO catalog_list_movies(list_id,movie_id,position) VALUES (?,?,?)", list, movies.get(i), i + 1);
     }
 
+    private static CatalogProblem integrityProblem(DataIntegrityViolationException failure) {
+        if (failure.getMostSpecificCause() instanceof SQLException sql && "23503".equals(sql.getSQLState()))
+            return new CatalogProblem(400); // a referenced movie disappeared before membership insert
+        return new CatalogProblem(409);
+    }
+
     private static ValidList valid(CatalogListInput input) {
         if (input == null || input.slug() == null || input.name() == null || input.published() == null || input.movieIds() == null)
             throw new CatalogProblem(400);
@@ -148,7 +154,7 @@ class CatalogListStore {
         if (!input.slug().matches("[a-z0-9]+(-[a-z0-9]+)*") || input.slug().length() > 80
                 || name.isEmpty() || name.length() > 120 || badText(name)
                 || description != null && (description.length() > 1000 || badText(description))
-                || input.movieIds().size() > 100 || input.movieIds().contains(null)
+                || input.movieIds().size() > 100 || input.movieIds().stream().anyMatch(id -> id == null)
                 || new HashSet<>(input.movieIds()).size() != input.movieIds().size()) throw new CatalogProblem(400);
         return new ValidList(input.slug(), name, description, input.published(), List.copyOf(input.movieIds()));
     }

@@ -32,11 +32,11 @@
 
 **Interfaces:** Produces `CatalogListStore` with public/admin page, detail, create, replace and delete operations and `CatalogListController` routes under `/api/v1/lists` and `/api/v1/admin/lists`. Consumes existing Catalog movie IDs and security/error policy.
 
-- [ ] Write integration tests for admin/VIEWER/anonymous access, CSRF, publication filtering, stable keyset pages, duplicate slug, invalid/missing/duplicate movie references, concurrent replacement and rollback.
-- [ ] Run `mvn -B -q -Dtest=CatalogListApiTests test` and verify the new route assertions fail because list routes/tables do not exist.
-- [ ] Add Flyway constraints/indexes, Catalog-local store and controller, and OpenAPI list schemas/routes.
-- [ ] Run `mvn -B -q -Dtest=CatalogListApiTests test` and `mvn -B -q test`; expect zero failures and compare actual status, body and headers with the design.
-- [ ] Commit contract, migration, code and tests.
+- [x] Write integration tests for admin/VIEWER/anonymous access, CSRF, publication filtering, stable keyset pages, duplicate slug, invalid/missing/duplicate movie references, concurrent replacement and rollback.
+- [x] Run `mvn -B -q -Dtest=CatalogListApiTests test` and verify the new route assertions fail because list routes/tables do not exist.
+- [x] Add Flyway constraints/indexes, Catalog-local store and controller, and OpenAPI list schemas/routes.
+- [x] Run `mvn -B -q -Dtest=CatalogListApiTests test` and `mvn -B -q test`; expect zero failures and compare actual status, body and headers with the design.
+- [x] Commit contract, migration, code and tests.
 
 ### Task 2: Bounded TMDB refresh
 
@@ -44,11 +44,11 @@
 
 **Interfaces:** Consumes the Task 1 `sync_generation` column and existing `JobQueue`/`JobHandler`; produces `POST /api/v1/admin/movies/{id}/tmdb-sync` and worker handler `catalog.tmdb-sync`.
 
-- [ ] Write failing API/worker tests for access control, enqueue, success mapping, retries, missing token, invalid/oversized payload, unchanged movie on failure, repeated request and stale-generation fencing.
-- [ ] Run `mvn -B -q -Dtest=CatalogTmdbSyncTests test` and verify assertions fail for absent behavior.
-- [ ] Implement transactional enqueue, bounded HTTP client, payload validation, worker handler and generation-guarded update. Update OpenAPI and worker environment documentation.
-- [ ] Run `mvn -B -q -Dtest=CatalogTmdbSyncTests test` and `mvn -B -q test`; expect zero failures, including local HTTP stand-in cases for upstream failures.
-- [ ] Commit contract, code, configuration and tests.
+- [x] Write failing API/worker tests for access control, enqueue, success mapping, retries, missing token, invalid/oversized payload, unchanged movie on failure, repeated request and stale-generation fencing.
+- [x] Run `mvn -B -q -Dtest=CatalogTmdbSyncTests test` and verify assertions fail for absent behavior.
+- [x] Implement transactional enqueue, bounded HTTP client, payload validation, worker handler and generation-guarded update. Update OpenAPI and worker environment documentation.
+- [x] Run `mvn -B -q -Dtest=CatalogTmdbSyncTests test` and `mvn -B -q test`; expect zero failures, including local HTTP stand-in cases for upstream failures.
+- [x] Commit contract, code, configuration and tests.
 
 ### Task 3: Saved requests and evidence
 
@@ -56,7 +56,7 @@
 
 **Interfaces:** Consumes Task 1-2 routes and schemas; produces repeatable Postman assertions and an explicit verification record.
 
-- [ ] Save public/admin list and TMDB enqueue requests with status, cache and access assertions; lint collection and OpenAPI.
-- [ ] Run the relevant proxy collection when local services are available; record local, simulated and live TMDB evidence separately.
-- [ ] Update roadmap and README to mark only verified scope complete.
-- [ ] Run final backend/frontend checks and review branch diff; commit documentation and collection.
+- [x] Save public/admin list and TMDB enqueue requests with status, cache and access assertions; lint collection and OpenAPI.
+- [x] Run the relevant proxy collection when local services are available; record local, simulated and live TMDB evidence separately. Local proxy was unavailable; see the verification record.
+- [x] Update roadmap and README to mark only verified scope complete.
+- [x] Run final backend/frontend checks and review branch diff; commit documentation and collection.

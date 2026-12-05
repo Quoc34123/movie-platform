@@ -29,3 +29,12 @@ The isolated `tests/resilience/Test-FoundationOperations.ps1` runs this collecti
 ## Catalog core
 
 The `catalog-core` collection checks the public published-movie page, missing-detail problem, and admin authentication. It runs without an admin credential against the local Compose stack. Admin write/role/CSRF and transactional behavior are covered by `CatalogApiTests` using a test-only admin account.
+
+## Catalog lists and TMDB sync
+
+The `catalog-lists-tmdb` collection checks the public list page, safe missing-list response, anonymous admin denial, and TMDB enqueue CSRF denial. It needs no admin credential or TMDB token. Admin list CRUD, publication filtering, transactional replacement, TMDB enqueue and worker behavior are covered by `CatalogListApiTests`, `CatalogTmdbSyncTests`, and `CatalogTmdbClientTests` using local test fixtures and a local HTTP stand-in.
+
+```powershell
+postman collection lint postman/collections/catalog-lists-tmdb -f warning
+postman collection run postman/collections/catalog-lists-tmdb -e postman/environments/local.environment.yaml --no-report-events
+```

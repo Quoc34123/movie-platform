@@ -17,7 +17,11 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -31,13 +35,14 @@ class CatalogListApiTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
+    @Autowired CatalogListStore lists;
     private String admin;
     private String viewer;
 
     @BeforeEach void clean() throws Exception {
         jdbc.execute("TRUNCATE catalog_list_movies, catalog_lists, catalog_movie_genres, catalog_movies, catalog_genres, identity_email_deliveries, identity_email_tokens, identity_refresh_tokens, identity_sessions, identity_audit_log, identity_profiles, identity_accounts, platform_jobs CASCADE");
-        admin = account("list-admin@example.com", "ADMIN");
-        viewer = account("list-viewer@example.com", "VIEWER");
+        admin = account("list-admin+" + UUID.randomUUID() + "@example.com", "ADMIN");
+        viewer = account("list-viewer+" + UUID.randomUUID() + "@example.com", "VIEWER");
     }
 
     @Test void onlyAdminCanCreateAndPublishedListHidesDraftMovies() throws Exception {
@@ -103,6 +108,27 @@ class CatalogListApiTests {
                 .contentType(MediaType.APPLICATION_JSON).content(listInput("duplicates", "Duplicates", true, movie, movie)))
                 .andExpect(status().isBadRequest());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM catalog_lists", Integer.class)).isEqualTo(1);
+        mvc.perform(post("/api/v1/admin/lists").with(csrf()).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content(listInput("Bad Slug", "Invalid", true)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void adminCanReplaceAndDeleteAList() throws Exception {
+        String first = movie("First", true);
+        String second = movie("Second", true);
+        String id = list("picks", true, first);
+        mvc.perform(put("/api/v1/admin/lists/" + id).with(csrf()).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content(listInput("updated-picks", "Updated picks", true, second, first)))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.movieIds[0]").value(second));
+        mvc.perform(get("/api/v1/admin/lists/" + id).header("Authorization", "Bearer " + admin))
+                .andExpect(jsonPath("$.name").value("Updated picks"));
+        mvc.perform(get("/api/v1/lists/updated-picks"))
+                .andExpect(jsonPath("$.movies[0].title").value("Second"))
+                .andExpect(jsonPath("$.movies[1].title").value("First"));
+        mvc.perform(delete("/api/v1/admin/lists/" + id).with(csrf()).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/lists/updated-picks")).andExpect(status().isNotFound());
     }
 
     @Test void unpublishingMovieImmediatelyRemovesItFromPublicList() throws Exception {
@@ -111,6 +137,33 @@ class CatalogListApiTests {
         mvc.perform(get("/api/v1/lists/picks")).andExpect(jsonPath("$.movies.length()").value(1));
         jdbc.update("UPDATE catalog_movies SET published = false WHERE id = ?", UUID.fromString(movie));
         mvc.perform(get("/api/v1/lists/picks")).andExpect(jsonPath("$.movies.length()").value(0));
+    }
+
+    @Test void concurrentReplacementsNeverMixMetadataAndMembership() throws Exception {
+        UUID movieA = UUID.fromString(movie("First", true));
+        UUID movieB = UUID.fromString(movie("Second", true));
+        UUID listId = UUID.fromString(list("picks", true, movieA.toString()));
+        CyclicBarrier start = new CyclicBarrier(2);
+        Callable<CatalogListAdmin> first = () -> {
+            start.await();
+            return lists.replace(listId, new CatalogListInput("picks", "First edit", "A", true, List.of(movieA)));
+        };
+        Callable<CatalogListAdmin> second = () -> {
+            start.await();
+            return lists.replace(listId, new CatalogListInput("picks", "Second edit", "B", true, List.of(movieB)));
+        };
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            for (var result : workers.invokeAll(List.of(first, second))) result.get();
+        }
+        CatalogListAdmin current = lists.adminList(listId);
+        if (current.name().equals("First edit")) {
+            assertThat(current.description()).isEqualTo("A");
+            assertThat(current.movieIds()).containsExactly(movieA);
+        } else {
+            assertThat(current.name()).isEqualTo("Second edit");
+            assertThat(current.description()).isEqualTo("B");
+            assertThat(current.movieIds()).containsExactly(movieB);
+        }
     }
 
     private String account(String email, String role) throws Exception {

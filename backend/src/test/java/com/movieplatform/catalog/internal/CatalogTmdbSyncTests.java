@@ -122,7 +122,11 @@ class CatalogTmdbSyncTests {
         try {
             CatalogTmdbJobHandler handler = new CatalogTmdbJobHandler(sync,
                     new CatalogTmdbClient("http://127.0.0.1:" + failing.getAddress().getPort() + "/3", "test-token"));
-            assertThatThrownBy(() -> handler.handle(execution(queued.jobId()))).isInstanceOf(Exception.class);
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                JobExecution retry = new JobExecution(queued.jobId(), "catalog.tmdb-sync",
+                        jdbc.queryForObject("SELECT payload::text FROM platform_jobs WHERE id = ?", String.class, queued.jobId()), attempt);
+                assertThatThrownBy(() -> handler.handle(retry)).isInstanceOf(Exception.class);
+            }
             assertThat(jdbc.queryForObject("SELECT title FROM catalog_movies WHERE id = ?", String.class, movieId)).isEqualTo("Original");
         } finally { failing.stop(0); }
         mvc.perform(put("/api/v1/admin/movies/" + movieId).with(csrf()).header("Authorization", "Bearer " + admin)

@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react
 import { ArrowRight, Clapperboard, Film, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { ApiError, identity, type Account, type Profile } from './services/identity'
 import styles from './App.module.css'
+import tmdbLogo from './assets/tmdb-logo.svg'
 
 function errorText(error: unknown) {
   if (error instanceof ApiError) {
@@ -30,6 +31,17 @@ function useAction() {
 
 function Page({ tag, title, subtitle, children }: { tag: string; title: string; subtitle: string; children: ReactNode }) {
   return <main className={styles.page}><div className={styles.intro}><span className={styles.tag}>{tag}</span><h1>{title}</h1><p>{subtitle}</p></div><section className={styles.card}>{children}</section></main>
+}
+
+function Credits() {
+  return <Page tag="ABOUT" title="Credits" subtitle="Sources and acknowledgements for Movie Platform.">
+    <div className={styles.credits}>
+      <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer"><img src={tmdbLogo} alt="TMDB logo" className={styles.creditsLogo} /></a>
+      <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <p>Movie metadata may come from <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer">The Movie Database</a>.</p>
+      <p><small>Logo by Travis Bell, via <a href="https://commons.wikimedia.org/wiki/File:Tmdb.new.logo.svg" target="_blank" rel="noreferrer">Wikimedia Commons</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>).</small></p>
+    </div>
+  </Page>
 }
 
 function Input({ label, name, type = 'text', autoComplete, minLength }: { label: string; name: string; type?: string; autoComplete?: string; minLength?: number }) {
@@ -228,9 +240,10 @@ function Shell() {
       <Route path="/reset" element={<Reset onReset={() => setAccount(null)} />} />
       <Route path="/profiles" element={account ? <Profiles account={account} onUpdate={setAccount} /> : <Navigate to="/login" replace />} />
       <Route path="/settings" element={account ? <Settings account={account} onUpdate={setAccount} onLogout={() => setAccount(null)} /> : <Navigate to="/login" replace />} />
+      <Route path="/credits" element={<Credits />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>}
-    <footer className={styles.footer}><span>© {new Date().getFullYear()} Movie Platform</span><span>Made for the love of film.</span></footer>
+    <footer className={styles.footer}><span>© {new Date().getFullYear()} Movie Platform</span><Link to="/credits">Credits</Link></footer>
   </div>
 }
 

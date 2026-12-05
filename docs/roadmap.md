@@ -47,8 +47,8 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 
 ## Phase 04 — Catalog and search
 
-- [x] Catalog core slice: transactional movie/genre tables, admin CRUD, published public reads, role/CSRF checks, cache headers and bounded keyset pages. See [verification record](architecture/catalog-core-verification.md). Curated lists and TMDB remain outstanding in the next item.
-- [ ] Admin movie/genre/list CRUD; bounded TMDB jobs retaining last good data on failure.
+- [x] Catalog core slice: transactional movie/genre tables, admin CRUD, published public reads, role/CSRF checks, cache headers and bounded keyset pages. See [verification record](architecture/catalog-core-verification.md).
+- [x] Curated list CRUD and published reads; bounded TMDB refresh jobs retaining last good data on failure. See [verification record](architecture/catalog-lists-tmdb-verification.md). Live TMDB access is not verified.
 - [ ] Home/browse/detail/search; cache aside, TTL jitter, negative caching/invalidation and correct public/private cache headers.
 - [ ] PostgreSQL FTS/pg_trgm; search projection updates in the same transaction; keyset pagination; no raw TMDB HTML.
 - [ ] Tests: `intersteller` finds `Interstellar`, rename searchable immediately, TMDB failure preserves data.
