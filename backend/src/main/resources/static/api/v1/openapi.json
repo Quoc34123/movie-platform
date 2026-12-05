@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.4.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. TMDB, search, billing and playback remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
+    "version": "1.5.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Billing and playback remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
@@ -114,8 +114,121 @@
         "description": "Foreign and absent profile IDs both return 404; deleting the last profile returns 400. Existing owned activity will cascade when that module is implemented.",
         "parameters": [{"$ref": "#/components/parameters/CsrfToken"}], "responses": {"204": {"description": "Profile deleted", "headers": {"Cache-Control": {"schema": {"const": "no-store"}}}}, "default": {"$ref": "#/components/responses/Problem"}}}
     },
+    "/api/v1/search": {
+      "get": {
+        "operationId": "searchPublishedMovies",
+        "summary": "Search published titles and synopsis with typo-tolerant title matching",
+        "security": [],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Trimmed plain-text query; controls and malformed Unicode rejected.",
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Published movie ID from previous page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published movie page",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "public, max-age=60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoviePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "description": "PostgreSQL simple FTS or pg_trgm title similarity. Newest-first created_at/id keyset order, not relevance order. Projection and cache revision change transactionally. Public clients may retain responses for 60 seconds."
+      }
+    },
+    "/api/v1/genres": {
+      "get": {
+        "operationId": "listPublicGenres",
+        "summary": "List genres alphabetically for public browsing",
+        "security": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Genre page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenrePage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "public, max-age=60"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/movies": {
-      "get": {"operationId":"listPublishedMovies","summary":"List published movies in newest-first keyset order","security":[],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"},"description":"Published movie ID from previous page"}],
+      "get": {"operationId":"listPublishedMovies","summary":"List published movies in newest-first keyset order","security":[],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"},"description":"Published movie ID from previous page"}, {"name":"genre","in":"query","schema":{"type":"string","format":"uuid"},"description":"Filter by genre ID; unknown genres return an empty page."}],
         "responses":{"200":{"description":"Published movie page","headers":{"Cache-Control":{"schema":{"type":"string","example":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MoviePage"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
     "/api/v1/movies/{movieId}": {
