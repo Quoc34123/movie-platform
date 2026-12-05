@@ -1,0 +1,11 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/auth/csrf'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Acquire a CSRF token for authenticated admin validation', () => {
+        pm.response.to.have.status(200);
+        pm.collectionVariables.set('media_csrf', pm.response.json().token);
+      });

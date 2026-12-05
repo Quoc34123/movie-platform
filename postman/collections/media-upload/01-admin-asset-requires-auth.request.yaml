@@ -1,0 +1,12 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/media/assets/00000000-0000-0000-0000-000000000000'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Media status is private and requires authentication', () => {
+        pm.response.to.have.status(401);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(pm.response.json()).not.to.have.property('uploadUrl');
+      });

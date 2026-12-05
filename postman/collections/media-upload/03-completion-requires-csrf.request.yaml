@@ -1,0 +1,11 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/media/assets/00000000-0000-0000-0000-000000000000/complete'
+order: 3000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Unsigned completion is denied and never cached', () => {
+        pm.response.to.have.status(403);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+      });

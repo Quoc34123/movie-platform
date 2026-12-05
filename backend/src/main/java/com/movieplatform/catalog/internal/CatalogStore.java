@@ -19,13 +19,17 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-class CatalogStore {
+class CatalogStore implements com.movieplatform.catalog.CatalogMovies {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
 
     CatalogStore(JdbcTemplate jdbc, PlatformTransactionManager manager) {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(manager);
+    }
+
+    @Override public boolean exists(UUID movieId) {
+        return movieId != null && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM catalog_movies WHERE id=?)", Boolean.class, movieId));
     }
 
     GenrePage genres(int limit, UUID after) {

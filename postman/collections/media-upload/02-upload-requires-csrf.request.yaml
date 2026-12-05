@@ -1,0 +1,17 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/media/uploads'
+order: 2000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"movieId":"00000000-0000-0000-0000-000000000000","bytes":4,"contentType":"video/mp4"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Unsigned upload command is denied before any grant is created', () => {
+        pm.response.to.have.status(403);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(pm.response.json()).not.to.have.property('uploadUrl');
+      });

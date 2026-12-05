@@ -4,7 +4,7 @@ A full-stack movie streaming platform built with React, TypeScript, Spring Boot,
 
 ## Project Status
 
-Under development ? Identity account/profile flows and Phase 04 Catalog APIs, public browsing, search and shared caching are implemented. Media processing, billing and playback remain upcoming. The [roadmap checklist](docs/roadmap.md) distinguishes implemented slices from outstanding phase acceptance.
+Under development: Identity account/profile flows, Phase 04 Catalog discovery/cache, and private Media upload grants with verified input assets and abandoned cleanup are implemented. Media transcoding, billing and playback remain upcoming. The [roadmap checklist](docs/roadmap.md) distinguishes implemented slices from outstanding phase acceptance.
 
 ## Architecture
 
@@ -64,7 +64,7 @@ docker compose logs worker
 docker compose exec postgres psql -U movie_user -d movie_platform -c "SELECT type, status, attempts FROM platform_jobs;"
 ```
 
-The command verifies and stores the original **Sintel 480p trailer** and a JSON movie/rights manifest in the private `movie-platform-samples` MinIO bucket, then enqueues the side-effect-free `foundation.noop` job. A repeat run leaves the two objects unchanged and creates no duplicate job. These are fixtures for later Catalog/Media ingestion; they do not create a published movie, playable asset or account.
+The command verifies and stores the original **Sintel 480p trailer** and a JSON movie/rights manifest in the private `movie-platform-samples` MinIO bucket, initializes the separate private `movie-platform-media` upload bucket, then enqueues the side-effect-free `foundation.noop` job. A repeat run leaves the sample objects unchanged and creates no duplicate job. These are fixtures for later Catalog/Media ingestion; they do not create a published movie, playable asset or account.
 
 The first run downloads 4.4 MB from Blender over HTTPS and checks the pinned size/SHA-256 before any storage write. Verified bytes and attribution are cached under ignored `.artifacts/legal-samples/`; later runs use that cache. A bad cache, conflicting object, existing bucket policy, authentication failure or anonymous access fails the command. The seed never overwrites existing content or changes a bucket policy. If SQL seeding fails after storage succeeds, rerun the command; verified objects are retained. Storage and SQL are not a distributed transaction.
 
