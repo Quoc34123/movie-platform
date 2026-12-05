@@ -11,7 +11,7 @@ import org.springframework.http.HttpMethod;
 class CatalogSecurity {
     @Bean HttpSecurityPolicy catalogPolicy() {
         return http -> http.authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.GET, "/api/v1/movies", "/api/v1/movies/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/movies", "/api/v1/movies/*", "/api/v1/lists", "/api/v1/lists/*").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN"));
     }
 }
