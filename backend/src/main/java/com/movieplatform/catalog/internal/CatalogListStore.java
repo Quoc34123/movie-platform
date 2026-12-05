@@ -104,6 +104,8 @@ class CatalogListStore {
         ValidList valid = valid(input);
         try {
             transactions.executeWithoutResult(status -> {
+                // Match the revision-before-domain lock order used by statement triggers.
+                jdbc.queryForObject("SELECT revision FROM catalog_cache_state WHERE id=1 FOR UPDATE", Long.class);
                 var locked = jdbc.query("SELECT id FROM catalog_lists WHERE id = ? FOR UPDATE",
                         (rs, row) -> rs.getObject(1, UUID.class), id);
                 if (locked.isEmpty()) throw new CatalogProblem(404);
@@ -120,7 +122,9 @@ class CatalogListStore {
     }
 
     void delete(UUID id) {
-        if (jdbc.update("DELETE FROM catalog_lists WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+        transactions.executeWithoutResult(status -> {
+            if (jdbc.update("DELETE FROM catalog_lists WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+        });
     }
 
     private List<UUID> membership(UUID id) {

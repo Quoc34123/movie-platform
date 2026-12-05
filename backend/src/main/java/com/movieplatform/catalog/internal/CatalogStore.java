@@ -61,7 +61,9 @@ class CatalogStore {
     CatalogGenre renameGenre(UUID id, GenreInput input) {
         String name = validGenre(input);
         try {
-            if (jdbc.update("UPDATE catalog_genres SET name = ? WHERE id = ?", name, id) == 0) throw new CatalogProblem(404);
+            transactions.executeWithoutResult(status -> {
+                if (jdbc.update("UPDATE catalog_genres SET name = ? WHERE id = ?", name, id) == 0) throw new CatalogProblem(404);
+            });
         } catch (DataIntegrityViolationException failure) {
             throw new CatalogProblem(409);
         }
@@ -70,7 +72,9 @@ class CatalogStore {
 
     void deleteGenre(UUID id) {
         try {
-            if (jdbc.update("DELETE FROM catalog_genres WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+            transactions.executeWithoutResult(status -> {
+                if (jdbc.update("DELETE FROM catalog_genres WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+            });
         } catch (DataIntegrityViolationException failure) {
             throw new CatalogProblem(409);
         }
@@ -113,7 +117,9 @@ class CatalogStore {
     }
 
     void deleteMovie(UUID id) {
-        if (jdbc.update("DELETE FROM catalog_movies WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+        transactions.executeWithoutResult(status -> {
+            if (jdbc.update("DELETE FROM catalog_movies WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+        });
     }
 
     CatalogMovie movie(UUID id, boolean publishedOnly) {

@@ -18,13 +18,14 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER catalog_movies_cache_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON catalog_movies
+-- Acquire the shared revision lock before domain row locks to prevent lock-order cycles.
+CREATE TRIGGER catalog_movies_cache_revision BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON catalog_movies
     FOR EACH STATEMENT EXECUTE FUNCTION catalog_advance_cache_revision();
-CREATE TRIGGER catalog_genres_cache_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON catalog_genres
+CREATE TRIGGER catalog_genres_cache_revision BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON catalog_genres
     FOR EACH STATEMENT EXECUTE FUNCTION catalog_advance_cache_revision();
-CREATE TRIGGER catalog_movie_genres_cache_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON catalog_movie_genres
+CREATE TRIGGER catalog_movie_genres_cache_revision BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON catalog_movie_genres
     FOR EACH STATEMENT EXECUTE FUNCTION catalog_advance_cache_revision();
-CREATE TRIGGER catalog_lists_cache_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON catalog_lists
+CREATE TRIGGER catalog_lists_cache_revision BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON catalog_lists
     FOR EACH STATEMENT EXECUTE FUNCTION catalog_advance_cache_revision();
-CREATE TRIGGER catalog_list_movies_cache_revision AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON catalog_list_movies
+CREATE TRIGGER catalog_list_movies_cache_revision BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON catalog_list_movies
     FOR EACH STATEMENT EXECUTE FUNCTION catalog_advance_cache_revision();

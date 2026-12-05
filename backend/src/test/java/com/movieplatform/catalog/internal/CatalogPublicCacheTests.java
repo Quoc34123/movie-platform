@@ -155,6 +155,66 @@ class CatalogPublicCacheTests {
         assertThat(cache.read("tx", CatalogMovie.class, () -> store.movie(movie.id(), true)).title()).isEqualTo("Committed");
     }
 
+    @Test void missingIdWritesDoNotCommitAnInvalidation() {
+        UUID missing = UUID.randomUUID();
+        long revision = revision();
+        List<Runnable> writes = List.of(() -> store.renameGenre(missing, new GenreInput("Valid")),
+                () -> store.deleteGenre(missing), () -> store.deleteMovie(missing), () -> lists.delete(missing));
+        for (Runnable write : writes) {
+            assertThatThrownBy(write::run).isInstanceOfSatisfying(CatalogProblem.class, error -> assertThat(error.status()).isEqualTo(404));
+            assertThat(revision()).isEqualTo(revision);
+        }
+    }
+
+    @Test void validJsonWithMissingFieldsOrUnpublishedMoviesIsNotTrusted() {
+        CatalogMovie movie = fixture();
+        MoviePage page = new MoviePage(List.of(movie), null);
+        cache.read("shape", MoviePage.class, () -> page);
+        String key = redis.keys("movie:catalog:*").iterator().next();
+        for (String corrupt : List.of("{\"items\":null,\"nextCursor\":null}",
+                json.writeValueAsString(new MoviePage(List.of(new CatalogMovie(movie.id(), "Draft", "", 2010, false, List.of(), movie.createdAt())), null)),
+                "{\"items\":[null],\"nextCursor\":null}")) {
+            redis.opsForValue().set(key, corrupt);
+            assertThat(cache.read("shape", MoviePage.class, () -> page)).isEqualTo(page);
+        }
+    }
+
+    @Test void concurrentGenreDeleteAndMovieMembershipWriteHaveConsistentLockOrder() throws Exception {
+        var genre = store.createGenre(new GenreInput("Concurrent"));
+        CountDownLatch ownsRevision = new CountDownLatch(1);
+        CountDownLatch replace = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var writer = executor.submit(() -> new TransactionTemplate(manager).execute(status -> {
+                var movie = store.createMovie(input("Concurrent film", true));
+                ownsRevision.countDown();
+                try { if (!replace.await(10, TimeUnit.SECONDS)) throw new AssertionError("writer timeout"); }
+                catch (InterruptedException failure) { throw new RuntimeException(failure); }
+                return store.replaceMovie(movie.id(), new MovieInput("Concurrent film", "", 2010, true, List.of(genre.id())));
+            }));
+            try {
+                assertThat(ownsRevision.await(5, TimeUnit.SECONDS)).isTrue();
+                var deleter = executor.submit(() -> {
+                    try {
+                        new TransactionTemplate(manager).executeWithoutResult(status -> {
+                            jdbc.execute("SET LOCAL application_name = 'catalog-lock-order-fixture'");
+                            store.deleteGenre(genre.id());
+                        });
+                        return 204;
+                    } catch (CatalogProblem failure) { return failure.status(); }
+                });
+                boolean waiting = false;
+                for (int i = 0; i < 100 && !waiting; i++) {
+                    waiting = jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE application_name='catalog-lock-order-fixture' AND wait_event_type='Lock'", Integer.class) > 0;
+                    if (!waiting) Thread.sleep(20);
+                }
+                assertThat(waiting).isTrue();
+                replace.countDown();
+                assertThat(writer.get(10, TimeUnit.SECONDS).genres()).contains(genre);
+                assertThat(deleter.get(10, TimeUnit.SECONDS)).isEqualTo(409);
+            } finally { replace.countDown(); }
+        }
+    }
+
     private long revision() { return jdbc.queryForObject("SELECT revision FROM catalog_cache_state WHERE id=1", Long.class); }
     private MovieInput input(String title, boolean published) { return new MovieInput(title, "", 2010, published, List.of()); }
     private CatalogMovie fixture() { return new CatalogMovie(UUID.randomUUID(), "Fixture", "", 2010, true, List.of(), Instant.parse("2026-01-01T00:00:00Z")); }

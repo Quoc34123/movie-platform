@@ -99,3 +99,21 @@ it('discards a slow search response when the URL query changes', async () => {
   resolveOld(reply({ items: [first], nextCursor: null }))
   await waitFor(() => expect(screen.queryByRole('link', { name: /Interstellar/i })).not.toBeInTheDocument())
 })
+
+it('discards an old Load more response when the genre changes', async () => {
+  window.history.replaceState(null, '', '/browse')
+  let resolvePage!: (response: Response) => void
+  vi.mocked(fetch).mockImplementation(async input => {
+    const url = new URL(String(input), 'http://localhost')
+    if (url.pathname.endsWith('/genres')) return reply({ items: first.genres, nextCursor: null })
+    if (url.searchParams.has('before')) return new Promise<Response>(resolve => { resolvePage = resolve })
+    return reply(url.searchParams.has('genre') ? { items: [second], nextCursor: null } : { items: [first], nextCursor: 'film-1' })
+  })
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more' }))
+  await waitFor(() => expect(resolvePage).toBeDefined())
+  await userEvent.selectOptions(await screen.findByLabelText('Genre'), 'g1')
+  expect(await screen.findByRole('link', { name: /Sintel/i })).toBeInTheDocument()
+  resolvePage(reply({ items: [{ ...first, title: 'Late old genre film' }], nextCursor: null }))
+  await waitFor(() => expect(screen.queryByRole('link', { name: /Late old genre film/i })).not.toBeInTheDocument())
+})

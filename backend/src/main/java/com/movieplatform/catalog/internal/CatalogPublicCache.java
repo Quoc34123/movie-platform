@@ -44,7 +44,7 @@ class CatalogPublicCache {
             if (stored.equals("404")) throw new CatalogProblem(404);
             try {
                 T cached = json.readValue(stored, type);
-                if (cached != null) return cached;
+                if (validPublicValue(cached)) return cached;
             } catch (JacksonException malformed) { /* Replace a corrupt entry using authoritative data. */ }
         }
         T value;
@@ -60,6 +60,25 @@ class CatalogPublicCache {
 
     private long revision() {
         return jdbc.queryForObject("SELECT revision FROM catalog_cache_state WHERE id=1", Long.class);
+    }
+
+    private static boolean validPublicValue(Object value) {
+        return switch (value) {
+            case CatalogMovie movie -> movie.id() != null && movie.title() != null && !movie.title().isBlank()
+                    && movie.synopsis() != null && movie.createdAt() != null && movie.published()
+                    && validItems(movie.genres());
+            case MoviePage page -> validItems(page.items());
+            case GenrePage page -> validItems(page.items());
+            case CatalogGenre genre -> genre.id() != null && genre.name() != null && !genre.name().isBlank();
+            case CatalogListPage<?> page -> validItems(page.items());
+            case CatalogListSummary list -> list.id() != null && list.slug() != null && list.name() != null;
+            case CatalogListPublic list -> list.id() != null && list.slug() != null && list.name() != null && validItems(list.movies());
+            case null, default -> false;
+        };
+    }
+
+    private static boolean validItems(java.util.List<?> items) {
+        return items != null && items.stream().allMatch(CatalogPublicCache::validPublicValue);
     }
 
     private void save(String key, String value, int minimum, int maximum) {
