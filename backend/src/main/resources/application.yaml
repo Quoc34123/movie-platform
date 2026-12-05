@@ -61,6 +61,13 @@ management:
           include: readinessState,db
 
 movie:
+  media:
+    endpoint: ${MOVIE_MEDIA_ENDPOINT:}
+    upload-endpoint: ${MOVIE_MEDIA_UPLOAD_ENDPOINT:}
+    region: ${MOVIE_MEDIA_REGION:auto}
+    bucket: ${MOVIE_MEDIA_BUCKET:movie-platform-media}
+    access-key: ${MOVIE_MEDIA_ACCESS_KEY:}
+    secret-key: ${MOVIE_MEDIA_SECRET_KEY:}
   identity:
     email-key: ${MOVIE_EMAIL_TOKEN_KEY:}
     public-url: ${MOVIE_PUBLIC_URL:http://localhost:8080}

@@ -11,6 +11,7 @@ try {
     # Storage validation happens first; a bad source, policy or credential never enqueues a job.
     $result = & (Join-Path $PSScriptRoot 'Seed-LegalSamples.ps1') -ComposeArguments $ComposeArguments `
         -CacheDirectory $CacheDirectory -OutputDirectory $OutputDirectory
+    & (Join-Path $PSScriptRoot 'Initialize-MediaStorage.ps1') -ComposeArguments $ComposeArguments | Write-Host
     $ErrorActionPreference = 'Continue'
     & docker compose @ComposeArguments --profile tools run --rm -T seed 2>&1 |
         ForEach-Object { Write-Host $_.ToString() }

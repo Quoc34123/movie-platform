@@ -105,6 +105,7 @@ jobs:
           postman collection lint postman/collections/catalog-core -f warning
           postman collection lint postman/collections/catalog-lists-tmdb -f warning
           postman collection lint postman/collections/catalog-search-browse -f warning
+          postman collection lint postman/collections/media-upload -f warning
           postman environment lint postman/environments/local.environment.yaml
       - name: Verify legal sample integrity, privacy and repeatability
         shell: pwsh
