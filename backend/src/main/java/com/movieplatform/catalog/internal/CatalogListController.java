@@ -6,22 +6,31 @@ import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 import java.util.UUID;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.json.JsonMapper;
 
 @RestController
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class CatalogListController {
     private final CatalogListStore lists;
-    CatalogListController(CatalogListStore lists) { this.lists = lists; }
+    private final CatalogPublicCache cache;
+    private final JavaType pageType;
+    CatalogListController(CatalogListStore lists, CatalogPublicCache cache, JsonMapper json) {
+        this.lists = lists; this.cache = cache;
+        this.pageType = json.getTypeFactory().constructParametricType(CatalogListPage.class, CatalogListSummary.class);
+    }
 
     @GetMapping("/api/v1/lists")
     ResponseEntity<CatalogListPage<CatalogListSummary>> publicLists(@RequestParam(defaultValue = "20") int limit,
                                                                        @RequestParam(required = false) UUID before) {
-        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(lists.publicLists(limit, before));
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(
+                cache.read("lists:" + limit + ":" + before, pageType, () -> lists.publicLists(limit, before)));
     }
 
     @GetMapping("/api/v1/lists/{slug}")
     ResponseEntity<CatalogListPublic> publicList(@PathVariable String slug) {
-        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(lists.publicList(slug));
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(
+                cache.read("list:" + slug, CatalogListPublic.class, () -> lists.publicList(slug)));
     }
 
     @GetMapping("/api/v1/admin/lists")
