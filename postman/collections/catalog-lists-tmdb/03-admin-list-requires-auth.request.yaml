@@ -1,0 +1,12 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/lists'
+order: 3000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Admin list page requires bearer authentication', () => {
+        pm.response.to.have.status(401);
+        pm.expect(pm.response.json().code).to.equal('AUTHENTICATION_REQUIRED');
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+      });

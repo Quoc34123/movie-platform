@@ -12,6 +12,15 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
+it('shows TMDB attribution and its unmodified logo in Credits', async () => {
+  render(<App />)
+  await userEvent.click(await screen.findByRole('link', { name: 'Credits' }))
+  expect(await screen.findByRole('heading', { name: 'Credits' })).toBeInTheDocument()
+  expect(screen.getByText('This product uses the TMDB API but is not endorsed or certified by TMDB.')).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'TMDB logo' }).getAttribute('src')).toMatch(/^data:image\/svg\+xml,/)
+  expect(screen.getByRole('link', { name: 'The Movie Database' })).toHaveAttribute('href', 'https://www.themoviedb.org')
+})
+
 it('registers with a generic acknowledgement and never reveals whether an email exists', async () => {
   const register = vi.spyOn(identity, 'register').mockResolvedValue({ message: 'Processed' })
   render(<App />)

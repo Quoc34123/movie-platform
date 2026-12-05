@@ -122,6 +122,23 @@
       "parameters":[{"name":"movieId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
       "get":{"operationId":"getPublishedMovie","summary":"Read a published movie","security":[],"responses":{"200":{"description":"Published movie","headers":{"Cache-Control":{"schema":{"type":"string","example":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Movie"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
+    "/api/v1/lists": {
+      "get":{"operationId":"listPublishedLists","summary":"List published curated lists","security":[],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Published list page","headers":{"Cache-Control":{"schema":{"const":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PublicListPage"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+    },
+    "/api/v1/lists/{slug}": {
+      "parameters":[{"name":"slug","in":"path","required":true,"schema":{"type":"string","maxLength":80}}],
+      "get":{"operationId":"getPublishedList","summary":"Read a published curated list and its published movies","security":[],"responses":{"200":{"description":"Published list","headers":{"Cache-Control":{"schema":{"const":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PublicList"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+    },
+    "/api/v1/admin/lists": {
+      "get":{"operationId":"listAdminLists","summary":"List all curated lists","security":[{"BearerAuth":[]}],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Admin list page","headers":{"Cache-Control":{"schema":{"const":"no-store"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminListPage"}}}},"default":{"$ref":"#/components/responses/Problem"}}},
+      "post":{"operationId":"createAdminList","summary":"Create a curated list","security":[{"BearerAuth":[]}],"parameters":[{"$ref":"#/components/parameters/CsrfToken"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ListInput"}}}},"responses":{"201":{"description":"Created list","headers":{"Location":{"schema":{"type":"string"}},"Cache-Control":{"schema":{"const":"no-store"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminList"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+    },
+    "/api/v1/admin/lists/{listId}": {
+      "parameters":[{"name":"listId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+      "get":{"operationId":"getAdminList","summary":"Read a curated list including drafts","security":[{"BearerAuth":[]}],"responses":{"200":{"description":"Admin list","headers":{"Cache-Control":{"schema":{"const":"no-store"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminList"}}}},"default":{"$ref":"#/components/responses/Problem"}}},
+      "put":{"operationId":"replaceAdminList","summary":"Replace list metadata and ordered membership atomically","security":[{"BearerAuth":[]}],"parameters":[{"$ref":"#/components/parameters/CsrfToken"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ListInput"}}}},"responses":{"200":{"description":"Updated list","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminList"}}}},"default":{"$ref":"#/components/responses/Problem"}}},
+      "delete":{"operationId":"deleteAdminList","summary":"Delete a curated list","security":[{"BearerAuth":[]}],"parameters":[{"$ref":"#/components/parameters/CsrfToken"}],"responses":{"204":{"description":"Deleted list"},"default":{"$ref":"#/components/responses/Problem"}}}
+    },
     "/api/v1/admin/genres": {
       "get":{"operationId":"listAdminGenres","summary":"List genres for catalog management","security":[{"BearerAuth":[]}],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"after","in":"query","schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Genre page","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GenrePage"}}}},"default":{"$ref":"#/components/responses/Problem"}}},
       "post":{"operationId":"createAdminGenre","summary":"Create a genre","security":[{"BearerAuth":[]}],"parameters":[{"$ref":"#/components/parameters/CsrfToken"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GenreInput"}}}},"responses":{"201":{"description":"Created genre","headers":{"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Genre"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
@@ -140,6 +157,10 @@
       "get":{"operationId":"getAdminMovie","summary":"Read any movie including drafts","security":[{"BearerAuth":[]}],"responses":{"200":{"description":"Movie","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Movie"}}}},"default":{"$ref":"#/components/responses/Problem"}}},
       "put":{"operationId":"replaceAdminMovie","summary":"Replace editable movie fields and genres","security":[{"BearerAuth":[]}],"parameters":[{"$ref":"#/components/parameters/CsrfToken"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MovieInput"}}}},"responses":{"200":{"description":"Updated movie","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Movie"}}}},"default":{"$ref":"#/components/responses/Problem"}}},
       "delete":{"operationId":"deleteAdminMovie","summary":"Delete a movie","security":[{"BearerAuth":[]}],"parameters":[{"$ref":"#/components/parameters/CsrfToken"}],"responses":{"204":{"description":"Deleted"},"default":{"$ref":"#/components/responses/Problem"}}}
+    },
+    "/api/v1/admin/movies/{movieId}/tmdb-sync": {
+      "parameters":[{"name":"movieId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+      "post":{"operationId":"enqueueMovieTmdbSync","summary":"Queue a bounded TMDB metadata refresh for an existing movie","description":"The API enqueues a reference-only job; the worker updates title, synopsis and release year if the generation remains current. Publication and local genres are preserved. An upstream failure leaves last good data intact.","security":[{"BearerAuth":[]}],"parameters":[{"$ref":"#/components/parameters/CsrfToken"}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TmdbSyncInput"}}}},"responses":{"202":{"description":"Refresh queued","headers":{"Cache-Control":{"schema":{"const":"no-store"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TmdbSyncQueued"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
     "/api/v1/openapi.json": {
       "get": {
@@ -184,6 +205,14 @@
       }
     },
     "schemas": {
+      "ListInput":{"type":"object","required":["slug","name","published","movieIds"],"properties":{"slug":{"type":"string","maxLength":80,"pattern":"^[a-z0-9]+(-[a-z0-9]+)*$"},"name":{"type":"string","minLength":1,"maxLength":120},"description":{"type":["string","null"],"maxLength":1000},"published":{"type":"boolean"},"movieIds":{"type":"array","maxItems":100,"uniqueItems":true,"items":{"type":"string","format":"uuid"}}}},
+      "ListSummary":{"type":"object","required":["id","slug","name"],"properties":{"id":{"type":"string","format":"uuid"},"slug":{"type":"string"},"name":{"type":"string"},"description":{"type":["string","null"]}}},
+      "AdminList":{"allOf":[{"$ref":"#/components/schemas/ListSummary"},{"type":"object","required":["published","movieIds"],"properties":{"published":{"type":"boolean"},"movieIds":{"type":"array","items":{"type":"string","format":"uuid"}}}}]},
+      "PublicList":{"allOf":[{"$ref":"#/components/schemas/ListSummary"},{"type":"object","required":["movies"],"properties":{"movies":{"type":"array","items":{"$ref":"#/components/schemas/Movie"}}}}]},
+      "PublicListPage":{"type":"object","required":["items","nextCursor"],"properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/ListSummary"}},"nextCursor":{"type":["string","null"],"format":"uuid"}}},
+      "AdminListPage":{"type":"object","required":["items","nextCursor"],"properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/AdminList"}},"nextCursor":{"type":["string","null"],"format":"uuid"}}},
+      "TmdbSyncInput":{"type":"object","required":["tmdbId"],"properties":{"tmdbId":{"type":"integer","minimum":1,"maximum":2147483647}}},
+      "TmdbSyncQueued":{"type":"object","required":["jobId"],"properties":{"jobId":{"type":"string","format":"uuid"}}},
       "Genre":{"type":"object","required":["id","name"],"properties":{"id":{"type":"string","format":"uuid"},"name":{"type":"string","maxLength":60}}},
       "GenrePage":{"type":"object","required":["items","nextCursor"],"properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/Genre"}},"nextCursor":{"type":["string","null"],"format":"uuid"}}},
       "GenreInput":{"type":"object","required":["name"],"properties":{"name":{"type":"string","minLength":1,"maxLength":60}}},

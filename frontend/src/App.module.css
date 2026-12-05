@@ -5,6 +5,10 @@
 .header nav { display: flex; align-items: center; gap: clamp(12px, 2.5vw, 36px); }.header nav a { text-decoration: none; font-size: 13px; color: #d1cac2; }.header nav a:hover, .links a:hover { color: #e7b47a; }
 .header nav .navCta { color: #141414; background: #e7b47a; padding: 12px 18px; border-radius: 5px; font-weight: 700; }
 .footer { margin-top: auto; min-height: 76px; padding: 0 max(5vw, 24px); border-top: 1px solid #ffffff14; display: flex; align-items: center; justify-content: space-between; color: #8c8c91; font-size: 12px; gap: 16px; }
+.footer a, .credits a { color: #e4b683; }
+.credits { line-height: 1.7; color: #d1cac2; }
+.credits p { margin: 16px 0 0; }
+.creditsLogo { display: block; width: 120px; height: auto; }
 .home { width: min(1220px, 100%); margin: auto; padding: 72px 24px 94px; display: grid; grid-template-columns: 1fr .9fr; align-items: center; gap: 9%; }
 .tag { color: #e7b47a; font-weight: 700; font-size: 11px; letter-spacing: .22em; display: inline-flex; align-items: center; gap: 10px; }
 .heroCopy h1 { max-width: 710px; margin: 26px 0 24px; font: 500 clamp(54px, 6.4vw, 100px)/1.06 'Playfair Display', Georgia, serif; letter-spacing: -.045em; }.heroCopy h1 em { color: #e7b47a; font-weight: 500; }

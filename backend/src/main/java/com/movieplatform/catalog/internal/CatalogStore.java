@@ -99,7 +99,7 @@ class CatalogStore {
                 verifyGenres(valid.genreIds());
                 if (jdbc.update("""
                         UPDATE catalog_movies SET title = ?, synopsis = ?, release_year = ?,
-                        published = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
+                        published = ?, updated_at = CURRENT_TIMESTAMP, sync_generation = sync_generation + 1 WHERE id = ?
                         """, valid.title(), valid.synopsis(), valid.releaseYear(), valid.published(), id) == 0) {
                     throw new CatalogProblem(404);
                 }

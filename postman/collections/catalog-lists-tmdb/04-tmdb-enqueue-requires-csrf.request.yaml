@@ -1,0 +1,16 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/movies/00000000-0000-0000-0000-000000000000/tmdb-sync'
+order: 4000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"tmdbId": 550}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('TMDB enqueue rejects a request without CSRF', () => {
+        pm.response.to.have.status(403);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+      });
