@@ -49,9 +49,9 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 
 - [x] Catalog core slice: transactional movie/genre tables, admin CRUD, published public reads, role/CSRF checks, cache headers and bounded keyset pages. See [verification record](architecture/catalog-core-verification.md).
 - [x] Curated list CRUD and published reads; bounded TMDB refresh jobs retaining last good data on failure. See [verification record](architecture/catalog-lists-tmdb-verification.md). Live TMDB access is not verified.
-- [ ] Home/browse/detail/search; cache aside, TTL jitter, negative caching/invalidation and correct public/private cache headers.
-- [ ] PostgreSQL FTS/pg_trgm; search projection updates in the same transaction; keyset pagination; no raw TMDB HTML.
-- [ ] Tests: `intersteller` finds `Interstellar`, rename searchable immediately, TMDB failure preserves data.
+- [x] Home/browse/detail/search; cache aside, TTL jitter, negative caching/invalidation and correct public/private cache headers.
+- [x] PostgreSQL FTS/pg_trgm; search projection updates in the same transaction; keyset pagination; no raw TMDB HTML.
+- [x] Tests: `intersteller` finds `Interstellar`, rename searchable immediately, TMDB failure preserves data. Search/cache/UI and packaged API Redis outage/recovery evidence: [verification record](architecture/catalog-search-browse-verification.md). Phase 07 performance targets remain unmeasured.
 
 ## Phase 05 — Media and billing
 

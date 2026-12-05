@@ -4,7 +4,7 @@ A full-stack movie streaming platform built with React, TypeScript, Spring Boot,
 
 ## Project Status
 
-Under development — Phase 02 foundation API, operations and private legal sample fixtures. Business modules are declared and checked; authentication, payments and video processing remain upcoming work. The [roadmap checklist](docs/roadmap.md) distinguishes implemented slices from outstanding phase acceptance.
+Under development ? Identity account/profile flows and Phase 04 Catalog APIs, public browsing, search and shared caching are implemented. Media processing, billing and playback remain upcoming. The [roadmap checklist](docs/roadmap.md) distinguishes implemented slices from outstanding phase acceptance.
 
 ## Architecture
 
@@ -195,3 +195,10 @@ Reports are in `.artifacts/security/` and uploaded by CI. A scanner/network fail
 The development fixture is the unmodified [Sintel official trailer](https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4): **© copyright Blender Foundation | durian.blender.org**, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), under the project's [sharing terms](https://durian.blender.org/sharing/). Source bytes and trailer credits are preserved. The [fixture manifest](infrastructure/docker/sample-seed/sintel-trailer.json) travels with the video; retain its attribution/license/source links in future public presentation. No trademark rights or endorsement are implied. The frontend [Credits page](frontend/src/App.tsx) includes TMDB's required notice and logo.
 
 Payments will operate in sandbox mode only.
+
+
+## Public Catalog discovery
+
+Home links to recent films and curated collections; `/browse` supports genres and Load more, `/search` supports typo-tolerant title/synopsis search, and film/collection detail is public. No playback is exposed yet. Catalog search vectors and cache revisions update transactionally; public cache successes may remain in clients for 60 seconds. See [verification and limitations](docs/architecture/catalog-search-browse-verification.md).
+
+After packaging the backend, run `.\tests\resilience\Test-CatalogDiscovery.ps1` for isolated HTTP/Postman, rename/unpublish and real Redis outage/recovery checks. The script uses temporary loopback services and needs no configured `.env`.
