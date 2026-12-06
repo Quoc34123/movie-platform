@@ -1,0 +1,8 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/internal/media/content'
+order: 4000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Public proxy never exposes the private origin route', () => pm.response.to.have.status(404));

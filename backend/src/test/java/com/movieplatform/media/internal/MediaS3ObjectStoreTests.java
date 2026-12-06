@@ -28,6 +28,23 @@ class MediaS3ObjectStoreTests {
             .withCommand("server", "/data").withExposedPorts(9000)
             .waitingFor(org.testcontainers.containers.wait.strategy.Wait.forHttp("/minio/health/ready").forPort(9000));
     static String endpoint;
+    @Test void deliveryReadsPrivateObjectsWithStrictBoundsAndSafeFailures() {
+        String prefix="hls/"+UUID.randomUUID()+"/"+UUID.randomUUID()+"/";
+        try(var s3=S3Client.builder().endpointOverride(URI.create(endpoint)).region(Region.US_EAST_1).forcePathStyle(true)
+                .httpClientBuilder(UrlConnectionHttpClient.builder())
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("mediafixture","public-media-fixture-password"))).build();
+            var store=store()) {
+            s3.putObject(r->r.bucket(bucket).key(prefix+"master.m3u8"),software.amazon.awssdk.core.sync.RequestBody.fromString("#EXTM3U\n"));
+            assertThat(store.read(prefix+"master.m3u8")).isEqualTo("#EXTM3U\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            s3.putObject(r->r.bucket(bucket).key(prefix+"720/segment00000.ts"),software.amazon.awssdk.core.sync.RequestBody.fromBytes(new byte[]{1,2,3}));
+            assertThat(store.read(prefix+"720/segment00000.ts")).containsExactly(1,2,3);
+            s3.putObject(r->r.bucket(bucket).key(prefix+"720/index.m3u8"),software.amazon.awssdk.core.sync.RequestBody.fromBytes(new byte[262145]));
+            assertProblem(503,()->store.read(prefix+"720/index.m3u8"));
+            assertProblem(404,()->store.read(prefix+"720/segment00001.ts"));
+            assertProblem(403,()->store.read("originals/"+UUID.randomUUID()+".mp4"));
+            assertProblem(403,()->store.read(prefix+"../master.m3u8"));
+        }
+    }
     static String bucket = "media-upload-fixture";
     @org.junit.jupiter.api.io.TempDir java.nio.file.Path work;
     HttpClient http = HttpClient.newHttpClient();

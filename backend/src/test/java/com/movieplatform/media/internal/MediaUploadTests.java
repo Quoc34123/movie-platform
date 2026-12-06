@@ -29,7 +29,7 @@ class MediaUploadTests {
     @Autowired MediaUploads uploads;
     @Autowired JdbcTemplate jdbc;
     @Autowired MediaProcessingStore processing;
-    @MockitoBean MediaObjectStore objects;
+    @MockitoBean MediaS3ObjectStore objects;
     UUID movie;
     UUID admin = UUID.randomUUID();
 

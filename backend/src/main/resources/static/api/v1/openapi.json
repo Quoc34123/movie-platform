@@ -2,11 +2,93 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Billing and playback remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
+  "/api/v1/admin/media/assets/{id}/preview": {
+    "post": {
+      "operationId": "previewMediaAsset",
+      "summary": "Create a 120-second private Admin HLS preview",
+      "description": "Admin JWT and CSRF required. Ready/playable only. Sets host-only movie-media HttpOnly, SameSite=Strict cookie scoped to the exact asset/attempt path; Secure by default. No S3 download URL. No Viewer entitlement is implied. All responses no-store. Cookie is a transferable capability until expiry; logout does not revoke it.",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "X-CSRF-TOKEN",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Private preview and path-scoped cookie",
+          "headers": {
+            "Set-Cookie": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "manifestUrl",
+                  "expiresAt"
+                ],
+                "properties": {
+                  "manifestUrl": {
+                    "type": "string",
+                    "pattern": "^/media/hls/"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "Admin role or CSRF required"
+        },
+        "404": {
+          "description": "Asset not ready/playable or absent"
+        },
+        "503": {
+          "description": "Delivery keys not configured"
+        }
+      }
+    }
+  },
     "/api/v1/admin/media/uploads": {
       "post": {
         "operationId": "createMediaUpload",

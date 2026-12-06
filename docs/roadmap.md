@@ -59,7 +59,7 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 - [x] Input asset states pending_upload to uploaded or abandoned, with durable cleanup retries and daily reconciliation for late uploads. Uploaded does not mean playable.
 - [x] Asset states: pending_upload → uploaded → processing → ready/failed; abandoned for expired uploads.
 - [x] Non-root FFmpeg worker with time/memory bounds, adaptive HLS through 1080p, cleanup/idempotent retries; ready/playable publication in one transaction. See [HLS verification and operating limits](architecture/media-hls-verification.md).
-- [ ] Private playlists/segments/originals behind authorization before cache delivery; no direct-origin bypass.
+- [x] Local private delivery: Admin preview playlists/segments require authorization before every cache hit; originals have no delivery route and anonymous direct origin is denied. Two-API/MinIO/Nginx outage and warm-cache evidence: [verification record](architecture/media-private-delivery-verification.md). Viewer entitlement grants remain Phase 06; Cloudflare/R2 deployment remains Phase 08.
 - [ ] Sandbox hosted checkout, conspicuous test banner, signed webhook, durable event/job deduplication, subscriptions and cancel-at-period-end.
 - [ ] Admin Upload, Pricing, Subscription; invalid state/expired upload/forged webhook/cancellation tests and working sample HLS.
 

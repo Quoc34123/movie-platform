@@ -33,7 +33,7 @@ class MediaUploadApiTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
-    @MockitoBean MediaObjectStore objects;
+    @MockitoBean MediaS3ObjectStore objects;
     UUID movie;
     String admin, viewer;
 

@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}{{delivery_path}}'
+order: 3000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Path-scoped cookie authorizes private HLS', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(pm.response.headers.get('Content-Type')).to.include('application/vnd.apple.mpegurl');
+        pm.expect(pm.response.text()).to.include('#EXTM3U');
+      });
