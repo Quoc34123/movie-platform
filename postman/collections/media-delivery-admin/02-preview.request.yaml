@@ -1,0 +1,23 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/media/assets/{{media_asset_id}}/preview'
+order: 2000
+headers:
+  Authorization: 'Bearer {{admin_access_token}}'
+  X-CSRF-TOKEN: '{{delivery_csrf}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Admin obtains scoped private preview without a storage URL', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(pm.response.json().manifestUrl).to.match(/^\/media\/hls\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/master\.m3u8$/);
+        pm.expect(pm.response.json()).not.to.have.property('token');
+        pm.expect(pm.response.json()).not.to.have.property('storageUrl');
+        const cookie = pm.response.headers.get('Set-Cookie');
+        pm.expect(cookie).to.include('HttpOnly');
+        pm.expect(cookie).to.include('SameSite=Strict');
+        pm.expect(cookie).to.include('Max-Age=120');
+        pm.expect(cookie).not.to.include('Domain=');
+      });
+      pm.collectionVariables.set('delivery_path', pm.response.json().manifestUrl);

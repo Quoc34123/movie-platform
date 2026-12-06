@@ -108,6 +108,7 @@ jobs:
           postman collection lint postman/collections/media-upload -f warning
           postman collection lint postman/collections/media-upload-admin -f warning
           postman collection lint postman/collections/media-processing-admin -f warning
+          postman collection lint postman/collections/media-delivery-admin -f warning
           postman environment lint postman/environments/local.environment.yaml
       - name: Verify legal sample integrity, privacy and repeatability
         shell: pwsh
@@ -137,6 +138,13 @@ jobs:
           MOVIE_HLS_E2E: 'true'
           MOVIE_HLS_WORKER_IMAGE: movie-platform-worker:ci
         run: ./mvnw -B -Dtest=MediaHlsEndToEndTests test
+      - name: Verify authorization before private HLS cache delivery
+        working-directory: backend
+        env:
+          MOVIE_DELIVERY_E2E: 'true'
+          MOVIE_MEDIA_API_IMAGE: movie-platform-backend:ci
+          MOVIE_DELIVERY_POSTMAN: 'true'
+        run: ./mvnw -B -DargLine=-Xmx384m -Dtest=MediaDeliveryEndToEndTests test
       - name: Reclaim completed build storage before security scans
         run: |
           df -h /

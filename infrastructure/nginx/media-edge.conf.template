@@ -1,0 +1,70 @@
+upstream media_api {
+    zone media_api 64k;
+    resolver 127.0.0.11 valid=5s ipv6=off;
+    resolver_timeout 2s;
+    server api-1:8080 resolve;
+    server api-2:8080 resolve;
+    keepalive 8;
+}
+
+proxy_cache_path /tmp/media-cache levels=1:2 keys_zone=private_hls:1m max_size=32m inactive=10m use_temp_path=off;
+
+server {
+    listen 8080;
+    server_name _;
+    # The gateway is internal-only. Credentials are in cookies, never in URLs.
+    access_log off;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    location /media/hls/ {
+        if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+        auth_request /_media_authorize;
+        # Variables keep this URI exact; a prefix-location proxy_pass URI would append the asset path.
+        proxy_pass http://media_api/internal/media/content$is_args$args;
+        proxy_method GET;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Authorization "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Media-Edge "${MOVIE_MEDIA_EDGE_SECRET}";
+        proxy_set_header X-Media-Path $request_uri;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Range "";
+        proxy_set_header If-Range "";
+        proxy_set_header If-None-Match "";
+        proxy_set_header If-Modified-Since "";
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 12s;
+        proxy_cache private_hls;
+        proxy_cache_key $uri;
+        proxy_cache_valid 200 10m;
+        proxy_cache_lock on;
+        proxy_cache_use_stale off;
+        proxy_hide_header Cache-Control;
+        proxy_hide_header Expires;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Media-Cache $upstream_cache_status always;
+    }
+
+    location = /_media_authorize {
+        internal;
+        proxy_pass http://media_api/internal/media/authorize;
+        proxy_method GET;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Authorization "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Media-Edge "${MOVIE_MEDIA_EDGE_SECRET}";
+        proxy_set_header X-Media-Path $request_uri;
+        proxy_set_header Cookie $http_cookie;
+        proxy_cache off;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 3s;
+    }
+
+    location / { return 404; }
+}

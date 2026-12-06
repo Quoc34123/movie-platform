@@ -25,6 +25,8 @@ x-backend: &backend
     MOVIE_MEDIA_BUCKET: movie-platform-media
     MOVIE_MEDIA_ACCESS_KEY: ${MINIO_ROOT_USER:-movieadmin}
     MOVIE_MEDIA_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+    MOVIE_MEDIA_DELIVERY_SIGNING_KEY: ${MOVIE_MEDIA_DELIVERY_SIGNING_KEY:-}
+    MOVIE_MEDIA_EDGE_SECRET: ${MOVIE_MEDIA_EDGE_SECRET:-}
     JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65
   depends_on:
     postgres:
@@ -72,6 +74,24 @@ services:
       SPRING_PROFILES_ACTIVE: prod,worker
       MOVIE_TMDB_TOKEN: ${MOVIE_TMDB_TOKEN:-}
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=40
+
+  media-edge:
+    image: nginx/nginx-unprivileged:1.30.8-alpine3.24
+    environment:
+      MOVIE_MEDIA_EDGE_SECRET: ${MOVIE_MEDIA_EDGE_SECRET:-}
+      NGINX_ENVSUBST_FILTER: '^MOVIE_MEDIA_EDGE_SECRET$$'
+    volumes:
+      - ./infrastructure/nginx/media-edge.conf.template:/etc/nginx/templates/default.conf.template:ro
+    tmpfs:
+      - /tmp/media-cache:size=64m,mode=1777
+    depends_on:
+      api-1:
+        condition: service_healthy
+      api-2:
+        condition: service_healthy
+    mem_limit: 128m
+    cpus: 0.5
+    restart: unless-stopped
 
   web:
     build: ./frontend
