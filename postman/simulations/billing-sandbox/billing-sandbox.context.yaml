@@ -1,0 +1,16 @@
+name: billing-sandbox
+purpose: Exercise the real Java provider HTTP client and durable local Billing state without external credentials.
+sources:
+  - https://docs.stripe.com/api/checkout/sessions/create?api-version=2025-06-30.basil
+  - https://docs.stripe.com/api/subscriptions/object?api-version=2025-06-30.basil
+  - https://docs.stripe.com/billing/subscriptions/cancel
+contract: postman/dependencies/stripe-sandbox.openapi.json
+assumptions:
+  - Locally authored subset, not a provider-certified mock or a complete Stripe implementation.
+  - One USD 10 monthly recurring test price, quantity one, no trial.
+  - Checkout completes immediately in the fixture; the real browser/card flow is not simulated.
+  - Price lookup deliberately takes 1.1 seconds; expires_at must still satisfy Stripe's 30-minute-to-24-hour creation window.
+  - Real Java client uses loopback one-port routing under explicit billing-test profile; the adapter uses HttpURLConnection, which does not honor HTTP_PROXY automatically.
+unverified:
+  - Live Stripe sandbox account, configured price, hosted browser/card interaction and real signed event delivery.
+  - Stripe test-clock renewal and provider dashboard configuration.

@@ -1,0 +1,17 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/billing/webhooks/stripe'
+order: 3000
+headers:
+  Content-Type: application/json
+  Stripe-Signature: 't=1,v1=0000000000000000000000000000000000000000000000000000000000000000'
+body:
+  type: json
+  content: '{"id":"evt_forged","object":"event","livemode":false,"type":"customer.subscription.updated","data":{"object":{"id":"sub_fixture"}}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Forged webhook cannot enqueue or grant access', () => {
+        pm.response.to.have.status(400);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+      });

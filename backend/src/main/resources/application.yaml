@@ -61,6 +61,10 @@ management:
           include: readinessState,db
 
 movie:
+  billing:
+    secret-key: ${MOVIE_STRIPE_SECRET_KEY:}
+    webhook-secret: ${MOVIE_STRIPE_WEBHOOK_SECRET:}
+    price: ${MOVIE_STRIPE_PRICE:}
   media:
     delivery-signing-key: ${MOVIE_MEDIA_DELIVERY_SIGNING_KEY:}
     edge-secret: ${MOVIE_MEDIA_EDGE_SECRET:}

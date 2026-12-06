@@ -109,6 +109,9 @@ jobs:
           postman collection lint postman/collections/media-upload-admin -f warning
           postman collection lint postman/collections/media-processing-admin -f warning
           postman collection lint postman/collections/media-delivery-admin -f warning
+          postman collection lint postman/collections/billing-sandbox -f warning
+          postman collection lint postman/collections/billing-sandbox-account -f warning
+          postman spec lint postman/dependencies/stripe-sandbox.openapi.json --issueType=syntax --no-report-events
           postman environment lint postman/environments/local.environment.yaml
       - name: Verify legal sample integrity, privacy and repeatability
         shell: pwsh
@@ -132,6 +135,28 @@ jobs:
       - name: Grant Maven Wrapper permission
         working-directory: backend
         run: chmod +x mvnw
+      - name: Verify Billing with Postman provider simulation and saved HTTP requests
+        env:
+          MOVIE_STRIPE_SIMULATION_URL: http://127.0.0.1:43701/stripe
+        run: |
+          mkdir -p .artifacts/billing-sandbox
+          postman simulation run postman/simulations/billing-sandbox/billing-sandbox.sim.yaml --port 43701 --output ndjson --no-history > .artifacts/billing-sandbox/simulation.ndjson 2> .artifacts/billing-sandbox/simulation.stderr &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl --silent --output /dev/null http://127.0.0.1:43701/stripe/v1/prices/price_fixture; then ready=true; break; fi
+            sleep 1
+          done
+          test "$ready" = true
+          (cd backend && ./mvnw -B -DargLine=-Xmx384m -Dtest=BillingSimulationTests test)
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          events = [json.loads(line) for line in Path('.artifacts/billing-sandbox/simulation.ndjson').read_text().splitlines() if line.startswith('{')]
+          assert any(e.get('event') == 'request' and e.get('method') == 'POST' and e.get('path') == '/v1/checkout/sessions' and e.get('statusCode') == 200 for e in events)
+          assert any(e.get('event') == 'request' and e.get('method') == 'POST' and e.get('path', '').startswith('/v1/subscriptions/') and e.get('statusCode') == 200 for e in events)
+          PY
       - name: Verify packaged worker with private storage
         working-directory: backend
         env:

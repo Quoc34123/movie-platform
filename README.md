@@ -190,6 +190,12 @@ docker build -t movie-platform-web:ci frontend
 
 Reports are in `.artifacts/security/` and uploaded by CI. A scanner/network failure fails the check; it does not count as a clean scan. The source-only job scans the frontend lockfile; backend dependency evidence comes from the actual packaged Java image, avoiding a second remote resolution of Maven BOMs. See [verification evidence](docs/architecture/foundation-operations-verification.md) for results and limits.
 
+## Sandbox Billing
+
+Pricing (`/pricing`) and account Subscription (`/subscription`) support Stripe test-only hosted checkout, signed durable webhook inbox, worker subscription projection and queued cancel-at-period-end. Both pages display a permanent sandbox banner; checkout requires a verified email. Real card data never passes through the application. Return URLs do not grant Premium.
+
+Configure optional `MOVIE_STRIPE_SECRET_KEY`, `MOVIE_STRIPE_PRICE` and `MOVIE_STRIPE_WEBHOOK_SECRET` in an untracked environment. Live keys are rejected; the supported price is recurring USD 10.00/month, quantity one, no trial. Missing configuration leaves checkout unavailable. [Reproduction, setup and verification limits](docs/architecture/billing-sandbox-verification.md) distinguish local HTTP simulation from the remaining real Stripe sandbox acceptance. Viewer playback remains Phase 06.
+
 ## Content and Credits
 
 The development fixture is the unmodified [Sintel official trailer](https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4): **© copyright Blender Foundation | durian.blender.org**, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), under the project's [sharing terms](https://durian.blender.org/sharing/). Source bytes and trailer credits are preserved. The [fixture manifest](infrastructure/docker/sample-seed/sintel-trailer.json) travels with the video; retain its attribution/license/source links in future public presentation. No trademark rights or endorsement are implied. The frontend [Credits page](frontend/src/App.tsx) includes TMDB's required notice and logo.

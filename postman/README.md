@@ -66,6 +66,14 @@ The smoke command creates an administrator only in its disposable fixture databa
 
 `media-processing-admin` adds CSRF, idempotent completion of a ready asset and private state inspection. It needs runtime `admin_access_token` and `media_asset_id` for an already-ready asset. The same smoke command now seeds synthetic ready metadata in its disposable database and runs these three requests too. That fixture proves HTTP behavior; native FFmpeg and packaged-worker tests prove actual HLS generation. Lint with `postman collection lint postman/collections/media-processing-admin -f warning`. See [HLS evidence](../docs/architecture/media-hls-verification.md).
 
+## Sandbox Billing
+
+`billing-sandbox` checks public test pricing, anonymous subscription denial and forged webhook denial. Run against an API configured with a public fixture or your own sandbox webhook secret; an entirely missing secret returns 503 by design. `BillingSimulationTests` runs these three saved requests against an isolated real HTTP API and checks the actual Java provider client through the local Postman Stripe simulation. CI runs this opt-in suite separately.
+
+`billing-sandbox-account` requires an ephemeral verified account's `billing_access_token`. It acquires CSRF and records hosted checkout, owned subscription and durable cancellation request assertions. Run before subscribing; an existing nonterminal subscription returns 409 on checkout. This collection has been linted; real provider-backed execution still needs sandbox credentials. Do not persist/export the token or keys.
+
+Start the local fixture from repository root: `postman simulation run postman/simulations/billing-sandbox/billing-sandbox.sim.yaml --port 43701 --output ndjson --no-history`. Set `MOVIE_STRIPE_SIMULATION_URL=http://127.0.0.1:43701/stripe`, then run `BillingSimulationTests` from `backend/`. The fixture immediately completes test sessions and keeps only process-local fake state. Unsupported operations return 501. The explicit `billing-test` profile is required for the loopback provider endpoint; normal runtimes accept only HTTPS Stripe. See [Billing verification and real sandbox setup](../docs/architecture/billing-sandbox-verification.md).
+
 ## Private Admin HLS preview
 
 `media-delivery-admin` records CSRF, scoped preview creation, cookie-authorized master delivery and denial of the public internal-origin route. It requires runtime `admin_access_token` and `media_asset_id`, plus delivery keys and an actual ready HLS object. Run it through the public proxy, not directly against the API. The `MediaDeliveryEndToEndTests` disposable two-API/MinIO/Nginx fixture runs this collection when `MOVIE_DELIVERY_POSTMAN=true`; CI enables it. No Viewer/Billing entitlement is implied. See [private delivery evidence and reproduction](../docs/architecture/media-private-delivery-verification.md).

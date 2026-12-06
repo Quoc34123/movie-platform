@@ -1,0 +1,15 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/billing/subscription'
+order: 3000
+headers:
+  Authorization: 'Bearer {{billing_access_token}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Account reads its own sandbox membership', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().sandbox).to.equal(true);
+        pm.expect(pm.response.json().premium).to.be.a('boolean');
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+      });

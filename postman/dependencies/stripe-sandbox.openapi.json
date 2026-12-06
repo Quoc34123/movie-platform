@@ -1,0 +1,231 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Stripe sandbox subset fixture",
+    "version": "2025-06-30.basil",
+    "description": "Locally authored subset from official Stripe API documentation. Not a Stripe certified contract. Only these operations are simulated."
+  },
+  "servers": [
+    {
+      "url": "https://api.stripe.com"
+    }
+  ],
+  "paths": {
+    "/v1/prices/{id}": {
+      "get": {
+        "operationId": "get_v1_prices_id",
+        "summary": "Local subset of pinned Stripe test contract",
+        "responses": {
+          "200": {
+            "description": "Test fixture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "id": "price_fixture",
+                  "object": "price",
+                  "active": true,
+                  "livemode": false,
+                  "currency": "usd",
+                  "unit_amount": 1000,
+                  "recurring": {
+                    "interval": "month",
+                    "interval_count": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/checkout/sessions": {
+      "post": {
+        "operationId": "post_v1_checkout_sessions",
+        "summary": "Local subset of pinned Stripe test contract",
+        "responses": {
+          "200": {
+            "description": "Test fixture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "id": "cs_test_fixture",
+                  "object": "checkout.session",
+                  "livemode": false,
+                  "url": "https://checkout.stripe.com/c/pay/cs_test_fixture"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/checkout/sessions/{id}": {
+      "get": {
+        "operationId": "get_v1_checkout_sessions_id",
+        "summary": "Local subset of pinned Stripe test contract",
+        "responses": {
+          "200": {
+            "description": "Test fixture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "id": "cs_test_fixture",
+                  "livemode": false,
+                  "status": "expired",
+                  "subscription": null
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/subscriptions/{id}": {
+      "get": {
+        "operationId": "get_v1_subscriptions_id",
+        "summary": "Local subset of pinned Stripe test contract",
+        "responses": {
+          "200": {
+            "description": "Test fixture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "id": "sub_fixture",
+                  "object": "subscription",
+                  "livemode": false,
+                  "status": "active",
+                  "cancel_at_period_end": false,
+                  "pause_collection": null,
+                  "metadata": {
+                    "checkout_id": "00000000-0000-0000-0000-000000000001"
+                  },
+                  "items": {
+                    "has_more": false,
+                    "data": [
+                      {
+                        "quantity": 1,
+                        "current_period_end": 2000000000,
+                        "price": {
+                          "id": "price_fixture",
+                          "object": "price",
+                          "active": true,
+                          "livemode": false,
+                          "currency": "usd",
+                          "unit_amount": 1000,
+                          "recurring": {
+                            "interval": "month",
+                            "interval_count": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "post_v1_subscriptions_id",
+        "summary": "Local subset of pinned Stripe test contract",
+        "responses": {
+          "200": {
+            "description": "Test fixture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "id": "sub_fixture",
+                  "object": "subscription",
+                  "livemode": false,
+                  "status": "active",
+                  "cancel_at_period_end": true,
+                  "pause_collection": null,
+                  "metadata": {
+                    "checkout_id": "00000000-0000-0000-0000-000000000001"
+                  },
+                  "items": {
+                    "has_more": false,
+                    "data": [
+                      {
+                        "quantity": 1,
+                        "current_period_end": 2000000000,
+                        "price": {
+                          "id": "price_fixture",
+                          "object": "price",
+                          "active": true,
+                          "livemode": false,
+                          "currency": "usd",
+                          "unit_amount": 1000,
+                          "recurring": {
+                            "interval": "month",
+                            "interval_count": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    }
+  }
+}
