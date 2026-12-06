@@ -20,7 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Component
-class MediaS3ObjectStore implements MediaObjectStore, AutoCloseable {
+class MediaS3ObjectStore implements MediaObjectStore, MediaProcessingStorage, AutoCloseable {
     private final String endpoint, uploadEndpoint, region, bucket, access, secret;
     private S3Client client;
     private S3Presigner signer;
@@ -76,6 +76,52 @@ class MediaS3ObjectStore implements MediaObjectStore, AutoCloseable {
         initialize();
         try { client.deleteObject(request -> request.bucket(bucket).key(key)); }
         catch (SdkException unavailable) { throw new MediaProblem(503); }
+    }
+
+    @Override public void download(String key,String etag,long bytes,java.nio.file.Path target,java.time.Instant deadline) {
+        initialize();
+        try(var response=client.getObject(request->request.bucket(bucket).key(key).ifMatch(etag))) {
+            if(bytes<1 || bytes>1073741824L || response.response().contentLength()!=bytes || !"video/mp4".equals(response.response().contentType())) throw new ProcessingFailure(false);
+            try(var output=java.nio.file.Files.newOutputStream(target,java.nio.file.StandardOpenOption.CREATE_NEW)) {
+                long copied=0; byte[] buffer=new byte[65536]; int read;
+                while((read=response.read(buffer))!=-1) {
+                    ProcessingFailure.checkDeadline(deadline);
+                    copied+=read;
+                    if(copied>bytes) throw new ProcessingFailure(false);
+                    output.write(buffer,0,read);
+                }
+                if(copied!=bytes) throw new ProcessingFailure(false);
+            }
+        } catch(S3Exception failure) { throw new ProcessingFailure(failure.statusCode()!=404 && failure.statusCode()!=412); }
+        catch(SdkException | java.io.IOException unavailable) { throw new ProcessingFailure(true); }
+    }
+
+    @Override public void upload(String key,java.nio.file.Path source,String contentType) {
+        initialize();
+        try {
+            client.putObject(request->request.bucket(bucket).key(key).contentType(contentType).ifNoneMatch("*"),
+                    software.amazon.awssdk.core.sync.RequestBody.fromFile(source));
+        } catch(SdkException unavailable) { throw new ProcessingFailure(true); }
+    }
+
+    @Override public void deletePrefix(String prefix) {
+        if(!prefix.matches("hls/[0-9a-f-]{36}/[0-9a-f-]{36}/")) throw new ProcessingFailure(false);
+        initialize();
+        try {
+            String continuation=null;
+            for(int page=0;page<3;page++) {
+                String token=continuation;
+                var listing=client.listObjectsV2(request->request.bucket(bucket).prefix(prefix).maxKeys(1000).continuationToken(token));
+                var keys=listing.contents().stream().map(value->software.amazon.awssdk.services.s3.model.ObjectIdentifier.builder().key(value.key()).build()).toList();
+                if(!keys.isEmpty()) {
+                    var result=client.deleteObjects(request->request.bucket(bucket).delete(value->value.objects(keys).quiet(true)));
+                    if(!result.errors().isEmpty()) throw new ProcessingFailure(true);
+                }
+                if(!Boolean.TRUE.equals(listing.isTruncated())) return;
+                continuation=listing.nextContinuationToken();
+            }
+            throw new ProcessingFailure(true);
+        } catch(SdkException unavailable) { throw new ProcessingFailure(true); }
     }
 
     private static URI endpoint(String value) {

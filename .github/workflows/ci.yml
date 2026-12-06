@@ -107,6 +107,7 @@ jobs:
           postman collection lint postman/collections/catalog-search-browse -f warning
           postman collection lint postman/collections/media-upload -f warning
           postman collection lint postman/collections/media-upload-admin -f warning
+          postman collection lint postman/collections/media-processing-admin -f warning
           postman environment lint postman/environments/local.environment.yaml
       - name: Verify legal sample integrity, privacy and repeatability
         shell: pwsh
@@ -117,10 +118,37 @@ jobs:
       - name: Build scan targets
         run: |
           docker build -t movie-platform-backend:ci backend
+          docker build --target worker -t movie-platform-worker:ci backend
           docker build -t movie-platform-web:ci frontend
+      - name: Verify bounded FFmpeg using non-root toolchain
+        run: docker build --target media-test -t movie-platform-media-test:ci backend
+      - name: Setup Java 21 for packaged worker verification
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Grant Maven Wrapper permission
+        working-directory: backend
+        run: chmod +x mvnw
+      - name: Verify packaged worker with private storage
+        working-directory: backend
+        env:
+          MOVIE_HLS_E2E: 'true'
+          MOVIE_HLS_WORKER_IMAGE: movie-platform-worker:ci
+        run: ./mvnw -B -Dtest=MediaHlsEndToEndTests test
+      - name: Reclaim completed build storage before security scans
+        run: |
+          df -h /
+          docker system df
+          docker builder prune --all --force
+          docker image rm movie-platform-media-test:ci
+          docker image prune --force
+          df -h /
+          docker system df
       - name: Scan runtime dependencies and images
         shell: pwsh
-        run: ./tests/security/Test-SecurityScans.ps1 -IncludeImages
+        run: ./tests/security/Test-SecurityScans.ps1 -IncludeImages -WorkerImage movie-platform-worker:ci
       - name: Keep smoke and security evidence
         if: always()
         uses: actions/upload-artifact@v4

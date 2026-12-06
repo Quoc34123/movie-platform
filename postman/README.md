@@ -63,3 +63,5 @@ postman collection lint postman/collections/media-upload-admin -f warning
 ```
 
 The smoke command creates an administrator only in its disposable fixture database and supplies its token in memory. It runs both Media collections and existing Catalog checks against the packaged API. Real signed uploads, storage outage/recovery, metadata verification and cleanup are covered by backend tests using private MinIO, not by these saved denial checks. See [Media evidence](../docs/architecture/media-upload-verification.md).
+
+`media-processing-admin` adds CSRF, idempotent completion of a ready asset and private state inspection. It needs runtime `admin_access_token` and `media_asset_id` for an already-ready asset. The same smoke command now seeds synthetic ready metadata in its disposable database and runs these three requests too. That fixture proves HTTP behavior; native FFmpeg and packaged-worker tests prove actual HLS generation. Lint with `postman collection lint postman/collections/media-processing-admin -f warning`. See [HLS evidence](../docs/architecture/media-hls-verification.md).

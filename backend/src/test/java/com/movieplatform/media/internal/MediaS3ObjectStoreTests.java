@@ -29,7 +29,30 @@ class MediaS3ObjectStoreTests {
             .waitingFor(org.testcontainers.containers.wait.strategy.Wait.forHttp("/minio/health/ready").forPort(9000));
     static String endpoint;
     static String bucket = "media-upload-fixture";
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path work;
     HttpClient http = HttpClient.newHttpClient();
+
+    @Test void processingTransfersFenceSourceAndCleanupOnlyOneAttempt() throws Exception {
+        try(var store=store()) {
+            var source=work.resolve("input.mp4"); java.nio.file.Files.write(source,new byte[]{1,2,3,4});
+            String prefix="hls/"+UUID.randomUUID()+"/"+UUID.randomUUID()+"/";
+            String retained="hls/"+UUID.randomUUID()+"/"+UUID.randomUUID()+"/master.m3u8";
+            store.upload(prefix+"segment00000.ts",source,"video/mp2t");
+            store.upload(retained,source,"application/vnd.apple.mpegurl");
+            String key="originals/"+UUID.randomUUID()+".mp4";
+            var signed=store.grant(key,4,"video/mp4",Duration.ofMinutes(10));
+            assertThat(put(signed,new byte[]{1,2,3,4},false)).isEqualTo(200);
+            var download=work.resolve("copy.mp4");
+            store.download(key,store.head(key).etag(),4,download,java.time.Instant.now().plusSeconds(20));
+            assertThat(java.nio.file.Files.readAllBytes(download)).containsExactly(1,2,3,4);
+            assertThatThrownBy(()->store.download(key,"wrong-etag",4,work.resolve("wrong.mp4"),java.time.Instant.now().plusSeconds(20))).isInstanceOf(ProcessingFailure.class);
+            assertThatThrownBy(()->store.download(key,store.head(key).etag(),3,work.resolve("short.mp4"),java.time.Instant.now().plusSeconds(20))).isInstanceOf(ProcessingFailure.class);
+            store.deletePrefix(prefix); store.deletePrefix(prefix);
+            assertProblem(409,()->store.head(prefix+"segment00000.ts"));
+            assertThat(store.head(retained).bytes()).isEqualTo(4);
+            assertThatThrownBy(()->store.deletePrefix("hls/")).isInstanceOf(ProcessingFailure.class);
+        }
+    }
 
     @BeforeAll static void bucket() {
         endpoint = "http://" + minio.getHost() + ":" + minio.getMappedPort(9000);

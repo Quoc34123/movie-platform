@@ -1,0 +1,17 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/media/assets/{{media_asset_id}}/complete'
+order: 2000
+headers:
+  Authorization: 'Bearer {{admin_access_token}}'
+  X-CSRF-TOKEN: '{{processing_csrf}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Completion stays idempotent after processing reaches ready', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(pm.response.json().state).to.equal('ready');
+        pm.expect(pm.response.json()).not.to.have.property('manifestKey');
+        pm.expect(pm.response.json()).not.to.have.property('uploadUrl');
+      });

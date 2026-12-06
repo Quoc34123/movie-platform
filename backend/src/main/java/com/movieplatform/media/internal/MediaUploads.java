@@ -14,6 +14,7 @@ import java.util.List;
 
 @Service
 class MediaUploads {
+    private static final java.util.Set<String> COMPLETED_STATES=java.util.Set.of("uploaded","processing","ready","failed");
     private final JdbcTemplate jdbc;
     private final CatalogMovies movies;
     private final MediaObjectStore objects;
@@ -44,7 +45,7 @@ class MediaUploads {
 
     MediaAsset complete(UUID id) {
         MediaAsset current = asset(id);
-        if (current.state().equals("uploaded")) return current;
+        if (COMPLETED_STATES.contains(current.state())) return current;
         if (!current.state().equals("pending_upload") || !unexpired(id)) throw new MediaProblem(409);
         String key = jdbc.queryForObject("SELECT object_key FROM media_assets WHERE id=?", String.class, id);
         StoredObject object = objects.head(key);
@@ -55,7 +56,7 @@ class MediaUploads {
                 WHERE id=? AND state='pending_upload' AND expires_at > CURRENT_TIMESTAMP
                 """, object.etag(), id);
         MediaAsset result = asset(id);
-        if (changed == 0 && !result.state().equals("uploaded")) throw new MediaProblem(409);
+        if (changed == 0 && !COMPLETED_STATES.contains(result.state())) throw new MediaProblem(409);
         return result;
     }
 
