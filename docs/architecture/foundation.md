@@ -44,6 +44,8 @@ Admin upload and viewer playback are distinct flows. Premium originals, all play
 
 Reference: https://developers.cloudflare.com/r2/api/s3/presigned-urls/
 
+Current implementation: [private Admin HLS delivery](media-private-delivery-verification.md) verifies a local Nginx authorization gateway before cache delivery with two APIs and private MinIO. Originals have no delivery route. Viewer entitlements and the proposed Cloudflare/R2 deployment still require their later phases; the foundation paragraph above records the original decision.
+
 ## Redis failure policy
 
 Catalog cache may fall back to PostgreSQL with bounded concurrency. PostgreSQL remains authoritative for entitlements. On Redis failure, do not grant new playback sessions without enforcing the device limit; existing signed grants remain valid only until their defined expiry. A future progress buffer must declare an RPO under database/Redis outages; a 30-second flush target alone is not a hard loss bound. Do not put unflushed progress or session enforcement keys under an evictable cache policy. The foundation uses `noeviction`; separate Redis instances/policies should be introduced before mixed cache and durable-buffer workloads.

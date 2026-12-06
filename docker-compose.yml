@@ -25,8 +25,6 @@ x-backend: &backend
     MOVIE_MEDIA_BUCKET: movie-platform-media
     MOVIE_MEDIA_ACCESS_KEY: ${MINIO_ROOT_USER:-movieadmin}
     MOVIE_MEDIA_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
-    MOVIE_MEDIA_DELIVERY_SIGNING_KEY: ${MOVIE_MEDIA_DELIVERY_SIGNING_KEY:-}
-    MOVIE_MEDIA_EDGE_SECRET: ${MOVIE_MEDIA_EDGE_SECRET:-}
     JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65
   depends_on:
     postgres:
@@ -44,6 +42,8 @@ services:
     environment:
       <<: *backend-environment
       SPRING_PROFILES_ACTIVE: prod,api
+      MOVIE_MEDIA_DELIVERY_SIGNING_KEY: ${MOVIE_MEDIA_DELIVERY_SIGNING_KEY:-}
+      MOVIE_MEDIA_EDGE_SECRET: ${MOVIE_MEDIA_EDGE_SECRET:-}
     healthcheck: &api-health
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9091/actuator/health/readiness"]
       interval: 5s
@@ -56,6 +56,8 @@ services:
     environment:
       <<: *backend-environment
       SPRING_PROFILES_ACTIVE: prod,api
+      MOVIE_MEDIA_DELIVERY_SIGNING_KEY: ${MOVIE_MEDIA_DELIVERY_SIGNING_KEY:-}
+      MOVIE_MEDIA_EDGE_SECRET: ${MOVIE_MEDIA_EDGE_SECRET:-}
     healthcheck: *api-health
 
   worker:
