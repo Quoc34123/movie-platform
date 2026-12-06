@@ -20,10 +20,31 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Component
-class MediaS3ObjectStore implements MediaObjectStore, MediaProcessingStorage, AutoCloseable {
+class MediaS3ObjectStore implements MediaObjectStore, MediaProcessingStorage, MediaDeliveryStorage, AutoCloseable {
     private final String endpoint, uploadEndpoint, region, bucket, access, secret;
     private S3Client client;
     private S3Presigner signer;
+    private final java.util.concurrent.Semaphore deliveryReads=new java.util.concurrent.Semaphore(2);
+
+    @Override public byte[] read(String key) {
+        // Defense in depth: even internal callers cannot turn this into an originals/general S3 proxy.
+        if(key==null || !key.matches("hls/"+MediaDeliveryGrants.UUID_PATTERN+"/"+MediaDeliveryGrants.UUID_PATTERN+
+                "/(?:master\\.m3u8|(?:[2-9]|[1-9][0-9]{1,3})/(?:index\\.m3u8|segment[0-9]{5}\\.ts))")) throw new MediaProblem(403);
+        if(!deliveryReads.tryAcquire()) throw new MediaProblem(503);
+        try {
+            initialize();
+            int limit=key.endsWith(".ts")?16*1024*1024:256*1024;
+            try(var response=client.getObject(request->request.bucket(bucket).key(key))) {
+                long length=response.response().contentLength();
+                if(length<1 || length>limit) throw new MediaProblem(503);
+                byte[] bytes=response.readNBytes(limit+1);
+                if(bytes.length!=length || bytes.length>limit) throw new MediaProblem(503);
+                return bytes;
+            }
+        } catch(S3Exception failure) { throw new MediaProblem(failure.statusCode()==404?404:503); }
+        catch(SdkException | java.io.IOException unavailable) { throw new MediaProblem(503); }
+        finally { deliveryReads.release(); }
+    }
 
     MediaS3ObjectStore(@Value("${movie.media.endpoint:}") String endpoint,
                        @Value("${movie.media.upload-endpoint:}") String uploadEndpoint,
