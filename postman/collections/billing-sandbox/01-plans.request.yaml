@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/billing/plans'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Public pricing is always visibly sandbox and private', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().sandbox).to.equal(true);
+        pm.expect(pm.response.json().notice).to.include('SANDBOX ONLY');
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+      });

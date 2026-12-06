@@ -1,0 +1,8 @@
+simulation: billing-sandbox
+routing: path
+mocks:
+  - name: Stripe test contract fixture
+    routeKey: stripe
+    origin:
+      - api.stripe.com
+    path: postman/mocks/stripe-sandbox/config.yaml

@@ -1,0 +1,10 @@
+version: 1
+id: bb08e9d0-8599-48eb-97fb-da8e81477819
+name: stripe-sandbox
+slug: stripe-sandbox
+protocol: http
+port: 4500
+scenarios:
+  - name: default
+    path: ./handler.js
+    default: true

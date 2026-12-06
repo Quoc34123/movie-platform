@@ -2,11 +2,387 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.8.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Billing and playback remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
+    "version": "1.9.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing is available; playback remains upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
+  "/api/v1/billing/plans": {
+    "get": {
+      "operationId": "billingPlans",
+      "summary": "Sandbox Premium monthly plan; no real charges",
+      "security": [],
+      "responses": {
+        "200": {
+          "description": "Sandbox operation accepted",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string"
+              },
+              "description": "no-store"
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sandbox",
+                  "notice",
+                  "available",
+                  "plan"
+                ],
+                "properties": {
+                  "sandbox": {
+                    "type": "boolean"
+                  },
+                  "notice": {
+                    "type": "string"
+                  },
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "plan": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid signature, timestamp, event or input"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "CSRF or verified-email requirement"
+        },
+        "409": {
+          "description": "Existing subscription or checkout conflict"
+        },
+        "413": {
+          "description": "Webhook exceeds 64 KiB"
+        },
+        "503": {
+          "description": "Billing unavailable; retry safely"
+        }
+      },
+      "description": "Sandbox only. Responses no-store. Account ownership comes exclusively from JWT subject. Return URLs never grant Premium."
+    }
+  },
+  "/api/v1/billing/checkout": {
+    "post": {
+      "operationId": "billingCheckout",
+      "summary": "Create or reuse hosted test Checkout; verified email required",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Sandbox operation accepted",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string"
+              },
+              "description": "no-store"
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "url",
+                  "sandbox"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "sandbox": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid signature, timestamp, event or input"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "CSRF or verified-email requirement"
+        },
+        "409": {
+          "description": "Existing subscription or checkout conflict"
+        },
+        "413": {
+          "description": "Webhook exceeds 64 KiB"
+        },
+        "503": {
+          "description": "Billing unavailable; retry safely"
+        }
+      },
+      "description": "Sandbox only. Responses no-store. Account ownership comes exclusively from JWT subject. Return URLs never grant Premium.",
+      "parameters": [
+        {
+          "name": "X-CSRF-TOKEN",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  },
+  "/api/v1/billing/subscription": {
+    "get": {
+      "operationId": "billingSubscription",
+      "summary": "Read only the authenticated account subscription",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Sandbox operation accepted",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string"
+              },
+              "description": "no-store"
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status",
+                  "periodEnd",
+                  "cancelAtPeriodEnd",
+                  "cancellationPending",
+                  "premium",
+                  "sandbox"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string"
+                  },
+                  "periodEnd": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "cancelAtPeriodEnd": {
+                    "type": "boolean"
+                  },
+                  "cancellationPending": {
+                    "type": "boolean"
+                  },
+                  "premium": {
+                    "type": "boolean"
+                  },
+                  "sandbox": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid signature, timestamp, event or input"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "CSRF or verified-email requirement"
+        },
+        "409": {
+          "description": "Existing subscription or checkout conflict"
+        },
+        "413": {
+          "description": "Webhook exceeds 64 KiB"
+        },
+        "503": {
+          "description": "Billing unavailable; retry safely"
+        }
+      },
+      "description": "Sandbox only. Responses no-store. Account ownership comes exclusively from JWT subject. Return URLs never grant Premium."
+    }
+  },
+  "/api/v1/billing/subscription/cancel": {
+    "post": {
+      "operationId": "billingCancel",
+      "summary": "Durably request cancellation at period end",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "responses": {
+        "202": {
+          "description": "Sandbox operation accepted",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string"
+              },
+              "description": "no-store"
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "message"
+                ],
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid signature, timestamp, event or input"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "CSRF or verified-email requirement"
+        },
+        "409": {
+          "description": "Existing subscription or checkout conflict"
+        },
+        "413": {
+          "description": "Webhook exceeds 64 KiB"
+        },
+        "503": {
+          "description": "Billing unavailable; retry safely"
+        }
+      },
+      "description": "Sandbox only. Responses no-store. Account ownership comes exclusively from JWT subject. Return URLs never grant Premium.",
+      "parameters": [
+        {
+          "name": "X-CSRF-TOKEN",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  },
+  "/api/v1/billing/webhooks/stripe": {
+    "post": {
+      "operationId": "billingStripeWebhook",
+      "summary": "Verify raw-body test snapshot event and durably enqueue",
+      "security": [],
+      "responses": {
+        "204": {
+          "description": "Sandbox operation accepted",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string"
+              },
+              "description": "no-store"
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid signature, timestamp, event or input"
+        },
+        "401": {
+          "description": "Authentication required"
+        },
+        "403": {
+          "description": "CSRF or verified-email requirement"
+        },
+        "409": {
+          "description": "Existing subscription or checkout conflict"
+        },
+        "413": {
+          "description": "Webhook exceeds 64 KiB"
+        },
+        "503": {
+          "description": "Billing unavailable; retry safely"
+        }
+      },
+      "description": "Only POST on this exact route is exempt from CSRF. Stripe raw-body signature, five-minute tolerance, 64 KiB limit, test snapshot events. Unsupported event types return 204 without a job. customer.subscription.created/updated/deleted enqueue current-state lookup. Atomic deduplicated inbox/job commit precedes 204; provider failures retry in worker.",
+      "parameters": [
+        {
+          "name": "Stripe-Signature",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "id",
+                "object",
+                "livemode",
+                "type",
+                "data"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "object": {
+                  "const": "event"
+                },
+                "livemode": {
+                  "const": false
+                },
+                "type": {
+                  "type": "string"
+                },
+                "data": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "/api/v1/admin/media/assets/{id}/preview": {
     "post": {
       "operationId": "previewMediaAsset",

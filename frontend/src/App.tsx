@@ -5,6 +5,7 @@ import { ApiError, identity, type Account, type Profile } from './services/ident
 import styles from './App.module.css'
 import tmdbLogo from './assets/tmdb-logo.svg'
 import { Browse, CatalogHome, ListDetail, MovieDetail, SearchPage } from './features/catalog/CatalogPages'
+import { Pricing, SubscriptionPage } from './features/billing/BillingPages'
 
 function errorText(error: unknown) {
   if (error instanceof ApiError) {
@@ -229,12 +230,14 @@ function Shell() {
     return () => { active = false }
   }, [])
   return <div className={styles.app}><header className={styles.header}><Link className={styles.brand} to="/"><span><Clapperboard size={20} /></span>MOVIE<b>PLATFORM</b></Link>
-    <nav aria-label="Main navigation"><Link to="/">Home</Link><Link to="/browse">Browse</Link><Link to="/search">Search</Link>{account ? <><Link to="/profiles">Profiles</Link><Link to="/settings">Settings</Link></> : <><Link to="/login">Sign in</Link><Link className={styles.navCta} to="/register">Join now</Link></>}</nav></header>
+    <nav aria-label="Main navigation"><Link to="/">Home</Link><Link to="/browse">Browse</Link><Link to="/search">Search</Link><Link to="/pricing">Plans</Link>{account ? <><Link to="/profiles">Profiles</Link><Link to="/subscription">Subscription</Link><Link to="/settings">Settings</Link></> : <><Link to="/login">Sign in</Link><Link className={styles.navCta} to="/register">Join now</Link></>}</nav></header>
     {startupError && <div className={styles.banner} role="alert">{startupError}</div>}
     {loading ? <main className={styles.loading} role="status">Restoring your session…</main> : <Routes>
       <Route path="/" element={<Home account={account} />} />
       <Route path="/browse" element={<Browse />} />
       <Route path="/search" element={<SearchPage />} />
+      <Route path="/pricing" element={<Pricing account={account} />} />
+      <Route path="/subscription" element={account ? <SubscriptionPage /> : <Navigate to="/login" replace />} />
       <Route path="/movies/:id" element={<MovieDetail />} />
       <Route path="/lists/:slug" element={<ListDetail />} />
       <Route path="/login" element={account ? <Navigate to="/profiles" replace /> : <Login onLogin={setAccount} />} />

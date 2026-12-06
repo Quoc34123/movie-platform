@@ -1,3 +1,4 @@
+import type { BillingPlan, BillingSubscription } from './billing'
 export type Profile = { id: string; name: string }
 export type Account = {
   id: string
@@ -62,7 +63,7 @@ export class IdentityClient {
       method, headers, credentials: 'same-origin', cache: 'no-store',
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
-    const protectedRoute = path === '/auth/me' || path === '/auth/logout-all' || path.startsWith('/profiles')
+    const protectedRoute = path === '/auth/me' || path === '/auth/logout-all' || path.startsWith('/profiles') || path.startsWith('/billing/')
     if (response.status === 401 && retry && this.#access && protectedRoute) {
       await this.refresh()
       return this.request<T>(path, method, body, false)
@@ -101,6 +102,10 @@ export class IdentityClient {
     this.clear()
   }
   profiles() { return this.request<Profile[]>('/profiles') }
+  billingPlans() { return this.request<BillingPlan>('/billing/plans') }
+  billingCheckout() { return this.request<{ url: string; sandbox: boolean }>('/billing/checkout', 'POST') }
+  billingSubscription() { return this.request<BillingSubscription>('/billing/subscription') }
+  billingCancel() { return this.request<{ message: string }>('/billing/subscription/cancel', 'POST') }
   createProfile(name: string) { return this.request<Profile>('/profiles', 'POST', { name }) }
   renameProfile(id: string, name: string) { return this.request<Profile>(`/profiles/${encodeURIComponent(id)}`, 'PATCH', { name }) }
   deleteProfile(id: string) { return this.request<void>(`/profiles/${encodeURIComponent(id)}`, 'DELETE') }

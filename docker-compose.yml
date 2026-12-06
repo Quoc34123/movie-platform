@@ -18,6 +18,8 @@ x-backend: &backend
     MOVIE_EMAIL_FROM: ${MOVIE_EMAIL_FROM:-no-reply@movie.local}
     MOVIE_SMTP_HOST: mailpit
     MOVIE_JWT_SECRET: ${MOVIE_JWT_SECRET:?Set MOVIE_JWT_SECRET using .env.example for local development}
+    MOVIE_STRIPE_SECRET_KEY: ${MOVIE_STRIPE_SECRET_KEY:-}
+    MOVIE_STRIPE_PRICE: ${MOVIE_STRIPE_PRICE:-}
     MOVIE_AUTH_COOKIE_SECURE: ${MOVIE_AUTH_COOKIE_SECURE:-true}
     MOVIE_MEDIA_ENDPOINT: http://minio:9000
     MOVIE_MEDIA_UPLOAD_ENDPOINT: ${MOVIE_MEDIA_UPLOAD_ENDPOINT:-http://localhost:9000}
@@ -42,6 +44,7 @@ services:
     environment:
       <<: *backend-environment
       SPRING_PROFILES_ACTIVE: prod,api
+      MOVIE_STRIPE_WEBHOOK_SECRET: ${MOVIE_STRIPE_WEBHOOK_SECRET:-}
       MOVIE_MEDIA_DELIVERY_SIGNING_KEY: ${MOVIE_MEDIA_DELIVERY_SIGNING_KEY:-}
       MOVIE_MEDIA_EDGE_SECRET: ${MOVIE_MEDIA_EDGE_SECRET:-}
     healthcheck: &api-health
@@ -56,6 +59,7 @@ services:
     environment:
       <<: *backend-environment
       SPRING_PROFILES_ACTIVE: prod,api
+      MOVIE_STRIPE_WEBHOOK_SECRET: ${MOVIE_STRIPE_WEBHOOK_SECRET:-}
       MOVIE_MEDIA_DELIVERY_SIGNING_KEY: ${MOVIE_MEDIA_DELIVERY_SIGNING_KEY:-}
       MOVIE_MEDIA_EDGE_SECRET: ${MOVIE_MEDIA_EDGE_SECRET:-}
     healthcheck: *api-health
