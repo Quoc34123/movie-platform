@@ -1,4 +1,5 @@
 import type { BillingPlan, BillingSubscription } from './billing'
+import type { MediaAsset, UploadGrant, MediaPreviewGrant } from './media'
 export type Profile = { id: string; name: string }
 export type Account = {
   id: string
@@ -63,7 +64,7 @@ export class IdentityClient {
       method, headers, credentials: 'same-origin', cache: 'no-store',
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
-    const protectedRoute = path === '/auth/me' || path === '/auth/logout-all' || path.startsWith('/profiles') || path.startsWith('/billing/')
+    const protectedRoute = path === '/auth/me' || path === '/auth/logout-all' || path.startsWith('/profiles') || path.startsWith('/billing/') || path.startsWith('/admin/')
     if (response.status === 401 && retry && this.#access && protectedRoute) {
       await this.refresh()
       return this.request<T>(path, method, body, false)
@@ -102,6 +103,10 @@ export class IdentityClient {
     this.clear()
   }
   profiles() { return this.request<Profile[]>('/profiles') }
+  mediaUpload(movieId: string, bytes: number) { return this.request<UploadGrant>('/admin/media/uploads', 'POST', { movieId, bytes, contentType: 'video/mp4' }) }
+  mediaAsset(id: string) { return this.request<MediaAsset>(`/admin/media/assets/${encodeURIComponent(id)}`) }
+  mediaComplete(id: string) { return this.request<MediaAsset>(`/admin/media/assets/${encodeURIComponent(id)}/complete`, 'POST') }
+  mediaPreview(id: string) { return this.request<MediaPreviewGrant>(`/admin/media/assets/${encodeURIComponent(id)}/preview`, 'POST') }
   billingPlans() { return this.request<BillingPlan>('/billing/plans') }
   billingCheckout() { return this.request<{ url: string; sandbox: boolean }>('/billing/checkout', 'POST') }
   billingSubscription() { return this.request<BillingSubscription>('/billing/subscription') }

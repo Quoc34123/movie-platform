@@ -1,0 +1,15 @@
+.workspace { width: min(1040px, calc(100% - 32px)); }
+.columns { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; margin-bottom: 24px; }
+.columns h2, .asset h2 { margin-top: 0; }
+.columns p, .asset p { color: #b8b5b2; font-size: 14px; line-height: 1.7; }
+.fields { border: 0; padding: 0; margin: 24px 0 0; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.fields input[type='file'] { padding: 12px; height: auto; }
+.fields button, .actions button { border: 1px solid #ffffff40; border-radius: 5px; background: #292b31; padding: 12px 16px; color: #eed7ba; cursor: pointer; }
+.fields button:disabled, .actions button:disabled { opacity: .45; cursor: default; }
+.notice { padding: 16px; color: #edd0a9; }
+.asset { margin-top: 24px; }
+.asset code { overflow-wrap: anywhere; color: #edcfaa; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.preview { border-top: 1px solid #ffffff30; margin-top: 28px; padding-top: 20px; }
+.preview video { width: 100%; background: #080a0c; border-radius: 6px; max-height: 540px; }
+@media (max-width: 760px) { .columns { grid-template-columns: 1fr; } }

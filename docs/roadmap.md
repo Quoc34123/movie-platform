@@ -62,7 +62,8 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 - [x] Local private delivery: Admin preview playlists/segments require authorization before every cache hit; originals have no delivery route and anonymous direct origin is denied. Two-API/MinIO/Nginx outage and warm-cache evidence: [verification record](architecture/media-private-delivery-verification.md). Viewer entitlement grants remain Phase 06; Cloudflare/R2 deployment remains Phase 08.
 - [ ] Sandbox hosted checkout, conspicuous test banner, signed webhook, durable event/job deduplication, subscriptions and cancel-at-period-end.
   - Local implementation and contract simulation complete: Pricing/Subscription UI, test-only Stripe client, signed inbox/jobs, fenced membership and queued cancellation. Actual Stripe sandbox credentials/hosted checkout/event delivery remain unverified; see [Billing evidence](architecture/billing-sandbox-verification.md). Keep this acceptance item open until that evidence exists.
-- [ ] Admin Upload, Pricing, Subscription; invalid state/expired upload/forged webhook/cancellation tests and working sample HLS.
+- [x] Admin Upload, Pricing and Subscription UI implemented. Admin upload/recovery, asset lookup and expiring private HLS preview: [verification record](architecture/media-admin-upload-verification.md).
+- [ ] Browser acceptance for upload through ready HLS preview and real sandbox checkout/cancellation; invalid state/expired upload/forged webhook/cancellation backend evidence is recorded in the linked slice records. Full Phase 05 acceptance remains open.
 
 ## Phase 06 — Playback and activity
 
