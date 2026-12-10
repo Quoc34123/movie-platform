@@ -1,0 +1,13 @@
+$kind: http-request
+method: PUT
+url: '{{base_url}}/api/v1/profiles/{{profile_id}}/watch-progress/{{movie_id}}'
+order: 10000
+headers:
+  Authorization: 'Bearer {{progress_access}}'
+  X-CSRF-TOKEN: '{{progress_csrf}}'
+  Cookie: '{{progress_csrf_cookie}}'
+  Content-Type: 'application/json'
+body:
+  type: json
+  content: |-
+    {"sessionId":"{{progress_session}}","writeEpoch":"{{progress_epoch}}","sequence":3,"positionSeconds":960,"durationSeconds":1000}

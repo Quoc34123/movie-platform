@@ -1,6 +1,6 @@
 import type { BillingPlan, BillingSubscription } from './billing'
 import type { MediaAsset, UploadGrant, MediaPreviewGrant } from './media'
-import type { SavedMoviePage } from './activity'
+import type { SavedMoviePage, WatchProgress, ProgressInput, ContinuePage } from './activity'
 import type { PlaybackSession } from './playback'
 export type Profile = { id: string; name: string }
 export type Account = {
@@ -108,6 +108,9 @@ export class IdentityClient {
   startPlayback(profileId: string, movieId: string) { return this.request<PlaybackSession>('/playback/sessions', 'POST', { profileId, movieId }) }
   renewPlayback(id: string) { return this.request<PlaybackSession>(`/playback/sessions/${encodeURIComponent(id)}/renew`, 'POST') }
   closePlayback(id: string) { return this.request<void>(`/playback/sessions/${encodeURIComponent(id)}`, 'DELETE') }
+  watchProgress(profileId: string, movieId: string) { return this.request<WatchProgress>(`/profiles/${encodeURIComponent(profileId)}/watch-progress/${encodeURIComponent(movieId)}`) }
+  saveProgress(profileId: string, movieId: string, input: ProgressInput) { return this.request<void>(`/profiles/${encodeURIComponent(profileId)}/watch-progress/${encodeURIComponent(movieId)}`, 'PUT', input) }
+  continueWatching(profileId: string, before?: string | null) { return this.request<ContinuePage>(`/profiles/${encodeURIComponent(profileId)}/continue-watching${before ? `?before=${encodeURIComponent(before)}` : ''}`) }
   myList(profileId: string, before?: string | null) {
     const query = new URLSearchParams({ limit: '20' })
     if (before) query.set('before', before)

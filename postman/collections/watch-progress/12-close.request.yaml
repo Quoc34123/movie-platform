@@ -1,0 +1,8 @@
+$kind: http-request
+method: DELETE
+url: '{{base_url}}/api/v1/playback/sessions/{{progress_session}}'
+order: 12000
+headers:
+  Authorization: 'Bearer {{progress_access}}'
+  X-CSRF-TOKEN: '{{progress_csrf}}'
+  Cookie: '{{progress_csrf_cookie}}'
