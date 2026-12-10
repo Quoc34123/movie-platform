@@ -1,0 +1,12 @@
+$kind: http-request
+method: PUT
+url: '{{base_url}}/api/v1/profiles/{{activity_profile}}/my-list/40000000-0000-0000-0000-000000000001'
+order: 10000
+headers:
+  Authorization: 'Bearer {{activity_access}}'
+  X-CSRF-TOKEN: '{{activity_csrf}}'
+  Cookie: '{{activity_cookie}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected status 204', () => { pm.response.to.have.status(204);  });

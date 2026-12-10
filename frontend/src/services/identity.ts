@@ -1,5 +1,6 @@
 import type { BillingPlan, BillingSubscription } from './billing'
 import type { MediaAsset, UploadGrant, MediaPreviewGrant } from './media'
+import type { SavedMoviePage } from './activity'
 export type Profile = { id: string; name: string }
 export type Account = {
   id: string
@@ -11,7 +12,7 @@ export type Account = {
 
 type AccessGrant = { accessToken: string; tokenType: 'Bearer'; expiresIn: number }
 type CsrfGrant = { token: string; headerName: string }
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export class ApiError extends Error {
   readonly status: number
@@ -103,6 +104,13 @@ export class IdentityClient {
     this.clear()
   }
   profiles() { return this.request<Profile[]>('/profiles') }
+  myList(profileId: string, before?: string | null) {
+    const query = new URLSearchParams({ limit: '20' })
+    if (before) query.set('before', before)
+    return this.request<SavedMoviePage>(`/profiles/${encodeURIComponent(profileId)}/my-list?${query}`)
+  }
+  saveMovie(profileId: string, movieId: string) { return this.request<void>(`/profiles/${encodeURIComponent(profileId)}/my-list/${encodeURIComponent(movieId)}`, 'PUT') }
+  removeMovie(profileId: string, movieId: string) { return this.request<void>(`/profiles/${encodeURIComponent(profileId)}/my-list/${encodeURIComponent(movieId)}`, 'DELETE') }
   mediaUpload(movieId: string, bytes: number) { return this.request<UploadGrant>('/admin/media/uploads', 'POST', { movieId, bytes, contentType: 'video/mp4' }) }
   mediaAsset(id: string) { return this.request<MediaAsset>(`/admin/media/assets/${encodeURIComponent(id)}`) }
   mediaComplete(id: string) { return this.request<MediaAsset>(`/admin/media/assets/${encodeURIComponent(id)}/complete`, 'POST') }

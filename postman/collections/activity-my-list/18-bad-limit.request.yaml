@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/profiles/{{activity_first}}/my-list?limit=0'
+order: 18000
+headers:
+  Authorization: 'Bearer {{activity_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected status 400', () => { pm.response.to.have.status(400);  });

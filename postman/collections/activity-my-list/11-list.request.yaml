@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/profiles/{{activity_profile}}/my-list'
+order: 11000
+headers:
+  Authorization: 'Bearer {{activity_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected status 200', () => { pm.response.to.have.status(200); const page=pm.response.json(); pm.expect(page.items).to.have.length(1); pm.expect(page.items[0].movieId).to.equal('40000000-0000-0000-0000-000000000001'); pm.expect(page.items[0].title).to.equal('Interstellar'); pm.expect(page.nextCursor).to.equal(null); pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store'); });

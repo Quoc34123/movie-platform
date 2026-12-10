@@ -41,7 +41,13 @@ try {
         "--spring.datasource.url=jdbc:postgresql://127.0.0.1:$postgresPort/movies", '--spring.datasource.username=movies', '--spring.datasource.password=public-smoke-fixture',
         '--spring.data.redis.host=127.0.0.1', "--spring.data.redis.port=$redisPort", '--movie.identity.jwt-secret=public-smoke-fixture-signing-key-not-for-production',
         "--movie.identity.email-key=$([Convert]::ToBase64String([byte[]]::new(32)))", '--movie.identity.cookie-secure=false')
-    $apiProcess = Start-Process java -ArgumentList $arguments -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $evidence 'api.log') -RedirectStandardError (Join-Path $evidence 'api-error.log')
+    $launchOptions = @{
+        FilePath = 'java'; ArgumentList = $arguments; PassThru = $true
+        RedirectStandardOutput = (Join-Path $evidence 'api.log')
+        RedirectStandardError = (Join-Path $evidence 'api-error.log')
+    }
+    if ($env:OS -eq 'Windows_NT') { $launchOptions.WindowStyle = 'Hidden' }
+    $apiProcess = Start-Process @launchOptions
     $baseUrl = "http://127.0.0.1:$apiPort"
     $ready = $false
     for ($i = 0; $i -lt 120; $i++) {

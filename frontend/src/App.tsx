@@ -7,6 +7,7 @@ import tmdbLogo from './assets/tmdb-logo.svg'
 import { Browse, CatalogHome, ListDetail, MovieDetail, SearchPage } from './features/catalog/CatalogPages'
 import { Pricing, SubscriptionPage } from './features/billing/BillingPages'
 import { AdminUploads } from './features/media/AdminUploads'
+import { MyListPage } from './features/activity/MyListPages'
 
 function errorText(error: unknown) {
   if (error instanceof ApiError) {
@@ -231,7 +232,7 @@ function Shell() {
     return () => { active = false }
   }, [])
   return <div className={styles.app}><header className={styles.header}><Link className={styles.brand} to="/"><span><Clapperboard size={20} /></span>MOVIE<b>PLATFORM</b></Link>
-    <nav aria-label="Main navigation"><Link to="/">Home</Link><Link to="/browse">Browse</Link><Link to="/search">Search</Link><Link to="/pricing">Plans</Link>{account ? <><Link to="/profiles">Profiles</Link><Link to="/subscription">Subscription</Link><Link to="/settings">Settings</Link>{account.role === 'ADMIN' && <Link to="/admin/uploads">Upload studio</Link>}</> : <><Link to="/login">Sign in</Link><Link className={styles.navCta} to="/register">Join now</Link></>}</nav></header>
+    <nav aria-label="Main navigation"><Link to="/">Home</Link><Link to="/browse">Browse</Link><Link to="/search">Search</Link><Link to="/pricing">Plans</Link>{account ? <><Link to="/profiles">Profiles</Link><Link to="/my-list">My List</Link><Link to="/subscription">Subscription</Link><Link to="/settings">Settings</Link>{account.role === 'ADMIN' && <Link to="/admin/uploads">Upload studio</Link>}</> : <><Link to="/login">Sign in</Link><Link className={styles.navCta} to="/register">Join now</Link></>}</nav></header>
     {startupError && <div className={styles.banner} role="alert">{startupError}</div>}
     {loading ? <main className={styles.loading} role="status">Restoring your session…</main> : <Routes>
       <Route path="/" element={<Home account={account} />} />
@@ -240,7 +241,8 @@ function Shell() {
       <Route path="/pricing" element={<Pricing account={account} />} />
       <Route path="/admin/uploads" element={<AdminUploads account={account} />} />
       <Route path="/subscription" element={account ? <SubscriptionPage /> : <Navigate to="/login" replace />} />
-      <Route path="/movies/:id" element={<MovieDetail />} />
+      <Route path="/my-list" element={<MyListPage account={account} />} />
+      <Route path="/movies/:id" element={<MovieDetail account={account} />} />
       <Route path="/lists/:slug" element={<ListDetail />} />
       <Route path="/login" element={account ? <Navigate to="/profiles" replace /> : <Login onLogin={setAccount} />} />
       <Route path="/register" element={<Register />} />

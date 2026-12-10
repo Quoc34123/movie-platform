@@ -1,0 +1,11 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/profiles'
+order: 5000
+headers:
+  Authorization: 'Bearer {{activity_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected status 200', () => { pm.response.to.have.status(200);  });
+      pm.collectionVariables.set('activity_first',pm.response.json()[0].id);
