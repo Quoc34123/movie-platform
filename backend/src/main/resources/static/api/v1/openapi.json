@@ -2,11 +2,568 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.11.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; trailers, progress and Continue Watching remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
+    "version": "1.12.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Free trailers remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
+  "/api/v1/profiles/{profileId}/watch-progress/{movieId}": {
+    "get": {
+      "operationId": "getWatchProgress",
+      "summary": "Read an owned profile saved position and current writer binding",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "movieId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Read an owned profile saved position and current writer binding",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "movieId",
+                  "sessionId",
+                  "writeEpoch",
+                  "positionSeconds",
+                  "durationSeconds",
+                  "completed",
+                  "updatedAt"
+                ],
+                "properties": {
+                  "movieId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "writeEpoch": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "positionSeconds": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 86400
+                  },
+                  "durationSeconds": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 86400
+                  },
+                  "completed": {
+                    "type": "boolean"
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid input",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Live bearer authentication required",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "403": {
+          "description": "Access or CSRF denied",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Missing or foreign resource",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "503": {
+          "description": "Storage temporarily unavailable",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        }
+      }
+    },
+    "put": {
+      "operationId": "saveWatchProgress",
+      "summary": "Commit the latest ordered position for a live authorized Playback session",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "movieId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "$ref": "#/components/parameters/CsrfToken"
+        }
+      ],
+      "responses": {
+        "204": {
+          "description": "Commit the latest ordered position for a live authorized Playback session",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid input",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Live bearer authentication required",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "403": {
+          "description": "Access or CSRF denied",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Missing or foreign resource",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "503": {
+          "description": "Storage temporarily unavailable",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "409": {
+          "description": "Progress writer or source replaced; start again to obtain a current binding",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          }
+        }
+      },
+      "description": "JWT account/sid, current session, epoch and Media source must match. A new start replaces the writer even for a reused session UUID. Old/duplicate sequences are ignored. Positions may move backward; >=95% marks completed. Acknowledged checkpoints commit directly to PostgreSQL. Redis write-behind is not used.",
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "sessionId",
+                "writeEpoch",
+                "sequence",
+                "positionSeconds",
+                "durationSeconds"
+              ],
+              "properties": {
+                "sessionId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "writeEpoch": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sequence": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "positionSeconds": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 86400
+                },
+                "durationSeconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 86400
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "/api/v1/profiles/{profileId}/continue-watching": {
+    "get": {
+      "operationId": "continueWatching",
+      "summary": "Page published unfinished films for an owned profile",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "in": "path",
+          "name": "profileId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        },
+        {
+          "in": "query",
+          "name": "before",
+          "schema": {
+            "type": "string",
+            "maxLength": 160
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Page published unfinished films for an owned profile",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "items",
+                  "nextCursor"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "movieId",
+                        "title",
+                        "releaseYear",
+                        "positionSeconds",
+                        "durationSeconds",
+                        "updatedAt"
+                      ],
+                      "properties": {
+                        "movieId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "releaseYear": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "positionSeconds": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 86400
+                        },
+                        "durationSeconds": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 86400
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  },
+                  "nextCursor": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid input",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Live bearer authentication required",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "403": {
+          "description": "Access or CSRF denied",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Missing or foreign resource",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        },
+        "503": {
+          "description": "Storage temporarily unavailable",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/problem+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Problem"
+              }
+            }
+          }
+        }
+      },
+      "description": "Raw keyset by updatedAt/movieId descending. Hidden films may produce an empty page with nextCursor. Reading history grants no playback rights."
+    }
+  },
   "/api/v1/playback/sessions": {
     "post": {
       "operationId": "startPlayback",
@@ -45,7 +602,8 @@
                   "movieId",
                   "assetId",
                   "manifestUrl",
-                  "expiresAt"
+                  "expiresAt",
+                  "writeEpoch"
                 ],
                 "properties": {
                   "id": {
@@ -67,6 +625,10 @@
                   "expiresAt": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "writeEpoch": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 }
               }
@@ -92,7 +654,7 @@
           "$ref": "#/components/responses/Problem"
         }
       },
-      "description": "Two active Identity-session devices per account. Existing uploads are full films. Free viewers are denied; trailer support follows. PostgreSQL enforces the cap independently of Redis.",
+      "description": "Every successful start returns its exact new progress writeEpoch, including reused session IDs. Bind checkpoints to this response epoch; a later history read must never adopt a replacement writer.",
       "requestBody": {
         "required": true,
         "content": {
@@ -188,6 +750,13 @@
                   "expiresAt": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "writeEpoch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
                   }
                 }
               }

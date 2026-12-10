@@ -1,0 +1,6 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/profiles/{{profile_id}}/continue-watching'
+order: 7000
+headers:
+  Authorization: 'Bearer {{progress_access}}'

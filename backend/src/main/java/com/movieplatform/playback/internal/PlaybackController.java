@@ -40,7 +40,7 @@ class PlaybackController {
         String path=grant.manifestUrl().substring(0,grant.manifestUrl().lastIndexOf('/')+1);
         String cookie=ResponseCookie.from("movie-viewer",grant.token()).httpOnly(true).secure(secure).sameSite("Strict").path(path).maxAge(120).build().toString();
         var builder=created?ResponseEntity.created(URI.create("/api/v1/playback/sessions/"+access.id())):ResponseEntity.ok();
-        return builder.header("Cache-Control","no-store").header("Set-Cookie",cookie).body(new PlaybackResponse(access.id(),access.movie(),access.asset(),grant.manifestUrl(),grant.expiresAt()));
+        return builder.header("Cache-Control","no-store").header("Set-Cookie",cookie).body(new PlaybackResponse(access.id(),access.movie(),access.asset(),grant.manifestUrl(),grant.expiresAt(),access.writeEpoch()));
     }
     @ExceptionHandler(PlaybackProblem.class)
     void invalid(PlaybackProblem failure,HttpServletRequest request,HttpServletResponse response) throws IOException { errors.write(request,response,failure.status); }
@@ -52,4 +52,4 @@ class PlaybackController {
     private static UUID login(Jwt jwt) { return UUID.fromString(jwt.getClaimAsString("sid")); }
 }
 record PlaybackInput(UUID profileId,UUID movieId) { }
-record PlaybackResponse(UUID id,UUID movieId,UUID assetId,String manifestUrl,Instant expiresAt) { }
+record PlaybackResponse(UUID id,UUID movieId,UUID assetId,String manifestUrl,Instant expiresAt,UUID writeEpoch) { }

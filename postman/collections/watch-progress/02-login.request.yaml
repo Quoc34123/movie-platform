@@ -1,0 +1,16 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/auth/login'
+order: 2000
+headers:
+  X-CSRF-TOKEN: '{{progress_csrf}}'
+  Cookie: '{{progress_csrf_cookie}}'
+  Content-Type: 'application/json'
+body:
+  type: json
+  content: |-
+    {"email":"{{email}}","password":"{{password}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.collectionVariables.set('progress_access',pm.response.json().accessToken);

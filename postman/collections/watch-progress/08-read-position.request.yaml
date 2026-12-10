@@ -1,0 +1,6 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/profiles/{{profile_id}}/watch-progress/{{movie_id}}'
+order: 8000
+headers:
+  Authorization: 'Bearer {{progress_access}}'

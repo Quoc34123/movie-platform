@@ -135,6 +135,7 @@ jobs:
           postman collection lint postman/collections/identity-profiles -f warning
           postman collection lint postman/collections/activity-my-list -f warning
           postman collection lint postman/collections/playback-sessions -f warning
+          postman collection lint postman/collections/watch-progress -f warning
           postman collection lint postman/collections/catalog-core -f warning
           postman collection lint postman/collections/catalog-lists-tmdb -f warning
           postman collection lint postman/collections/catalog-search-browse -f warning

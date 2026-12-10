@@ -1,0 +1,9 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/auth/csrf'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.collectionVariables.set('progress_csrf',pm.response.json().token);
+      pm.collectionVariables.set('progress_csrf_cookie',pm.response.headers.get('Set-Cookie').split(';')[0]);

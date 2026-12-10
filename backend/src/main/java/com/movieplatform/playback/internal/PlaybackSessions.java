@@ -4,6 +4,8 @@ import com.movieplatform.billing.BillingEntitlements;
 import com.movieplatform.catalog.PublishedMovies;
 import com.movieplatform.identity.*;
 import com.movieplatform.media.*;
+import com.movieplatform.playback.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -18,7 +20,7 @@ import java.util.UUID;
 
 @Service
 @Transactional
-class PlaybackSessions implements MediaAccessPolicy {
+class PlaybackSessions implements MediaAccessPolicy, PlaybackProgressAccess {
     private final JdbcTemplate jdbc;
     private final IdentityProfiles profiles;
     private final VerifiedAccounts accounts;
@@ -27,10 +29,12 @@ class PlaybackSessions implements MediaAccessPolicy {
     private final PublishedMovies movies;
     private final MediaLibrary media;
     private final MediaPlaybackDelivery delivery;
+    private final ApplicationEventPublisher events;
     PlaybackSessions(JdbcTemplate jdbc,IdentityProfiles profiles,VerifiedAccounts accounts,LiveSessions logins,
-                     BillingEntitlements billing,PublishedMovies movies,MediaLibrary media,MediaPlaybackDelivery delivery) {
+                     BillingEntitlements billing,PublishedMovies movies,MediaLibrary media,MediaPlaybackDelivery delivery,ApplicationEventPublisher events) {
         this.jdbc=jdbc; this.profiles=profiles; this.accounts=accounts; this.logins=logins;
         this.billing=billing; this.movies=movies; this.media=media; this.delivery=delivery;
+        this.events=events;
     }
     SessionAccess create(UUID account,UUID login,UUID profile,UUID movie) {
         if(profile==null || movie==null) throw new PlaybackProblem(400);
@@ -42,7 +46,10 @@ class PlaybackSessions implements MediaAccessPolicy {
         if(jdbc.queryForObject("SELECT count(*) FROM playback_sessions WHERE account_id=? AND NOT closed AND expires_at>clock_timestamp()",Integer.class,account)>=2) throw new PlaybackProblem(409);
         Instant expiry=nextExpiry();
         jdbc.update("INSERT INTO playback_sessions(id,account_id,identity_session_id,profile_id,movie_id,asset_id,expires_at) VALUES (?,?,?,?,?,?,?)",id,account,login,profile,movie,asset.assetId(),Timestamp.from(expiry));
-        return access(id,movie,asset.assetId(),expiry);
+        var access=access(id,movie,asset.assetId(),expiry);
+        UUID writeEpoch=UUID.randomUUID();
+        events.publishEvent(new PlaybackStarted(id,profile,movie,asset.assetId(),asset.manifestKey(),writeEpoch));
+        return new SessionAccess(id,movie,asset.assetId(),access.grant(),writeEpoch);
     }
     SessionAccess renew(UUID account,UUID login,UUID id) {
         var initial=owned(account,login,id);
@@ -60,6 +67,18 @@ class PlaybackSessions implements MediaAccessPolicy {
         try { profiles.lockOwned(account,rows.getFirst().profile()); }
         catch(IdentityRuleViolation absent) { return; }
         jdbc.update("UPDATE playback_sessions SET closed=true WHERE id=? AND account_id=? AND identity_session_id=?",id,account,login);
+    }
+    @Override
+    @Transactional(propagation=Propagation.MANDATORY)
+    public ProgressSource authorize(UUID account,UUID login,UUID id,UUID profile,UUID movie) {
+        try {
+            var initial=owned(account,login,id);
+            if(!initial.profile().equals(profile) || !initial.movie().equals(movie)) throw new PlaybackProblem(404);
+            gates(account,login,profile,movie);
+            var current=owned(account,login,id);
+            var asset=media.findPlayable(current.asset()).filter(a->a.movieId().equals(movie)).orElseThrow(()->new PlaybackProblem(404));
+            return new ProgressSource(asset.assetId(),asset.manifestKey());
+        } catch(PlaybackProblem denied) { throw new PlaybackProgressDenied(denied.status); }
     }
     @Override public boolean permits(UUID id,UUID asset) {
         var rows=active(id,asset);
@@ -89,14 +108,14 @@ class PlaybackSessions implements MediaAccessPolicy {
     private Instant nextExpiry() { return jdbc.queryForObject("SELECT clock_timestamp()+INTERVAL '120 seconds'",(rs,n)->rs.getTimestamp(1).toInstant()); }
     private SessionAccess access(UUID id,UUID movie,UUID asset,Instant expires) {
         var grant=delivery.issueViewer(asset,id,expires).orElseThrow(()->new PlaybackProblem(404));
-        return new SessionAccess(id,movie,asset,grant);
+        return new SessionAccess(id,movie,asset,grant,null);
     }
     private static SessionRow row(ResultSet rs,int n) throws SQLException {
         return new SessionRow(rs.getObject("id",UUID.class),rs.getObject("account_id",UUID.class),rs.getObject("identity_session_id",UUID.class),rs.getObject("profile_id",UUID.class),rs.getObject("movie_id",UUID.class),rs.getObject("asset_id",UUID.class),rs.getBoolean("active"));
     }
 }
 record SessionRow(UUID id,UUID account,UUID login,UUID profile,UUID movie,UUID asset,boolean active) { }
-record SessionAccess(UUID id,UUID movie,UUID asset,MediaPlaybackGrant grant) {
+record SessionAccess(UUID id,UUID movie,UUID asset,MediaPlaybackGrant grant,UUID writeEpoch) {
     @Override public String toString() { return "SessionAccess[redacted]"; }
 }
 class PlaybackProblem extends RuntimeException {
