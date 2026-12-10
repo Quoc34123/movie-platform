@@ -26,3 +26,11 @@ Tests exercise credential isolation for signed PUT, browser-owned Content-Length
 No backend API contract changed. Existing backend authorization, CSRF, object verification, worker and gateway behavior are covered by their earlier records; the backend suite was not rerun for this UI slice. Browser decoding, real signed PUT/CORS, a complete upload-to-HLS-preview browser flow, and deployed HTTPS remain unverified. Storage must allow the actual frontend origin and signed PUT headers. Real Stripe sandbox checkout remains a separate open acceptance item. Phase 05 is not fully accepted by these UI tests.
 
 References: [design](../superpowers/specs/2026-12-10-media-admin-upload-design.md), [plan](../superpowers/plans/2026-12-10-media-admin-upload.md), [upload API evidence](media-upload-verification.md), [HLS evidence](media-hls-verification.md), [private delivery evidence](media-private-delivery-verification.md), [hls.js native fallback and embedding](https://github.com/video-dev/hls.js#embedding-hlsjs).
+
+## Backend CI lease fixture correction
+
+The initial push's [Backend CI run](https://github.com/Quoc34123/movie-platform/actions/runs/48547801550) failed in `MediaProcessingTests.publisherBlockedAcrossLeaseExpiryCannotPublishGarbage`, while the PR run for the same commit passed. The fixture calculated asset and attempt deadlines with separate `clock_timestamp()` calls. Waiting for the earlier asset deadline did not guarantee expiry of the later attempt deadline, so garbage collection could correctly return nothing.
+
+Reproduced locally by temporarily widening that interval to two seconds for the asset and five seconds for the attempt: the same final garbage assertion failed (one test, one failure). Removed that diagnostic timing change. The fixture now copies the asset deadline into the attempt, matching `claim()`'s production transaction, and explicitly asserts equality before the concurrency scenario. The actual blocked publisher, expired-publication denial and garbage assertions are retained.
+
+`cd backend; .\mvnw.cmd -B "-Dtest=MediaProcessingTests" test` passed all six tests with zero failures/errors/skips after the correction. Production code and CI gates are unchanged; full checks run again on the updated PR.

@@ -93,7 +93,16 @@ class MediaProcessingTests {
     @Test void publisherBlockedAcrossLeaseExpiryCannotPublishGarbage() throws Exception {
         var claim=store.claim().orElseThrow();
         jdbc.update("UPDATE media_assets SET processing_lease_until=clock_timestamp()+INTERVAL '2 seconds' WHERE id=?",asset);
-        jdbc.update("UPDATE media_processing_attempts SET lease_until=clock_timestamp()+INTERVAL '2 seconds' WHERE token=?",claim.token());
+        // claim() gives both rows the same deadline. Separate clock_timestamp() calls can leave
+        // the attempt active when the asset expires, so the cleanup assertion would race its lease.
+        jdbc.update("""
+            UPDATE media_processing_attempts SET lease_until=(SELECT processing_lease_until FROM media_assets WHERE id=?)
+            WHERE token=?
+            """,asset,claim.token());
+        assertThat(jdbc.queryForObject("""
+            SELECT a.processing_lease_until=p.lease_until FROM media_assets a
+            JOIN media_processing_attempts p ON p.token=a.processing_token WHERE a.id=?
+            """,Boolean.class,asset)).as("asset and attempt share the production lease deadline").isTrue();
         try(var lock=jdbc.getDataSource().getConnection();var pool=Executors.newSingleThreadExecutor()) {
             lock.setAutoCommit(false);
             try(var statement=lock.prepareStatement("SELECT id FROM media_assets WHERE id=? FOR UPDATE")) { statement.setObject(1,asset); statement.executeQuery().close(); }
