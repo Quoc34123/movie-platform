@@ -19,6 +19,7 @@ class MediaDeliveryGrants {
     static final String UUID_PATTERN="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
     private static final Pattern PATH=Pattern.compile("/media/hls/("+UUID_PATTERN+")/("+UUID_PATTERN+")/(?:master\\.m3u8|(?:[2-9]|[1-9][0-9]{1,3})/(?:index\\.m3u8|segment[0-9]{5}\\.ts))");
     private static final Pattern TOKEN=Pattern.compile("v1\\.([0-9]{1,12})\\.("+UUID_PATTERN+")\\.("+UUID_PATTERN+")\\.([A-Za-z0-9_-]{43})");
+    private static final Pattern VIEWER=Pattern.compile("v2\\.([0-9]{1,12})\\.("+UUID_PATTERN+")\\.("+UUID_PATTERN+")\\.("+UUID_PATTERN+")\\.([A-Za-z0-9_-]{43})");
     private final String signing,edge;
     private final Clock clock;
     @Autowired
@@ -40,6 +41,25 @@ class MediaDeliveryGrants {
         String payload="v1."+expires.getEpochSecond()+"."+asset+"."+attempt;
         return new DeliveryGrant(payload+"."+signature(payload),expires);
     }
+    DeliveryGrant issueViewer(UUID asset,UUID attempt,UUID session,Instant lease) {
+        configured();
+        long now=clock.instant().getEpochSecond();
+        Instant expires=Instant.ofEpochSecond(Math.min(lease.getEpochSecond(),now+120));
+        if(expires.getEpochSecond()<=now) throw new MediaProblem(503);
+        String payload="v2."+expires.getEpochSecond()+"."+asset+"."+attempt+"."+session;
+        return new DeliveryGrant(payload+"."+signature(payload),expires);
+    }
+    ViewerCapability verifyViewer(String path,String token) {
+        configured();
+        if(path==null || path.length()>220 || token==null || token.length()>200) throw new MediaProblem(403);
+        var match=PATH.matcher(path); var credential=VIEWER.matcher(token);
+        if(!match.matches() || !credential.matches()) throw new MediaProblem(403);
+        String payload=token.substring(0,token.lastIndexOf('.'));
+        if(!MessageDigest.isEqual(signature(payload).getBytes(StandardCharsets.US_ASCII),credential.group(5).getBytes(StandardCharsets.US_ASCII))) throw new MediaProblem(403);
+        long now=clock.instant().getEpochSecond(),expires=Long.parseLong(credential.group(1));
+        if(expires<=now || expires>now+120 || !match.group(1).equals(credential.group(2)) || !match.group(2).equals(credential.group(3))) throw new MediaProblem(403);
+        return new ViewerCapability(path.substring("/media/".length()),UUID.fromString(credential.group(4)));
+    }
     String verify(String path,String token) {
         configured();
         if(path==null || path.length()>220 || token==null || token.length()>200) throw new MediaProblem(403);
@@ -55,9 +75,11 @@ class MediaDeliveryGrants {
         try {
             var mac=Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(signing.getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(("admin-preview\n"+payload).getBytes(StandardCharsets.UTF_8)));
+            String domain=payload.startsWith("v2.")?"viewer-playback\n":"admin-preview\n";
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal((domain+payload).getBytes(StandardCharsets.UTF_8)));
         } catch(java.security.GeneralSecurityException unavailable) { throw new MediaProblem(503); }
     }
 }
 
 record DeliveryGrant(String token,Instant expiresAt) { }
+record ViewerCapability(String key,UUID session) { }

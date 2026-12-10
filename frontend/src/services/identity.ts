@@ -1,6 +1,7 @@
 import type { BillingPlan, BillingSubscription } from './billing'
 import type { MediaAsset, UploadGrant, MediaPreviewGrant } from './media'
 import type { SavedMoviePage } from './activity'
+import type { PlaybackSession } from './playback'
 export type Profile = { id: string; name: string }
 export type Account = {
   id: string
@@ -65,7 +66,7 @@ export class IdentityClient {
       method, headers, credentials: 'same-origin', cache: 'no-store',
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
-    const protectedRoute = path === '/auth/me' || path === '/auth/logout-all' || path.startsWith('/profiles') || path.startsWith('/billing/') || path.startsWith('/admin/')
+    const protectedRoute = path === '/auth/me' || path === '/auth/logout-all' || path.startsWith('/profiles') || path.startsWith('/billing/') || path.startsWith('/admin/') || path.startsWith('/playback/')
     if (response.status === 401 && retry && this.#access && protectedRoute) {
       await this.refresh()
       return this.request<T>(path, method, body, false)
@@ -104,6 +105,9 @@ export class IdentityClient {
     this.clear()
   }
   profiles() { return this.request<Profile[]>('/profiles') }
+  startPlayback(profileId: string, movieId: string) { return this.request<PlaybackSession>('/playback/sessions', 'POST', { profileId, movieId }) }
+  renewPlayback(id: string) { return this.request<PlaybackSession>(`/playback/sessions/${encodeURIComponent(id)}/renew`, 'POST') }
+  closePlayback(id: string) { return this.request<void>(`/playback/sessions/${encodeURIComponent(id)}`, 'DELETE') }
   myList(profileId: string, before?: string | null) {
     const query = new URLSearchParams({ limit: '20' })
     if (before) query.set('before', before)

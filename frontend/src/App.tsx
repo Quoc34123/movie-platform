@@ -8,6 +8,7 @@ import { Browse, CatalogHome, ListDetail, MovieDetail, SearchPage } from './feat
 import { Pricing, SubscriptionPage } from './features/billing/BillingPages'
 import { AdminUploads } from './features/media/AdminUploads'
 import { MyListPage } from './features/activity/MyListPages'
+import { WatchPage } from './features/playback/WatchPage'
 
 function errorText(error: unknown) {
   if (error instanceof ApiError) {
@@ -242,6 +243,7 @@ function Shell() {
       <Route path="/admin/uploads" element={<AdminUploads account={account} />} />
       <Route path="/subscription" element={account ? <SubscriptionPage /> : <Navigate to="/login" replace />} />
       <Route path="/my-list" element={<MyListPage account={account} />} />
+      <Route path="/watch/:movieId" element={<WatchPage account={account} />} />
       <Route path="/movies/:id" element={<MovieDetail account={account} />} />
       <Route path="/lists/:slug" element={<ListDetail />} />
       <Route path="/login" element={account ? <Navigate to="/profiles" replace /> : <Login onLogin={setAccount} />} />

@@ -1,0 +1,10 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/playback/sessions/{{playback_id}}/renew'
+order: 11000
+headers:
+  Authorization: 'Bearer {{playback_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected 403',()=>{pm.response.to.have.status(403);});

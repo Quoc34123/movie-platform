@@ -1,0 +1,12 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/internal/media/authorize'
+order: 14000
+headers:
+  Cookie: '{{playback_cookie}}'
+  X-Media-Edge: 'public-fixture-delivery-edge-key-0000001'
+  X-Media-Path: '{{playback_path}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected 403',()=>{pm.response.to.have.status(403);});

@@ -1,0 +1,20 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/playback/sessions'
+order: 8000
+headers:
+  Authorization: 'Bearer {{playback_access}}'
+  X-CSRF-TOKEN: '{{playback_csrf}}'
+  Cookie: '{{playback_csrf_cookie}}'
+  Content-Type: 'application/json'
+body:
+  type: json
+  content: |-
+    {"profileId":"40000000-0000-0000-0000-000000000031","movieId":"40000000-0000-0000-0000-000000000001"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected 201',()=>{pm.response.to.have.status(201);pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get('playback_id'));});
+      pm.collectionVariables.set('playback_id',pm.response.json().id);
+      pm.collectionVariables.set('playback_path',pm.response.json().manifestUrl);
+      pm.collectionVariables.set('playback_cookie',pm.response.headers.get('Set-Cookie').split(';')[0]);

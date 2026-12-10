@@ -87,6 +87,19 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
+      - name: Verify Premium playback with saved HTTP requests
+        shell: pwsh
+        run: ../tests/resilience/Test-CatalogDiscovery.ps1 -AdditionalCollection postman/collections/playback-sessions
+
+      - name: Keep Playback HTTP evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playback-http
+          path: .artifacts/catalog-search-browse/
+          include-hidden-files: true
+          retention-days: 7
+
       - name: Keep Identity command evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -121,6 +134,7 @@ jobs:
           postman collection lint postman/collections/identity-email -f warning
           postman collection lint postman/collections/identity-profiles -f warning
           postman collection lint postman/collections/activity-my-list -f warning
+          postman collection lint postman/collections/playback-sessions -f warning
           postman collection lint postman/collections/catalog-core -f warning
           postman collection lint postman/collections/catalog-lists-tmdb -f warning
           postman collection lint postman/collections/catalog-search-browse -f warning

@@ -70,7 +70,9 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 - [x] My List per owned profile; profile removal transactionally removes its saved films, including concurrent save/delete and rollback coverage. See [verification record](architecture/activity-my-list-verification.md).
 - [ ] Continue Watching per owned profile; connect progress and resume to authorized playback.
 - [ ] Server checks verified email, entitlement, ownership and playable status; Free viewers get trailers only.
+  - Premium full-film gates, revocable 120-second sessions and the initial PostgreSQL two-device cap are implemented. Free full-film access is denied; trailer binding remains open. See [playback evidence](architecture/playback-sessions-verification.md).
 - [ ] Adaptive hls.js, progress every ten seconds, latest-position resume and short-lived playback sessions.
+  - Shared native HLS/hls.js player and sixty-second session renewal implemented; progress, resume and Continue Watching remain open.
 - [ ] Account deletion/revocation/provider cancellation workflow and privacy page.
 - [ ] E2E register → verify → sandbox upgrade → play → leave → resume; cross-profile and Free/full denial tests.
 

@@ -1,0 +1,17 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/playback/sessions'
+order: 17000
+headers:
+  Authorization: 'Bearer {{playback_access}}'
+  X-CSRF-TOKEN: '{{playback_csrf}}'
+  Cookie: '{{playback_csrf_cookie}}'
+  Content-Type: 'application/json'
+body:
+  type: json
+  content: |-
+    {"profileId":"40000000-0000-0000-0000-000000000099","movieId":"40000000-0000-0000-0000-000000000001"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected 404',()=>{pm.response.to.have.status(404);});
