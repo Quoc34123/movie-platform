@@ -69,6 +69,24 @@ jobs:
         shell: pwsh
         run: ../tests/resilience/Test-IdentityAdmin.ps1
 
+      - name: Install pinned Postman CLI for API checks
+        run: |
+          npm install --global --prefix "$RUNNER_TEMP/postman-cli" postman-cli@1.75.0
+          echo "$RUNNER_TEMP/postman-cli/bin" >> "$GITHUB_PATH"
+
+      - name: Verify profile My List with saved HTTP requests
+        shell: pwsh
+        run: ../tests/resilience/Test-CatalogDiscovery.ps1 -AdditionalCollection postman/collections/activity-my-list
+
+      - name: Keep My List HTTP evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: profile-my-list-http
+          path: .artifacts/catalog-search-browse/
+          include-hidden-files: true
+          retention-days: 7
+
       - name: Keep Identity command evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -102,6 +120,7 @@ jobs:
           postman collection lint postman/collections/identity-auth-outage -f warning
           postman collection lint postman/collections/identity-email -f warning
           postman collection lint postman/collections/identity-profiles -f warning
+          postman collection lint postman/collections/activity-my-list -f warning
           postman collection lint postman/collections/catalog-core -f warning
           postman collection lint postman/collections/catalog-lists-tmdb -f warning
           postman collection lint postman/collections/catalog-search-browse -f warning

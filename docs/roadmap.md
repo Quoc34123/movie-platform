@@ -67,7 +67,8 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 
 ## Phase 06 — Playback and activity
 
-- [ ] My List/Continue Watching per owned profile; profile removal removes its activity.
+- [x] My List per owned profile; profile removal transactionally removes its saved films, including concurrent save/delete and rollback coverage. See [verification record](architecture/activity-my-list-verification.md).
+- [ ] Continue Watching per owned profile; connect progress and resume to authorized playback.
 - [ ] Server checks verified email, entitlement, ownership and playable status; Free viewers get trailers only.
 - [ ] Adaptive hls.js, progress every ten seconds, latest-position resume and short-lived playback sessions.
 - [ ] Account deletion/revocation/provider cancellation workflow and privacy page.

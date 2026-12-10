@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-class CatalogStore implements com.movieplatform.catalog.CatalogMovies {
+class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movieplatform.catalog.PublishedMovies {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
 
@@ -30,6 +30,14 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies {
 
     @Override public boolean exists(UUID movieId) {
         return movieId != null && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM catalog_movies WHERE id=?)", Boolean.class, movieId));
+    }
+
+    @Override public List<com.movieplatform.catalog.PublishedMovie> findPublished(List<UUID> movieIds) {
+        if (movieIds == null || movieIds.size() > 50) throw new IllegalArgumentException("Published lookup is bounded to 50 movies");
+        if (movieIds.isEmpty()) return List.of();
+        String placeholders=String.join(",",Collections.nCopies(movieIds.size(),"?"));
+        return jdbc.query("SELECT id,title,release_year FROM catalog_movies WHERE published AND id IN ("+placeholders+")",
+                (rs,n)->new com.movieplatform.catalog.PublishedMovie(rs.getObject("id",UUID.class),rs.getString("title"),rs.getObject("release_year",Integer.class)),movieIds.toArray());
     }
 
     GenrePage genres(int limit, UUID after) {

@@ -73,3 +73,14 @@ it('provides the upload studio route and navigation to Admins', async () => {
   expect(await screen.findByRole('heading', { name: 'Upload studio' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Upload studio' })).toHaveAttribute('href', '/admin/uploads')
 })
+
+it('restores an authenticated viewer on the My List route', async () => {
+  window.history.replaceState(null, '', '/my-list')
+  vi.mocked(identity.refresh).mockResolvedValue()
+  vi.spyOn(identity, 'me').mockResolvedValue({ id: 'account', email: 'viewer@example.test', role: 'VIEWER', emailVerified: false, profiles: [{ id: 'main', name: 'Main' }] })
+  vi.spyOn(identity, 'myList').mockResolvedValue({ items: [], nextCursor: null })
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'My List' })).toBeInTheDocument()
+  expect(await screen.findByText('Your list is empty. Save films from their detail pages.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'My List' })).toHaveAttribute('href', '/my-list')
+})

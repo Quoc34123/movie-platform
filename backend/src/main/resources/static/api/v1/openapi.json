@@ -2,11 +2,245 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.9.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing is available; playback remains upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
+    "version": "1.10.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing and profile-owned My List are available; Continue Watching and playback remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
+  "/api/v1/profiles/{profileId}/my-list": {
+    "get": {
+      "operationId": "profileMyList",
+      "summary": "Published saved movies for an owned profile",
+      "description": "Keyset over savedAt/movieId descending. Hidden/deleted movies are omitted; an empty page may have nextCursor. Cursor anchors survive deletion. Saving is not a playback entitlement.",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "profileId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        },
+        {
+          "name": "before",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "maxLength": 160
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Private saved-movie page",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "items",
+                  "nextCursor"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "movieId",
+                        "title",
+                        "releaseYear",
+                        "savedAt"
+                      ],
+                      "properties": {
+                        "movieId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "releaseYear": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "savedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  },
+                  "nextCursor": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 160
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "401": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "404": {
+          "$ref": "#/components/responses/Problem"
+        }
+      }
+    }
+  },
+  "/api/v1/profiles/{profileId}/my-list/{movieId}": {
+    "put": {
+      "operationId": "saveProfileMovie",
+      "summary": "Idempotently save a published movie",
+      "description": "500 entries/profile. Duplicate saves do not reorder. Foreign/missing profiles and unpublished/missing movies return 404. No verification or Premium requirement.",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "profileId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "movieId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "$ref": "#/components/parameters/CsrfToken"
+        }
+      ],
+      "responses": {
+        "204": {
+          "description": "Saved-list operation completed",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "401": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "403": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "404": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "409": {
+          "$ref": "#/components/responses/Problem"
+        }
+      }
+    },
+    "delete": {
+      "operationId": "removeProfileMovie",
+      "summary": "Idempotently remove a saved movie",
+      "description": "Owned profile required. Removal remains possible after the movie is unpublished or deleted.",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "profileId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "movieId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "$ref": "#/components/parameters/CsrfToken"
+        }
+      ],
+      "responses": {
+        "204": {
+          "description": "Saved-list operation completed",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "401": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "403": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "404": {
+          "$ref": "#/components/responses/Problem"
+        }
+      }
+    }
+  },
   "/api/v1/billing/plans": {
     "get": {
       "operationId": "billingPlans",

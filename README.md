@@ -115,6 +115,8 @@ Account/profile persistence and owned profile operations are available internall
 
 ## Documentation
 
+Authenticated viewers can save published films separately for each profile using **My List** at `/my-list` or the controls on a movie detail page. Deleting a profile removes its saved films in the same transaction. See [My List operation and verification](docs/architecture/activity-my-list-verification.md). Viewer playback and Continue Watching remain upcoming.
+
 Architecture decisions and policies are in `docs/`. The [OpenAPI contract](backend/src/main/resources/static/api/v1/openapi.json) is served at `/api/v1/openapi.json`; [saved Postman checks](postman/README.md) exercise the real proxy. The contract covers implemented foundation, Identity, Catalog and Media operations. Private HLS authorization is verified locally for Admin preview. ERD, the full ADR set, remaining business contracts, Viewer entitlements, cloud edge deployment, operational alerts, backups and production/load evidence remain acceptance work in the [roadmap](docs/roadmap.md).
 
 API errors use English RFC 9457 JSON with `code` and `requestId`. A valid `X-Request-ID` (1–64 ASCII letters/digits/dot/underscore/hyphen) is returned; absent/invalid IDs are replaced. Error bodies omit query parameters, rejected values and exception messages. JSON request logs correlate that ID with method, normalized route, status and duration; request bodies and authentication headers are not logged. Identity authenticates bearer tokens against live PostgreSQL sessions; the fallback user remains disabled.

@@ -28,6 +28,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 it('discovers recent films and curated lists from home and opens movie detail safely', async () => {
   render(<App />)
+  // Wait for the async catalog response with a cheap text query before scanning the hero's roles.
+  await screen.findByText('Interstellar')
   await userEvent.click(await screen.findByRole('link', { name: /Interstellar/i }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Interstellar' })).toBeInTheDocument()
   expect(screen.getByText(first.synopsis)).toBeInTheDocument()

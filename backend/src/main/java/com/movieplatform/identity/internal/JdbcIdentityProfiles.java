@@ -3,6 +3,9 @@ package com.movieplatform.identity.internal;
 import com.movieplatform.identity.IdentityProfiles;
 import com.movieplatform.identity.IdentityRuleViolation;
 import com.movieplatform.identity.Profile;
+import com.movieplatform.identity.ProfileDeleted;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,8 +19,16 @@ import static com.movieplatform.identity.IdentityRuleViolation.Reason.*;
 @Transactional
 class JdbcIdentityProfiles implements IdentityProfiles {
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
 
-    JdbcIdentityProfiles(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    JdbcIdentityProfiles(JdbcTemplate jdbc, ApplicationEventPublisher events) { this.jdbc = jdbc; this.events = events; }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockOwned(UUID accountId, UUID profileId) {
+        lockAccount(accountId);
+        requireOwnedProfile(accountId, profileId);
+    }
 
     @Override
     public List<Profile> list(UUID accountId) {
@@ -61,6 +72,7 @@ class JdbcIdentityProfiles implements IdentityProfiles {
         if (count <= 1) throw new IdentityRuleViolation(LAST_PROFILE);
         jdbc.update("DELETE FROM identity_profiles WHERE id = ? AND account_id = ?", profileId, accountId);
         audit(accountId, profileId, "PROFILE_DELETED");
+        events.publishEvent(new ProfileDeleted(profileId));
     }
 
     private void lockAccount(UUID accountId) {

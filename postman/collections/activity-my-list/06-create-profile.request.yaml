@@ -1,0 +1,18 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/profiles'
+order: 6000
+headers:
+  Authorization: 'Bearer {{activity_access}}'
+  X-CSRF-TOKEN: '{{activity_csrf}}'
+  Cookie: '{{activity_cookie}}'
+  Content-Type: 'application/json'
+body:
+  type: json
+  content: |-
+    {"name":"Cinema"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected status 201', () => { pm.response.to.have.status(201);  });
+      pm.collectionVariables.set('activity_profile',pm.response.json().id);

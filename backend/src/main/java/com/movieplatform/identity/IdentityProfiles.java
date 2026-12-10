@@ -12,4 +12,6 @@ public interface IdentityProfiles {
     Profile create(UUID accountId, String name);
     Profile rename(UUID accountId, UUID profileId, String name);
     void delete(UUID accountId, UUID profileId);
+    /** Requires an existing transaction; holds the profile's account lock until the caller commits. */
+    void lockOwned(UUID accountId, UUID profileId);
 }

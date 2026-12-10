@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Film, Search } from 'lucide-react'
 import { catalog, CatalogError, type Movie, type Page } from '../../services/catalog'
+import type { Account } from '../../services/identity'
+import { SaveMovie } from '../activity/MyListPages'
 import styles from './CatalogPages.module.css'
 
 function Failure({ retry, missing }: { retry: () => void; missing?: string }) {
@@ -115,7 +117,7 @@ export function SearchPage() {
   </main>
 }
 
-export function MovieDetail() {
+export function MovieDetail({ account = null }: { account?: Account | null }) {
   const { id = '' } = useParams()
   const load = useCallback((signal: AbortSignal) => catalog.movie(id, signal), [id])
   const { data, error, retry } = useResource(id, load)
@@ -126,6 +128,7 @@ export function MovieDetail() {
           <h1>{data.title}</h1><p className={styles.lead}>{data.releaseYear ?? 'Release year unavailable'}</p>
           <div className={styles.tags}>{data.genres.map(genre => <Link key={genre.id} to={`/browse?genre=${genre.id}`}>{genre.name}</Link>)}</div>
           <p className={styles.synopsis}>{data.synopsis || 'A synopsis is not available yet.'}</p>
+          <SaveMovie account={account} movieId={data.id} />
         </div></div></>}
   </main>
 }
