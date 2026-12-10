@@ -1,0 +1,17 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/auth/login'
+order: 2000
+headers:
+  X-CSRF-TOKEN: '{{playback_csrf}}'
+  Cookie: '{{playback_csrf_cookie}}'
+  Content-Type: 'application/json'
+body:
+  type: json
+  content: |-
+    {"email":"playback-fixture@example.test","password":"Public-media-fixture-password42"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected 200',()=>{pm.response.to.have.status(200);});
+      pm.collectionVariables.set('playback_access',pm.response.json().accessToken);

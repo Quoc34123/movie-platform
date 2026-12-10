@@ -125,6 +125,7 @@ class MediaDeliveryEndToEndTests {
             finally { minio.getDockerClient().unpauseContainerCmd(minio.getContainerId()).exec(); }
             assertThat(get(browser,base+"/media/"+cold,null).statusCode()).isEqualTo(200);
             if("true".equals(System.getenv("MOVIE_DELIVERY_POSTMAN"))) runPostman(repo,base,asset,admin);
+            verifyViewerCacheAndDevices(base,jdbc,asset,prefix);
             // Authorizer outage must not serve an already warm cache.
             api1.stop(); api2.stop();
             assertThat(get(browser,base+path,null).statusCode()).isBetween(500,599);
@@ -151,6 +152,58 @@ class MediaDeliveryEndToEndTests {
                 .withEnv("JAVA_TOOL_OPTIONS","-XX:MaxRAMPercentage=60")
                 .withCreateContainerCmdModifier(cmd->cmd.getHostConfig().withMemory(512L*1024*1024).withNanoCPUs(1000000000L))
                 .waitingFor(Wait.forHttp("/api/v1/health").forPort(8080).withStartupTimeout(Duration.ofMinutes(3)));
+    }
+    private void verifyViewerCacheAndDevices(String base,JdbcTemplate jdbc,UUID asset,String prefix) throws Exception {
+        UUID account=UUID.randomUUID(),profile=UUID.randomUUID(),movie=UUID.randomUUID();
+        String email=account+"@example.test";
+        jdbc.update("INSERT INTO identity_accounts(id,email,password_hash,role,email_verified) VALUES (?,?,?,'VIEWER',true)",account,email,"{bcrypt}"+new BCryptPasswordEncoder(4).encode("Delivery-fixture-password-42"));
+        jdbc.update("INSERT INTO identity_profiles(id,account_id,slot,name) VALUES (?,?,1,'Main')",profile,account);
+        jdbc.update("INSERT INTO catalog_movies(id,title,published) VALUES (?,'Viewer fixture',true)",movie);
+        jdbc.update("UPDATE media_assets SET movie_id=? WHERE id=?",movie,asset);
+        jdbc.update("INSERT INTO billing_accounts(account_id,checkout_id,checkout_expires_at,status,period_end) VALUES (?,?,CURRENT_TIMESTAMP+INTERVAL '1 hour','active',CURRENT_TIMESTAMP+INTERVAL '1 day')",account,UUID.randomUUID());
+        HttpClient viewer=viewerClient(); String token=viewerLogin(viewer,base,email);
+        String body=json.writeValueAsString(Map.of("profileId",profile,"movieId",movie));
+        var created=viewerRequest(viewer,base,"/api/v1/playback/sessions",token,"POST",body);
+        assertThat(created.statusCode()).isEqualTo(201);
+        String path="/media/"+prefix+"master.m3u8";
+        var hit=get(viewer,base+path,null);
+        assertThat(hit.statusCode()).isEqualTo(200);
+        assertThat(hit.headers().firstValue("X-Media-Cache")).hasValue("HIT");
+        jdbc.update("UPDATE identity_accounts SET email_verified=false WHERE id=?",account);
+        assertThat(get(viewer,base+path,null).statusCode()).isEqualTo(403);
+        jdbc.update("UPDATE identity_accounts SET email_verified=true WHERE id=?",account);
+        jdbc.update("UPDATE billing_accounts SET status='canceled' WHERE account_id=?",account);
+        assertThat(get(viewer,base+path,null).statusCode()).isEqualTo(403);
+        jdbc.update("UPDATE billing_accounts SET status='active' WHERE account_id=?",account);
+        assertThat(get(viewer,base+path,null).statusCode()).isEqualTo(200);
+        String id=json.readTree(created.body()).get("id").asText();
+        assertThat(viewerRequest(viewer,base,"/api/v1/playback/sessions/"+id,token,"DELETE","").statusCode()).isEqualTo(204);
+        assertThat(get(viewer,base+path,null).statusCode()).isEqualTo(403);
+        var clients=List.of(viewerClient(),viewerClient(),viewerClient());
+        var tokens=new ArrayList<String>();
+        for(var client:clients) tokens.add(viewerLogin(client,base,email));
+        redis.getDockerClient().pauseContainerCmd(redis.getContainerId()).exec();
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(3)) {
+            var calls=new ArrayList<java.util.concurrent.Future<Integer>>();
+            for(int n=0;n<3;n++) { final int index=n; calls.add(pool.submit(()->viewerRequest(clients.get(index),base,"/api/v1/playback/sessions",tokens.get(index),"POST",body).statusCode())); }
+            var statuses=new ArrayList<Integer>();
+            for(var call:calls) statuses.add(call.get(30,java.util.concurrent.TimeUnit.SECONDS));
+            assertThat(statuses).containsExactlyInAnyOrder(201,201,409);
+        } finally { redis.getDockerClient().unpauseContainerCmd(redis.getContainerId()).exec(); }
+        System.out.println("PASS: Viewer warm-cache entitlement/verification/closed-session denial; three devices across two APIs admit exactly two even during Redis outage.");
+    }
+    private HttpClient viewerClient() { return HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build(); }
+    private String viewerLogin(HttpClient client,String base,String email) throws Exception {
+        String csrf=json.readTree(get(client,base+"/api/v1/auth/csrf",null).body()).get("token").asText();
+        var response=client.send(HttpRequest.newBuilder(URI.create(base+"/api/v1/auth/login")).header("X-CSRF-TOKEN",csrf).header("Content-Type","application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("email",email,"password","Delivery-fixture-password-42")))).build(),HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        return json.readTree(response.body()).get("accessToken").asText();
+    }
+    private HttpResponse<String> viewerRequest(HttpClient client,String base,String path,String token,String method,String body) throws Exception {
+        String csrf=json.readTree(get(client,base+"/api/v1/auth/csrf",null).body()).get("token").asText();
+        return client.send(HttpRequest.newBuilder(URI.create(base+path)).timeout(Duration.ofSeconds(25)).header("Authorization","Bearer "+token).header("X-CSRF-TOKEN",csrf)
+                .header("Content-Type","application/json").method(method,HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
     }
     private String login(String base,JdbcTemplate jdbc,String role) throws Exception {
         UUID id=UUID.randomUUID(); String email=id+"@example.com";

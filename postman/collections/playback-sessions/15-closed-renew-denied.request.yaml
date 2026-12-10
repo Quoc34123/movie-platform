@@ -1,0 +1,12 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/playback/sessions/{{playback_id}}/renew'
+order: 15000
+headers:
+  Authorization: 'Bearer {{playback_access}}'
+  X-CSRF-TOKEN: '{{playback_csrf}}'
+  Cookie: '{{playback_csrf_cookie}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected 404',()=>{pm.response.to.have.status(404);});

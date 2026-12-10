@@ -1,0 +1,17 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/playback/sessions'
+order: 6000
+headers:
+  Authorization: 'Bearer {{playback_access}}'
+  X-CSRF-TOKEN: '{{playback_csrf}}'
+  Cookie: '{{playback_csrf_cookie}}'
+  Content-Type: 'application/json'
+body:
+  type: json
+  content: |-
+    {}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected 400',()=>{pm.response.to.have.status(400);});

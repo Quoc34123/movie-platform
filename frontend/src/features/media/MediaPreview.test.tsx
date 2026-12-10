@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MediaPreview } from './MediaPreview'
+import { MediaPlayer } from './MediaPlayer'
 
 const path = '/media/hls/12345678-1234-1234-1234-123456789abc/12345678-1234-1234-1234-123456789abc/master.m3u8'
 const hls = vi.hoisted(() => ({ destroy: vi.fn(), loadSource: vi.fn(), attachMedia: vi.fn(), on: vi.fn() }))
@@ -37,6 +38,22 @@ it('stops an active native player on navigation', () => {
   unmount()
   expect(element).not.toHaveAttribute('src')
   expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
+})
+
+it('extends expiry without recreating the player or resetting its current position', () => {
+  vi.useFakeTimers()
+  const first = { manifestUrl: path, expiresAt: new Date(Date.now() + 2000).toISOString() }
+  const { rerender } = render(<MediaPlayer grant={first} label="Premium playback" expiredText="Expired" />)
+  const element = screen.getByLabelText('Premium playback') as HTMLVideoElement
+  element.currentTime = 15
+  rerender(<MediaPlayer grant={{ ...first, expiresAt: new Date(Date.now() + 5000).toISOString() }} label="Premium playback" expiredText="Expired" />)
+  act(() => { vi.advanceTimersByTime(2100) })
+  expect(element).toHaveAttribute('src', path)
+  expect(element.currentTime).toBe(15)
+  expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled()
+  act(() => { vi.advanceTimersByTime(3000) })
+  expect(element).not.toHaveAttribute('src')
+  expect(screen.getByRole('alert')).toHaveTextContent('Expired')
 })
 
 it.each(['https://other.example.test' + path, '//other.example.test' + path, '/media/originals/movie.mp4'])(

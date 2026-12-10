@@ -2,11 +2,274 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.10.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing and profile-owned My List are available; Continue Watching and playback remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
+    "version": "1.11.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; trailers, progress and Continue Watching remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
+  "/api/v1/playback/sessions": {
+    "post": {
+      "operationId": "startPlayback",
+      "summary": "Start verified Premium playback for an owned profile and published ready movie",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/CsrfToken"
+        }
+      ],
+      "responses": {
+        "201": {
+          "description": "Authorized two-minute full-film session; scoped HttpOnly movie-viewer cookie",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            },
+            "Set-Cookie": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "movieId",
+                  "assetId",
+                  "manifestUrl",
+                  "expiresAt"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "movieId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "assetId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "manifestUrl": {
+                    "type": "string",
+                    "pattern": "^/media/hls/"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "401": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "403": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "404": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "409": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "503": {
+          "$ref": "#/components/responses/Problem"
+        }
+      },
+      "description": "Two active Identity-session devices per account. Existing uploads are full films. Free viewers are denied; trailer support follows. PostgreSQL enforces the cap independently of Redis.",
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "profileId",
+                "movieId"
+              ],
+              "properties": {
+                "profileId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "movieId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "/api/v1/playback/sessions/{id}/renew": {
+    "post": {
+      "operationId": "renewPlayback",
+      "summary": "Renew this device's active session after all live authorization gates",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "$ref": "#/components/parameters/CsrfToken"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Authorized two-minute full-film session; scoped HttpOnly movie-viewer cookie",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            },
+            "Set-Cookie": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "movieId",
+                  "assetId",
+                  "manifestUrl",
+                  "expiresAt"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "movieId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "assetId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "manifestUrl": {
+                    "type": "string",
+                    "pattern": "^/media/hls/"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "401": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "403": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "404": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "409": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "503": {
+          "$ref": "#/components/responses/Problem"
+        }
+      }
+    }
+  },
+  "/api/v1/playback/sessions/{id}": {
+    "delete": {
+      "operationId": "closePlayback",
+      "summary": "Close this device's session; subsequent media requests are denied",
+      "security": [
+        {
+          "BearerAuth": []
+        }
+      ],
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "$ref": "#/components/parameters/CsrfToken"
+        }
+      ],
+      "responses": {
+        "204": {
+          "description": "Playback session closed idempotently",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "const": "no-store"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "401": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "403": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "404": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "409": {
+          "$ref": "#/components/responses/Problem"
+        },
+        "503": {
+          "$ref": "#/components/responses/Problem"
+        }
+      }
+    }
+  },
   "/api/v1/profiles/{profileId}/my-list": {
     "get": {
       "operationId": "profileMyList",

@@ -71,7 +71,8 @@ class AuthSecurityConfiguration {
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
             if (request.getRequestURI().startsWith("/api/v1/auth/")
                     || request.getRequestURI().equals("/api/v1/profiles")
-                    || request.getRequestURI().startsWith("/api/v1/profiles/")) response.setHeader("Cache-Control", "no-store");
+                    || request.getRequestURI().startsWith("/api/v1/profiles/")
+                    || request.getRequestURI().startsWith("/api/v1/playback/")) response.setHeader("Cache-Control", "no-store");
             try {
                 if (request.getMethod().equals("POST") && LIMITED.contains(request.getRequestURI())) limits.ip(request.getRemoteAddr());
                 chain.doFilter(request, response);

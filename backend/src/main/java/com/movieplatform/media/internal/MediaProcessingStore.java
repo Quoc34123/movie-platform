@@ -97,6 +97,10 @@ class MediaProcessingStore implements MediaLibrary {
         return jdbc.query("SELECT id,movie_id,manifest_key FROM media_assets WHERE id=? AND state='ready' AND playable",
                 (rs,n)->new PlayableAsset(rs.getObject("id",UUID.class),rs.getObject("movie_id",UUID.class),rs.getString("manifest_key")),assetId).stream().findFirst();
     }
+    @Override public Optional<PlayableAsset> findLatestFullMovie(UUID movieId) {
+        return jdbc.query("SELECT id,movie_id,manifest_key FROM media_assets WHERE movie_id=? AND state='ready' AND playable ORDER BY created_at DESC,id DESC LIMIT 1",
+                (rs,n)->new PlayableAsset(rs.getObject("id",UUID.class),rs.getObject("movie_id",UUID.class),rs.getString("manifest_key")),movieId).stream().findFirst();
+    }
 }
 
 record ProcessingClaim(UUID assetId,UUID token,String key,String etag,long bytes) {

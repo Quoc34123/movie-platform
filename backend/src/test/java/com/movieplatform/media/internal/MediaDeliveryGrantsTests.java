@@ -30,6 +30,18 @@ class MediaDeliveryGrantsTests {
         problem(403,()->grants(now).verify(prefix+"master.m3u8",null));
         problem(403,()->grants(now).verify(prefix+"master.m3u8","x".repeat(4096)));
     }
+    @Test void viewerCapabilitiesBindSessionAndCannotBeUsedAsAdminPreview() {
+        UUID session=UUID.randomUUID();
+        var grant=grants(now).issueViewer(asset,attempt,session,now.plusSeconds(120));
+        var verified=grants(now.plusSeconds(119)).verifyViewer(prefix+"master.m3u8",grant.token());
+        assertThat(verified.session()).isEqualTo(session);
+        assertThat(verified.key()).isEqualTo((prefix+"master.m3u8").substring(7));
+        problem(403,()->grants(now).verify(prefix+"master.m3u8",grant.token()));
+        problem(403,()->grants(now).verifyViewer(prefix+"master.m3u8",grants(now).issue(asset,attempt).token()));
+        problem(403,()->grants(now).verifyViewer(prefix+"master.m3u8",grant.token().replace(session.toString(),UUID.randomUUID().toString())));
+        problem(403,()->grants(now.plusSeconds(120)).verifyViewer(prefix+"master.m3u8",grant.token()));
+        problem(503,()->grants(now).issueViewer(asset,attempt,session,now.minusSeconds(1)));
+    }
     @Test void pathAliasesQueriesAndOriginalsNeverBecomeStorageKeys() {
         String token=grants(now).issue(asset,attempt).token();
         for(String path:new String[]{prefix+"../master.m3u8",prefix+"%6daster.m3u8",prefix+"master.m3u8?x=1",prefix+"/master.m3u8",

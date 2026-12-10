@@ -4,7 +4,7 @@ A full-stack movie streaming platform built with React, TypeScript, Spring Boot,
 
 ## Project Status
 
-Under development: Identity account/profile flows, Phase 04 Catalog discovery/cache, private Media uploads, bounded FFmpeg/HLS processing, private Admin HLS preview and sandbox Billing are implemented locally. Admins can use the new [Upload studio](docs/architecture/media-admin-upload-verification.md). Real Stripe sandbox and browser upload/playback acceptance remain open; authorized Viewer playback is upcoming. See the [roadmap checklist](docs/roadmap.md).
+Under development: Identity account/profile flows, Catalog discovery/cache, private Media uploads, bounded FFmpeg/HLS processing, private Admin preview, sandbox Billing, My List and authorized Premium playback sessions are implemented locally. Admins can use the [Upload studio](docs/architecture/media-admin-upload-verification.md). Real Stripe sandbox and browser upload/playback acceptance remain open. See the [roadmap checklist](docs/roadmap.md).
 
 ## Architecture
 
@@ -115,7 +115,9 @@ Account/profile persistence and owned profile operations are available internall
 
 ## Documentation
 
-Authenticated viewers can save published films separately for each profile using **My List** at `/my-list` or the controls on a movie detail page. Deleting a profile removes its saved films in the same transaction. See [My List operation and verification](docs/architecture/activity-my-list-verification.md). Viewer playback and Continue Watching remain upcoming.
+Authenticated viewers can save published films separately for each profile using **My List** at `/my-list` or the controls on a movie detail page. Deleting a profile removes its saved films in the same transaction. See [My List operation and verification](docs/architecture/activity-my-list-verification.md).
+
+Verified Premium viewers can open **Watch with Premium** from a movie detail page, select a profile and start a ready full film. Playback renews its private session every sixty seconds, with at most two active signed-in devices per account. Stop or navigation closes the session; live access checks apply before each media cache hit. See [playback operation and evidence](docs/architecture/playback-sessions-verification.md). Free trailers, saved progress, resume and Continue Watching remain upcoming.
 
 Architecture decisions and policies are in `docs/`. The [OpenAPI contract](backend/src/main/resources/static/api/v1/openapi.json) is served at `/api/v1/openapi.json`; [saved Postman checks](postman/README.md) exercise the real proxy. The contract covers implemented foundation, Identity, Catalog and Media operations. Private HLS authorization is verified locally for Admin preview. ERD, the full ADR set, remaining business contracts, Viewer entitlements, cloud edge deployment, operational alerts, backups and production/load evidence remain acceptance work in the [roadmap](docs/roadmap.md).
 
@@ -137,7 +139,7 @@ Registration now queues verification mail in the same transaction. The worker se
 
 Open Mailpit at http://localhost:8025 to inspect local messages. Links use the configured `MOVIE_PUBLIC_URL` and URL fragments, which the frontend `/verify` and `/reset` screens consume and remove from browser history. Never log tokens or place them in query strings.
 
-The frontend now provides Register, Login, Verify, Reset, Profiles and Settings. Access tokens stay in browser memory; the HttpOnly refresh cookie restores a session after reload. The UI fetches a masked CSRF token before mutations and reacquires it after login. Profile management enforces the server's one-to-three profile rules and shows safe English API errors. Catalog browsing and playback screens remain future work. See [frontend verification](docs/architecture/identity-frontend-verification.md).
+The frontend provides Register, Login, Verify, Reset, Profiles and Settings, plus Catalog and Premium Watch screens. Access tokens stay in browser memory; the HttpOnly refresh cookie restores a session after reload. The UI fetches a masked CSRF token before mutations and reacquires it after login. Profile management enforces the server's one-to-three profile rules and shows safe English API errors. See [Identity frontend verification](docs/architecture/identity-frontend-verification.md).
 
 Set `MOVIE_EMAIL_TOKEN_KEY` to a base64-encoded random 32-byte key shared by API and worker. `.env.example` and local/test profiles contain a public fixture only. Jobs contain UUID references; delivery secrets are AES-GCM encrypted and removed after completion/invalidation. Drain or migrate pending deliveries before rotating this key. SMTP sender/timeouts use `MOVIE_EMAIL_FROM`, `MOVIE_SMTP_HOST`, `MOVIE_SMTP_SERVER_PORT` and optional username/password/auth/STARTTLS settings; Compose defaults to its private Mailpit. Production email/provider/TLS setup is future deployment work. Delivery is at least once: a crash after SMTP acceptance can still duplicate a message. See [email verification evidence and limits](docs/architecture/identity-email-verification.md).
 
@@ -196,7 +198,7 @@ Reports are in `.artifacts/security/` and uploaded by CI. A scanner/network fail
 
 Pricing (`/pricing`) and account Subscription (`/subscription`) support Stripe test-only hosted checkout, signed durable webhook inbox, worker subscription projection and queued cancel-at-period-end. Both pages display a permanent sandbox banner; checkout requires a verified email. Real card data never passes through the application. Return URLs do not grant Premium.
 
-Configure optional `MOVIE_STRIPE_SECRET_KEY`, `MOVIE_STRIPE_PRICE` and `MOVIE_STRIPE_WEBHOOK_SECRET` in an untracked environment. Live keys are rejected; the supported price is recurring USD 10.00/month, quantity one, no trial. Missing configuration leaves checkout unavailable. [Reproduction, setup and verification limits](docs/architecture/billing-sandbox-verification.md) distinguish local HTTP simulation from the remaining real Stripe sandbox acceptance. Viewer playback remains Phase 06.
+Configure optional `MOVIE_STRIPE_SECRET_KEY`, `MOVIE_STRIPE_PRICE` and `MOVIE_STRIPE_WEBHOOK_SECRET` in an untracked environment. Live keys are rejected; the supported price is recurring USD 10.00/month, quantity one, no trial. Missing configuration leaves checkout unavailable. [Reproduction, setup and verification limits](docs/architecture/billing-sandbox-verification.md) distinguish local HTTP simulation from the remaining real Stripe sandbox acceptance. Premium playback reads the resulting live entitlement.
 
 ## Content and Credits
 
@@ -207,6 +209,6 @@ Payments will operate in sandbox mode only.
 
 ## Public Catalog discovery
 
-Home links to recent films and curated collections; `/browse` supports genres and Load more, `/search` supports typo-tolerant title/synopsis search, and film/collection detail is public. No playback is exposed yet. Catalog search vectors and cache revisions update transactionally; public cache successes may remain in clients for 60 seconds. See [verification and limitations](docs/architecture/catalog-search-browse-verification.md).
+Home links to recent films and curated collections; `/browse` supports genres and Load more, `/search` supports typo-tolerant title/synopsis search, and film/collection detail is public. Film detail links to authenticated Premium playback. Catalog search vectors and cache revisions update transactionally; public cache successes may remain in clients for 60 seconds. See [verification and limitations](docs/architecture/catalog-search-browse-verification.md).
 
 After packaging the backend, run `.\tests\resilience\Test-CatalogDiscovery.ps1` for isolated HTTP/Postman, rename/unpublish and real Redis outage/recovery checks. The script uses temporary loopback services and needs no configured `.env`.

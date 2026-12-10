@@ -41,6 +41,9 @@ try {
         "--spring.datasource.url=jdbc:postgresql://127.0.0.1:$postgresPort/movies", '--spring.datasource.username=movies', '--spring.datasource.password=public-smoke-fixture',
         '--spring.data.redis.host=127.0.0.1', "--spring.data.redis.port=$redisPort", '--movie.identity.jwt-secret=public-smoke-fixture-signing-key-not-for-production',
         "--movie.identity.email-key=$([Convert]::ToBase64String([byte[]]::new(32)))", '--movie.identity.cookie-secure=false')
+    if ($AdditionalCollection -eq 'postman/collections/playback-sessions') {
+        $arguments += @('--movie.media.delivery-signing-key=public-fixture-delivery-signing-key-0001', '--movie.media.edge-secret=public-fixture-delivery-edge-key-0000001')
+    }
     $launchOptions = @{
         FilePath = 'java'; ArgumentList = $arguments; PassThru = $true
         RedirectStandardOutput = (Join-Path $evidence 'api.log')
@@ -64,6 +67,10 @@ try {
         & postman collection run postman/collections/catalog-search-browse --env-var "base_url=$baseUrl" --no-report-events *> (Join-Path $evidence 'postman.log')
         if ($LASTEXITCODE -ne 0) { throw 'Saved Catalog collection failed' }
         if ($AdditionalCollection) {
+            if ($AdditionalCollection -eq 'postman/collections/playback-sessions') {
+                # Public local fixture only. Synthetic ready metadata verifies authorization, not decoding.
+                Invoke-Sql "CREATE EXTENSION IF NOT EXISTS pgcrypto; INSERT INTO identity_accounts(id,email,password_hash,role,email_verified) VALUES ('40000000-0000-0000-0000-000000000030','playback-fixture@example.test','{bcrypt}' || crypt('Public-media-fixture-password42',gen_salt('bf',4)),'VIEWER',true); INSERT INTO identity_profiles(id,account_id,slot,name) VALUES ('40000000-0000-0000-0000-000000000031','40000000-0000-0000-0000-000000000030',1,'Viewer'); INSERT INTO billing_accounts(account_id,checkout_id,checkout_expires_at,status,period_end) VALUES ('40000000-0000-0000-0000-000000000030','40000000-0000-0000-0000-000000000034',CURRENT_TIMESTAMP+INTERVAL '1 hour','active',CURRENT_TIMESTAMP+INTERVAL '1 day'); INSERT INTO media_assets(id,movie_id,created_by,state,expected_bytes,content_type,object_key,verified_etag,uploaded_at,playable,manifest_key) VALUES ('40000000-0000-0000-0000-000000000032','40000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000030','ready',4,'video/mp4','originals/playback-fixture.mp4','fixture',CURRENT_TIMESTAMP,true,'hls/40000000-0000-0000-0000-000000000032/40000000-0000-0000-0000-000000000033/master.m3u8')"
+            }
             & postman collection run $AdditionalCollection --env-var "base_url=$baseUrl" --no-report-events *> (Join-Path $evidence 'postman-additional.log')
             if ($LASTEXITCODE -ne 0) { throw 'Additional saved collection failed' }
         }

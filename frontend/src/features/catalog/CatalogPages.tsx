@@ -129,6 +129,7 @@ export function MovieDetail({ account = null }: { account?: Account | null }) {
           <div className={styles.tags}>{data.genres.map(genre => <Link key={genre.id} to={`/browse?genre=${genre.id}`}>{genre.name}</Link>)}</div>
           <p className={styles.synopsis}>{data.synopsis || 'A synopsis is not available yet.'}</p>
           <SaveMovie account={account} movieId={data.id} />
+          <p><Link to={`/watch/${data.id}`}>Watch with Premium</Link></p>
         </div></div></>}
   </main>
 }
