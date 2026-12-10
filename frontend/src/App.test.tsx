@@ -55,3 +55,21 @@ it('restores an authenticated viewer and offers owned profile management', async
   await waitFor(() => expect(create).toHaveBeenCalledWith('Kids'))
   expect(await screen.findByText('Kids')).toBeInTheDocument()
 })
+
+it('denies a Viewer opening the Admin upload route and hides its navigation link', async () => {
+  window.history.replaceState(null, '', '/admin/uploads')
+  vi.mocked(identity.refresh).mockResolvedValue()
+  vi.spyOn(identity, 'me').mockResolvedValue({ id: 'account', email: 'viewer@example.test', role: 'VIEWER', emailVerified: true, profiles: [] })
+  render(<App />)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Administrator access required')
+  expect(screen.queryByRole('link', { name: 'Upload studio' })).not.toBeInTheDocument()
+})
+
+it('provides the upload studio route and navigation to Admins', async () => {
+  window.history.replaceState(null, '', '/admin/uploads')
+  vi.mocked(identity.refresh).mockResolvedValue()
+  vi.spyOn(identity, 'me').mockResolvedValue({ id: 'admin', email: 'admin@example.test', role: 'ADMIN', emailVerified: true, profiles: [] })
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Upload studio' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Upload studio' })).toHaveAttribute('href', '/admin/uploads')
+})
