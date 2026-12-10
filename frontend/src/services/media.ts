@@ -1,6 +1,7 @@
+export type MediaKind = 'FULL' | 'TRAILER'
 export type MediaAsset = {
   id: string; movieId: string; state: string; bytes: number; contentType: string
-  expiresAt: string; createdAt: string
+  expiresAt: string; createdAt: string; kind?: MediaKind
 }
 export type UploadGrant = { asset: MediaAsset; uploadUrl: string; headers: Record<string, string> }
 export type MediaPreviewGrant = { manifestUrl: string; expiresAt: string }

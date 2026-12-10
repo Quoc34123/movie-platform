@@ -71,7 +71,7 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 - [ ] Continue Watching per owned profile; connect progress and resume to authorized playback.
   - Progress/resume and profile-specific Continue Watching implemented; production compilation/lint and read-only review recorded in [implementation evidence](architecture/watch-progress-verification.md). Runtime/concurrency/browser acceptance remains open; tests were not requested for this slice.
 - [ ] Server checks verified email, entitlement, ownership and playable status; Free viewers get trailers only.
-  - Premium full-film gates, revocable 120-second sessions and the initial PostgreSQL two-device cap are implemented. Free full-film access is denied; trailer binding remains open. See [playback evidence](architecture/playback-sessions-verification.md).
+  - Premium full-film gates, revocable 120-second sessions and the initial PostgreSQL two-device cap are implemented. Free full-film access is denied. Separately Admin-classified Free trailers, live mode/kind binding and UI are now implemented with compilation/lint and read-only review; runtime security/browser acceptance remains open. See [playback evidence](architecture/playback-sessions-verification.md) and [trailer implementation scope](architecture/free-trailers-verification.md).
 - [ ] Adaptive hls.js, progress every ten seconds, latest-position resume and short-lived playback sessions.
   - Shared native HLS/hls.js player, sixty-second session renewal and nominal ten-second PostgreSQL progress checkpoints/resume implemented. Progress runtime verification and Redis write-behind remain open.
 - [ ] Account deletion/revocation/provider cancellation workflow and privacy page.

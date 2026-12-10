@@ -40,6 +40,7 @@ function UploadWorkspace() {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const movieId = String(data.get('movieId')).trim()
+    const kind = data.get('kind') === 'TRAILER' ? 'TRAILER' : 'FULL'
     const file = (event.currentTarget.elements.namedItem('source') as HTMLInputElement).files?.[0]
     setError('')
     try {
@@ -53,7 +54,8 @@ function UploadWorkspace() {
     setBusy('Creating upload grant…'); setAsset(null); setPreview(null)
     let stage = 'create'
     try {
-      const grant = await identity.mediaUpload(movieId, source.size)
+      const grant = kind === 'FULL' ? await identity.mediaUpload(movieId, source.size) : await identity.mediaUpload(movieId, source.size, kind)
+      if ((grant.asset.kind ?? 'FULL') !== kind) throw new Error('Source type did not match the upload request')
       if (controller.signal.aborted) return
       setAsset(grant.asset); setNow(Date.now())
       stage = 'transfer'; setBusy('Uploading source… Keep this page open.')
@@ -94,8 +96,9 @@ function UploadWorkspace() {
       <p>MP4 only · Up to 1 GiB · Upload grant lasts ten minutes.</p>
       <form onSubmit={event => void upload(event)}><fieldset disabled={!!busy} className={media.fields}>
         <label className={styles.field}>Movie ID<input required name="movieId" placeholder="Existing movie UUID" /></label>
+        <label className={styles.field}>Source type<select name="kind" defaultValue="FULL"><option value="FULL">Full film (Premium)</option><option value="TRAILER">Trailer (Free)</option></select></label>
         <label className={styles.field}>MP4 source<input required name="source" type="file" accept="video/mp4,.mp4" /></label>
-        <p>Use only content you have permission to host. Uploaded sources stay private. Processing does not publish a draft movie.</p>
+        <p>Use only content you have permission to host. For a trailer, upload a separate clip; do not select the full film. Source type cannot be changed after creating the upload. Processing does not publish a draft movie.</p>
         <button className={styles.primary} type="submit">Upload source</button>
       </fieldset></form>
     </section><section className={styles.card} aria-labelledby="inspect-upload"><h2 id="inspect-upload">Inspect an asset</h2>
@@ -110,6 +113,7 @@ function UploadWorkspace() {
       <h2 id="asset-state">{states[asset.state] ?? 'Unknown asset state'}</h2>
       <p>Asset ID: <code>{asset.id}</code></p><p>Movie: <code>{asset.movieId}</code></p>
       <p>Source size: {asset.bytes.toLocaleString()} bytes</p>
+      <p>Source type: {asset.kind === 'TRAILER' ? 'Trailer (Free)' : 'Full film (Premium)'}</p>
       {asset.state === 'pending_upload' && <><p>Grant expires: {new Date(asset.expiresAt).toLocaleString()}</p>
         {expired ? <p>Upload grant expired. Start a new upload; this source can no longer be confirmed.</p> : <p>Confirm only after the source transfer has finished. A failed transfer may require a new upload.</p>}</>}
       {asset.state === 'uploaded' && <p>The worker will pick up this source. Refresh to check progress.</p>}
