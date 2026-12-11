@@ -2,7 +2,7 @@
 
 Requirements: Java/Javac 21, Python 3.10+, Docker Desktop/Engine with Compose,
 and enough memory for two 768 MiB API containers plus PostgreSQL, Redis and
-Nginx. The generator runs on the host with a 256 MiB Java heap.
+Nginx. The generator uses a 256 MiB Java heap and runs on the host by default.
 
 From the repository root:
 
@@ -10,6 +10,33 @@ From the repository root:
 python -m unittest discover -s tests/performance -p 'test_*.py'
 python tests/performance/catalog_load.py
 ```
+
+The lightweight suite skips the optional Docker lifecycle check. To include it,
+set `$env:CATALOG_DOCKER_TESTS='1'` before running unittest. It starts only an owned
+generator container, checks that teardown removes it and its network, and requires
+the `eclipse-temurin:21-jre` image to be cached (`docker pull eclipse-temurin:21-jre`).
+
+Use `--generator docker` to run the same workload through `http://proxy:8080`
+inside the owned Compose network, bypassing Windows published-port forwarding.
+The generator container has a 512 MiB memory limit and no CPU quota. It shares
+Docker's allocation with the APIs and dependencies; it is not an external runner.
+
+For a paired transport diagnosis, run:
+
+```powershell
+python tests/performance/catalog_load.py --skip-build --compare-generators
+```
+
+This uses the existing JAR and one fixture: a small wiring check, four 1,000-attempt
+cold movie bursts in host/Docker/Docker/host order, then a primed Docker movie
+control at concurrency 50. The Docker generator container is present throughout
+the comparison. Each cold burst flushes only this fixture's Redis. Generator
+placement is recorded per scenario, along with the host and container Java
+versions and generator cgroup snapshots. Host Oracle/Windows and container
+Temurin/Linux runtimes differ; improved delivery cannot be attributed exclusively
+to port forwarding. The order reduces warm-up bias but does not eliminate shared
+host contention or sequential-run effects. `--generator` selects the wiring check
+placement when combined with `--compare-generators`; the paired sequence is fixed.
 
 The default command packages the backend, starts a uniquely named disposable
 Compose project, seeds 1,000 movies (800 published), 50 genres and 1,000 genre

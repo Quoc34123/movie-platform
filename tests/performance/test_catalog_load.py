@@ -1,8 +1,46 @@
 import unittest
-from catalog_load import summarize, verdict, reconcile_proxy, sql_counts
+import os
+import uuid
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from catalog_load import Fixture, command, summarize, verdict, reconcile_proxy, sql_counts
 
 
 class MeasurementTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("CATALOG_DOCKER_TESTS")=="1","Opt-in owned Docker lifecycle check")
+    def test_teardown_removes_profiled_generator_and_owned_network(self):
+        evidence=Path(__file__).resolve().parents[2]/".artifacts"/"catalog-load"/("cleanup-check-"+uuid.uuid4().hex[:8])
+        evidence.mkdir(parents=True)
+        fixture=Fixture(evidence,evidence/"unused.jar",evidence)
+        try:
+            fixture.prepare()
+            fixture.compose("up","-d","--pull","never","generator")
+            self.assertTrue(command(["docker","ps","-q","--filter","label=com.docker.compose.project="+fixture.project]))
+            fixture.compose("down","--volumes","--remove-orphans")
+            self.assertEqual(command(["docker","ps","-aq","--filter","label=com.docker.compose.project="+fixture.project]),"")
+            self.assertEqual(command(["docker","network","ls","-q","--filter","label=com.docker.compose.project="+fixture.project]),"")
+        finally:
+            command(["docker","compose","-p",fixture.project,"-f",fixture.manifest,"--profile","tools","down","--volumes","--remove-orphans"],log=evidence/"cleanup.log")
+
+    def test_docker_generator_uses_network_dns_and_mounted_evidence_paths(self):
+        with TemporaryDirectory(prefix="catalog evidence ") as directory:
+            evidence=Path(directory).resolve()
+            fixture=Fixture(evidence,evidence/"app.jar",evidence)
+            fixture.proxy="http://127.0.0.1:54321"
+            argv=fixture.generator_command("docker","/api/v1/movies?limit=20",20,2,"phase",evidence/"classes")
+            java=argv[argv.index("java"):]
+            self.assertEqual(java[3:6],["/evidence/classes","CatalogLoad","http://proxy:8080/api/v1/movies?limit=20"])
+            self.assertEqual(java[6],"/evidence/phase-expected.json")
+            self.assertEqual(java[9],"/evidence/phase.csv")
+            self.assertEqual(java[11],"/evidence/phase-seconds.txt")
+            self.assertNotIn("54321"," ".join(argv))
+
+    def test_generator_rejects_unknown_placement_before_starting_process(self):
+        fixture=Fixture(Path.cwd(),Path("app.jar"),Path.cwd())
+        fixture.proxy="http://127.0.0.1:54321"
+        with self.assertRaises(ValueError):
+            fixture.generator_command("remote","/api/v1/movies",20,2,"phase",Path.cwd()/"classes")
+
     def test_latency_includes_errors_and_success_percentiles_are_separate(self):
         rows = [dict(index=i, status=200 if i<5 else 503, latency_ms=i+1,
                      dispatch_ms=i/10, valid=1, upstream="api1" if i%2 else "api2") for i in range(20)]

@@ -217,6 +217,8 @@ Catalog resilience now coordinates same-key fills through Redis owner leases, bo
 
 The [two-API load report](docs/performance/catalog-load-2026-12-11.md) records failed burst/latency targets and separates connection failures, 503s, cache fills and revision SQL. Reproduce with `python tests/performance/catalog_load.py`; the runner uses disposable local services and retains raw evidence.
 
+The [generator placement diagnosis](docs/performance/catalog-transport-2026-12-11.md) compares paired Windows-host and Docker-network bursts with unchanged services. Reproduce with `python tests/performance/catalog_load.py --skip-build --compare-generators`; transport delivery and API acceptance remain separate measurements.
+
 Home links to recent films and curated collections; `/browse` supports genres and Load more, `/search` supports typo-tolerant title/synopsis search, and film/collection detail is public. Film detail links to authenticated Premium playback. Catalog search vectors and cache revisions update transactionally; public cache successes may remain in clients for 60 seconds. See [verification and limitations](docs/architecture/catalog-search-browse-verification.md).
 
 After packaging the backend, run `.\tests\resilience\Test-CatalogDiscovery.ps1` for isolated HTTP/Postman, rename/unpublish and real Redis outage/recovery checks. The script uses temporary loopback services and needs no configured `.env`.

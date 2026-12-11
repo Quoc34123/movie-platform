@@ -2,6 +2,10 @@
 
 **Result: measurement completed; the 1,000-request stampede and latency targets did not pass.** No application code or timeout/concurrency settings were changed. This is evidence against acceptance, not a green performance result.
 
+Follow-up: the [paired generator placement diagnosis](catalog-transport-2026-12-11.md)
+tests the unresolved host/Docker transport boundary while preserving these service
+settings. The results below remain the original measurement.
+
 ## Environment and reproducibility
 
 - Application source: `97ba0e7`; executable JAR SHA-256: `d9cb157dbcefda372015df0a7ef947cc41c75aaad3721da649f2859d6dc1c32d`.

@@ -89,7 +89,9 @@ class Fixture:
         self.root, self.jar, self.evidence = root, jar, evidence
         self.project = "catalog-load-"+uuid.uuid4().hex[:10]
         self.manifest = evidence/"compose.json"
-        self.base = ["docker","compose","-p",self.project,"-f",str(self.manifest)]
+        # Include the tools profile in logs/ps/down, including after interrupted runs.
+        # Explicit service lists still control which containers `up` starts.
+        self.base = ["docker","compose","-p",self.project,"-f",str(self.manifest),"--profile","tools"]
 
     def compose(self, *args, **kwargs): return command(self.base+list(args), **kwargs)
 
@@ -97,6 +99,16 @@ class Fixture:
         return self.compose("exec","-T","postgres","psql","-Atq","-v","ON_ERROR_STOP=1","-U","movies","-d","movies","-c",statement)
 
     def port(self, service, target): return "http://"+self.compose("port",service,str(target)).strip()
+
+    def generator_command(self, placement, endpoint, count, concurrency, name, classes, prefix=None):
+        if placement not in ["host","docker"]: raise ValueError("Unknown generator placement")
+        def path(value):
+            return str(value) if placement=="host" else "/evidence/"+value.resolve().relative_to(self.evidence.resolve()).as_posix()
+        url=self.proxy if placement=="host" else "http://proxy:8080"
+        argv=["java","-Xmx256m","-cp",path(classes),"CatalogLoad",url+endpoint,
+              path(self.evidence/(name+"-expected.json")),str(count),str(concurrency),
+              path(self.evidence/(name+".csv")),prefix or name,path(self.evidence/(name+"-seconds.txt"))]
+        return argv if placement=="host" else self.base+["exec","-T","generator"]+argv
 
     def prepare(self):
         proxy = '''pid /tmp/nginx.pid;
@@ -130,6 +142,9 @@ http {
                    "SPRING_DATA_REDIS_HOST":"redis","MOVIE_JWT_SECRET":"public-load-fixture-signing-key-not-for-production",
                    "MOVIE_EMAIL_TOKEN_KEY":"MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=","MOVIE_AUTH_COOKIE_SECURE":"false"}
         services = {
+            "generator":dict(image="eclipse-temurin:21-jre",mem_limit="512m",init=True,profiles=["tools"],
+                             command=["sleep","infinity"],
+                             volumes=[dict(type="bind",source=str(self.evidence),target="/evidence")]),
             "postgres":dict(image="postgres:17-alpine",cpus=1,mem_limit="512m",environment={"POSTGRES_DB":"movies","POSTGRES_USER":"movies","POSTGRES_PASSWORD":"public-load-fixture"},
                             command=["postgres","-c","shared_preload_libraries=pg_stat_statements","-c","pg_stat_statements.track=top"]),
             "redis":dict(image="redis:7-alpine",cpus=.25,mem_limit="128m",command=["redis-server","--maxmemory","96mb","--maxmemory-policy","noeviction"]),
@@ -209,7 +224,7 @@ http {
 
     def resources(self):
         result={}
-        for service in ["api1","api2","postgres","redis","proxy"]:
+        for service in ["api1","api2","postgres","redis","proxy"]+(["generator"] if getattr(self,"docker_generator",False) else []):
             try:
                 raw=self.compose("exec","-T",service,"cat","/sys/fs/cgroup/cpu.stat","/sys/fs/cgroup/memory.events","/sys/fs/cgroup/memory.peak")
                 values={}
@@ -249,14 +264,14 @@ def sql_counts(statements):
     return counts
 
 
-def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes):
+def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes, placement="host"):
     print("Measuring "+name,flush=True)
     expected=get(fixture.proxy+endpoint)
     body=fixture.evidence/(name+"-expected.json"); body.write_bytes(expected)
     if cold: fixture.compose("exec","-T","redis","redis-cli","FLUSHDB")
     prefix=name+"-"+uuid.uuid4().hex[:6]
     csv_path=fixture.evidence/(name+".csv"); timing=fixture.evidence/(name+"-seconds.txt")
-    argv=[str(x) for x in ["java","-Xmx256m","-cp",classes,"CatalogLoad",fixture.proxy+endpoint,body,count,concurrency,csv_path,prefix,timing]]
+    argv=fixture.generator_command(placement,endpoint,count,concurrency,name,classes,prefix)
     with (fixture.evidence/(name+"-generator.log")).open("w",encoding="utf-8") as log:
         process=subprocess.Popen(argv,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0)
         try:
@@ -273,8 +288,10 @@ def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes):
             if process.wait(timeout=90): raise RuntimeError("Generator failed; inspect its log")
         finally:
             if process.poll() is None:
-                if os.name=="nt": command(["taskkill","/PID",process.pid,"/T","/F"])
-                else: process.kill()
+                if placement=="docker": fixture.compose("stop","-t","5","generator")
+                if process.poll() is None:
+                    if os.name=="nt": command(["taskkill","/PID",process.pid,"/T","/F"])
+                    else: process.kill()
                 process.wait(timeout=15)
     with csv_path.open(encoding="utf-8") as source: rows=list(csv.DictReader(source))
     measurement=summarize(rows,count,float(timing.read_text(encoding="utf-8")))
@@ -291,7 +308,7 @@ def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes):
     deltas={api:{event:after[api].get(event,0)-before[api].get(event,0) for event in set(before[api])|set(after[api])} for api in before}
     counts.update({event:sum(values.get(event,0) for values in deltas.values()) for event in {e for values in deltas.values() for e in values}})
     counts.setdefault("load",0)
-    result=dict(name=name,endpoint=endpoint,cold_at_start=cold,concurrency=concurrency,measurement=measurement,counts=counts,
+    result=dict(name=name,endpoint=endpoint,generator=placement,cold_at_start=cold,concurrency=concurrency,measurement=measurement,counts=counts,
                 per_api_metric_deltas=deltas,proxy=proxy,resources_before=resources_before,resources_after=resources_after,
                 verdict=verdict(measurement,counts,cold))
     for suffix,value in [("result",result),("sql",statements),("metrics-before",before),("metrics-after",after)]:
@@ -304,6 +321,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-build",action="store_true",help="Reuse existing JAR; its hash is still recorded")
     parser.add_argument("--strict",action="store_true",help="Fail when one-fill/all-success target fails; measurement failures always fail")
+    parser.add_argument("--generator",choices=["host","docker"],default="host",help="Run Java on the host or inside the owned Docker network")
+    parser.add_argument("--compare-generators",action="store_true",help="Paired host/Docker/Docker/host cold-movie diagnosis, then Docker concurrency-50 control")
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[2]
     evidence=root/".artifacts"/"catalog-load"/(time.strftime("%Y%m%d-%H%M%S")+"-"+uuid.uuid4().hex[:6]); evidence.mkdir(parents=True)
@@ -326,20 +345,32 @@ def main():
             git_status=command(["git","-C",root,"status","--short"]),jar_sha256=hashlib.sha256(jar.read_bytes()).hexdigest(),
             reused_jar=args.skip_build,platform=platform.platform(),host_logical_cpus=os.cpu_count(),
             docker=json.loads(command(["docker","info","--format","{{json .}}"])),
-            java=command(["java","-version"]),generator="Host JVM, same physical machine as Docker Desktop; not external load generation",dataset=dict(movies=1000,published=800,genres=50,memberships=1000))
+            java=command(["java","-version"]),generator="paired-host-docker" if args.compare_generators else args.generator,
+            generator_environment="Recorded host JVM versus Docker Temurin Linux JVM on the same physical machine, both 256 MiB heap; not external load generation",
+            dataset=dict(movies=1000,published=800,genres=50,memberships=1000))
         (evidence/"metadata.json").write_text(json.dumps(metadata,indent=2),encoding="utf-8")
         fixture.start()
+        if args.generator=="docker" or args.compare_generators:
+            fixture.compose("up","-d","generator",timeout=180)
+            fixture.docker_generator=True
+            (evidence/"generator-java.txt").write_text(fixture.compose("exec","-T","generator","java","-version"),encoding="utf-8")
         fixture.warmup()
         (evidence/"containers.json").write_text(fixture.compose("ps","--format","json"),encoding="utf-8")
         (evidence/"images.json").write_text(fixture.compose("images","--format","json"),encoding="utf-8")
-        smoke=run_scenario(fixture,"sanity","/api/v1/movies?limit=20",20,2,True,classes)
+        smoke=run_scenario(fixture,"sanity","/api/v1/movies?limit=20",20,2,True,classes,args.generator)
         if smoke["measurement"]["successes"]!=20 or len(smoke["measurement"]["upstreams"])!=2: raise RuntimeError("Small wiring run failed")
-        for name,endpoint,concurrency,cold in [
+        scenarios=[
             ("movies-cold","/api/v1/movies?limit=20",1000,True),
             ("movies-warm","/api/v1/movies?limit=20",1000,False),
             ("genres-cold","/api/v1/genres?limit=20",1000,True),
-            ("movies-control","/api/v1/movies?limit=20",50,False)]:
-            results.append(run_scenario(fixture,name,endpoint,1000,concurrency,cold,classes))
+            ("movies-control","/api/v1/movies?limit=20",50,False)]
+        if args.compare_generators:
+            for name,placement in [("host-before","host"),("docker-first","docker"),("docker-repeat","docker"),("host-after","host")]:
+                results.append(run_scenario(fixture,name,"/api/v1/movies?limit=20",1000,1000,True,classes,placement))
+            results.append(run_scenario(fixture,"docker-control","/api/v1/movies?limit=20",1000,50,False,classes,"docker"))
+        else:
+            for name,endpoint,concurrency,cold in scenarios:
+                results.append(run_scenario(fixture,name,endpoint,1000,concurrency,cold,classes,args.generator))
         summary=dict(measurement_complete=True,scenarios=results,
                      stampede_target_passed=all(r["verdict"]["one_fill_all_success"] for r in results),evidence=str(evidence))
         (evidence/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")

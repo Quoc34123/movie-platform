@@ -13,8 +13,10 @@ public class CatalogLoad {
     public static void main(String[] args) throws Exception {
         if(args.length!=7) throw new IllegalArgumentException("url expected-body count concurrency csv prefix timing-file");
         URI uri=URI.create(args[0]);
-        if(!uri.getScheme().equals("http") || !uri.getHost().equals("127.0.0.1"))
-            throw new IllegalArgumentException("Only owned loopback fixtures are supported");
+        boolean fixture=uri.getHost()!=null && (uri.getHost().equals("127.0.0.1")
+                || (uri.getHost().equals("proxy") && uri.getPort()==8080));
+        if(!"http".equals(uri.getScheme()) || !fixture || uri.getUserInfo()!=null)
+            throw new IllegalArgumentException("Only owned loopback or Docker proxy fixtures are supported");
         int count=Integer.parseInt(args[2]), concurrency=Integer.parseInt(args[3]);
         if(count<1 || count>1000 || concurrency<1 || concurrency>count) throw new IllegalArgumentException("Invalid workload");
         String prefix=args[5];
@@ -55,7 +57,15 @@ public class CatalogLoad {
                                     && Arrays.equals(expected,MessageDigest.getInstance("SHA-256").digest(response.body()));
                             else if(status==503) valid=id && cache.equals("no-store")
                                     && new String(response.body(),StandardCharsets.UTF_8).matches("(?s).*\"code\"\\s*:\\s*\"SERVICE_UNAVAILABLE\".*");
-                        } catch(Exception failure) { error=failure.getClass().getSimpleName(); }
+                        } catch(Exception failure) {
+                            error=failure.getClass().getSimpleName();
+                            Throwable cause=failure;
+                            for(int depth=0;depth<8 && cause.getCause()!=null && cause.getCause()!=cause;depth++) {
+                                cause=cause.getCause(); error+="/"+cause.getClass().getSimpleName();
+                            }
+                            String detail=String.valueOf(cause.getMessage()).replaceAll("[^A-Za-z0-9 .:()-]","_");
+                            error+=" "+detail.substring(0,Math.min(detail.length(),160));
+                        }
                         samples[index]=new Sample(index,status,(System.nanoTime()-start)/1e6,(start-epoch[0])/1e6,upstream,valid,error);
                     } catch(InterruptedException failure) { Thread.currentThread().interrupt(); throw new RuntimeException(failure); }
                     finally { if(acquired) permits.release(); }
