@@ -5,6 +5,10 @@ bursts, but API stampede and latency acceptance still failed.** Host bursts befo
 and after lost 484 and 539 connections respectively. Application behavior is
 unchanged.
 
+Follow-up: the [live API CPU quota diagnosis](catalog-api-cpu-2026-12-11.md)
+keeps Docker-network generation and varies only API quota. It preserves this
+report's separation of transport delivery and application acceptance.
+
 This follows the [failed Catalog load measurement](catalog-load-2026-12-11.md).
 The hypothesis is that high-concurrency transport loss depends on the host-to-
 Docker placement boundary, separately from API overload. This experiment changes

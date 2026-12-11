@@ -12,8 +12,9 @@ python tests/performance/catalog_load.py
 ```
 
 The lightweight suite skips the optional Docker lifecycle check. To include it,
-set `$env:CATALOG_DOCKER_TESTS='1'` before running unittest. It starts only an owned
-generator container, checks that teardown removes it and its network, and requires
+set `$env:CATALOG_DOCKER_TESTS='1'` before running unittest. It starts an owned
+generator and two sleeping API stand-ins, verifies live CPU changes and ownership
+guards, checks that teardown removes all containers and their network, and requires
 the `eclipse-temurin:21-jre` image to be cached (`docker pull eclipse-temurin:21-jre`).
 
 Use `--generator docker` to run the same workload through `http://proxy:8080`
@@ -38,6 +39,24 @@ to port forwarding. The order reduces warm-up bias but does not eliminate shared
 host contention or sequential-run effects. `--generator` selects the wiring check
 placement when combined with `--compare-generators`; the paired sequence is fixed.
 
+For a CPU quota diagnosis with Docker generation throughout, run:
+
+```powershell
+python tests/performance/catalog_load.py --skip-build --compare-api-cpu
+```
+
+This is mutually exclusive with `--compare-generators`. It runs the Docker wiring
+check, four 1,000-attempt cold movie bursts at 1/2/2/1 CPUs per API, then primed
+1,000-attempt controls at concurrency 50 with one and two CPUs per API. It overrides
+`--generator` to Docker for every scenario. Docker updates the inspected, owned
+API containers in place; it does not restart their JVMs or recreate their thread
+pools. Each scenario records container IDs/start times, Docker quota and effective
+`cpu.max`. The Compose manifest retains the initial one-CPU setting; use the actual
+per-scenario state for comparisons. Redis, PostgreSQL, proxy and generator limits,
+API heaps, timeouts, revision validation and dataset remain fixed. Increased API
+quota changes total CPU contention on the shared host and does not establish
+production capacity or identify specific Redis-client exception types.
+
 The default command packages the backend, starts a uniquely named disposable
 Compose project, seeds 1,000 movies (800 published), 50 genres and 1,000 genre
 memberships, and warms both APIs outside measurement. Warm-up 503s are retained.
@@ -46,7 +65,8 @@ cold movies, primed movies, cold genres at concurrency 1,000, and primed movies
 at concurrency 50. A cold scenario starts with an empty fixture Redis; it does
 not assert that every incoming request was a cache miss.
 
-Each API gets one CPU and a 512 MiB heap within its 768 MiB container. PostgreSQL
+Each API starts with one CPU and a 512 MiB heap within its 768 MiB container. The
+CPU comparison changes only the two APIs' live quota, as described above. PostgreSQL
 gets one CPU/512 MiB, Redis 0.25 CPU/128 MiB and Nginx 0.25 CPU/64 MiB. These are
 test-fixture limits, not evidence of a production host with four CPU/eight GiB.
 No worker, external provider or production data is involved. All published ports

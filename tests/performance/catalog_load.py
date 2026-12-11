@@ -100,6 +100,38 @@ class Fixture:
 
     def port(self, service, target): return "http://"+self.compose("port",service,str(target)).strip()
 
+    def api_cpu_state(self):
+        ids={api:self.compose("ps","-q",api) for api in ["api1","api2"]}
+        if any(not re.fullmatch(r"[0-9a-f]{64}",value) for value in ids.values()):
+            raise ValueError("Expected exactly one running owned container per API")
+        inspected={r["Id"]:r for r in json.loads(command(["docker","inspect",*ids.values()]))}
+        for api,identifier in ids.items():
+            container=inspected[identifier]
+            labels=container["Config"].get("Labels") or {}
+            if labels.get("com.docker.compose.project")!=self.project or labels.get("com.docker.compose.service")!=api:
+                raise ValueError("Refusing CPU operation on an unowned API container")
+            if not container["State"]["Running"]: raise ValueError("API container is not running")
+        result={}
+        for api,identifier in ids.items():
+            container=inspected[identifier]
+            maximum=self.compose("exec","-T",api,"cat","/sys/fs/cgroup/cpu.max")
+            limit,period=maximum.split()
+            cpus=container["HostConfig"]["NanoCpus"]/1e9
+            if limit=="max" or int(period)<=0 or int(limit)/int(period)!=cpus:
+                raise ValueError("Docker API quota differs from effective cgroup CPU quota")
+            result[api]=dict(id=identifier,started_at=container["State"]["StartedAt"],cpus=cpus,cpu_max=maximum)
+        return result
+
+    def set_api_cpu(self, cpus):
+        if cpus not in [1,2]: raise ValueError("Diagnostic API quota must be one or two CPUs")
+        before=self.api_cpu_state()  # Verify ownership of both APIs before any mutation.
+        changed=[value["id"] for value in before.values() if value["cpus"]!=cpus]
+        if changed: command(["docker","update","--cpus",str(cpus),*changed])
+        after=self.api_cpu_state()
+        if any(value["cpus"]!=cpus or value["id"]!=before[api]["id"] or value["started_at"]!=before[api]["started_at"] for api,value in after.items()):
+            raise ValueError("API CPU quota was not applied in place")
+        return after
+
     def generator_command(self, placement, endpoint, count, concurrency, name, classes, prefix=None):
         if placement not in ["host","docker"]: raise ValueError("Unknown generator placement")
         def path(value):
@@ -266,6 +298,7 @@ def sql_counts(statements):
 
 def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes, placement="host"):
     print("Measuring "+name,flush=True)
+    api_cpu=fixture.api_cpu_state()
     expected=get(fixture.proxy+endpoint)
     body=fixture.evidence/(name+"-expected.json"); body.write_bytes(expected)
     if cold: fixture.compose("exec","-T","redis","redis-cli","FLUSHDB")
@@ -308,7 +341,7 @@ def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes, pla
     deltas={api:{event:after[api].get(event,0)-before[api].get(event,0) for event in set(before[api])|set(after[api])} for api in before}
     counts.update({event:sum(values.get(event,0) for values in deltas.values()) for event in {e for values in deltas.values() for e in values}})
     counts.setdefault("load",0)
-    result=dict(name=name,endpoint=endpoint,generator=placement,cold_at_start=cold,concurrency=concurrency,measurement=measurement,counts=counts,
+    result=dict(name=name,endpoint=endpoint,generator=placement,api_cpu=api_cpu,cold_at_start=cold,concurrency=concurrency,measurement=measurement,counts=counts,
                 per_api_metric_deltas=deltas,proxy=proxy,resources_before=resources_before,resources_after=resources_after,
                 verdict=verdict(measurement,counts,cold))
     for suffix,value in [("result",result),("sql",statements),("metrics-before",before),("metrics-after",after)]:
@@ -322,7 +355,9 @@ def main():
     parser.add_argument("--skip-build",action="store_true",help="Reuse existing JAR; its hash is still recorded")
     parser.add_argument("--strict",action="store_true",help="Fail when one-fill/all-success target fails; measurement failures always fail")
     parser.add_argument("--generator",choices=["host","docker"],default="host",help="Run Java on the host or inside the owned Docker network")
-    parser.add_argument("--compare-generators",action="store_true",help="Paired host/Docker/Docker/host cold-movie diagnosis, then Docker concurrency-50 control")
+    comparison=parser.add_mutually_exclusive_group()
+    comparison.add_argument("--compare-generators",action="store_true",help="Paired host/Docker/Docker/host cold-movie diagnosis, then Docker concurrency-50 control")
+    comparison.add_argument("--compare-api-cpu",action="store_true",help="Docker generator; paired 1/2/2/1 API CPU quota cold bursts, then concurrency-50 controls at each quota")
     args=parser.parse_args()
     root=Path(__file__).resolve().parents[2]
     evidence=root/".artifacts"/"catalog-load"/(time.strftime("%Y%m%d-%H%M%S")+"-"+uuid.uuid4().hex[:6]); evidence.mkdir(parents=True)
@@ -345,26 +380,33 @@ def main():
             git_status=command(["git","-C",root,"status","--short"]),jar_sha256=hashlib.sha256(jar.read_bytes()).hexdigest(),
             reused_jar=args.skip_build,platform=platform.platform(),host_logical_cpus=os.cpu_count(),
             docker=json.loads(command(["docker","info","--format","{{json .}}"])),
-            java=command(["java","-version"]),generator="paired-host-docker" if args.compare_generators else args.generator,
+            java=command(["java","-version"]),generator="docker-api-cpu-comparison" if args.compare_api_cpu else "paired-host-docker" if args.compare_generators else args.generator,
             generator_environment="Recorded host JVM versus Docker Temurin Linux JVM on the same physical machine, both 256 MiB heap; not external load generation",
             dataset=dict(movies=1000,published=800,genres=50,memberships=1000))
         (evidence/"metadata.json").write_text(json.dumps(metadata,indent=2),encoding="utf-8")
         fixture.start()
-        if args.generator=="docker" or args.compare_generators:
+        if args.generator=="docker" or args.compare_generators or args.compare_api_cpu:
             fixture.compose("up","-d","generator",timeout=180)
             fixture.docker_generator=True
             (evidence/"generator-java.txt").write_text(fixture.compose("exec","-T","generator","java","-version"),encoding="utf-8")
         fixture.warmup()
         (evidence/"containers.json").write_text(fixture.compose("ps","--format","json"),encoding="utf-8")
         (evidence/"images.json").write_text(fixture.compose("images","--format","json"),encoding="utf-8")
-        smoke=run_scenario(fixture,"sanity","/api/v1/movies?limit=20",20,2,True,classes,args.generator)
+        smoke=run_scenario(fixture,"sanity","/api/v1/movies?limit=20",20,2,True,classes,"docker" if args.compare_api_cpu else args.generator)
         if smoke["measurement"]["successes"]!=20 or len(smoke["measurement"]["upstreams"])!=2: raise RuntimeError("Small wiring run failed")
         scenarios=[
             ("movies-cold","/api/v1/movies?limit=20",1000,True),
             ("movies-warm","/api/v1/movies?limit=20",1000,False),
             ("genres-cold","/api/v1/genres?limit=20",1000,True),
             ("movies-control","/api/v1/movies?limit=20",50,False)]
-        if args.compare_generators:
+        if args.compare_api_cpu:
+            for name,cpus,concurrency,cold in [
+                ("cpu1-before",1,1000,True),("cpu2-first",2,1000,True),
+                ("cpu2-repeat",2,1000,True),("cpu1-after",1,1000,True),
+                ("cpu1-control",1,50,False),("cpu2-control",2,50,False)]:
+                fixture.set_api_cpu(cpus)
+                results.append(run_scenario(fixture,name,"/api/v1/movies?limit=20",1000,concurrency,cold,classes,"docker"))
+        elif args.compare_generators:
             for name,placement in [("host-before","host"),("docker-first","docker"),("docker-repeat","docker"),("host-after","host")]:
                 results.append(run_scenario(fixture,name,"/api/v1/movies?limit=20",1000,1000,True,classes,placement))
             results.append(run_scenario(fixture,"docker-control","/api/v1/movies?limit=20",1000,50,False,classes,"docker"))

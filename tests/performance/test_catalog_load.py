@@ -1,6 +1,7 @@
 import unittest
 import os
 import uuid
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from catalog_load import Fixture, command, summarize, verdict, reconcile_proxy, sql_counts
@@ -8,14 +9,34 @@ from catalog_load import Fixture, command, summarize, verdict, reconcile_proxy, 
 
 class MeasurementTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("CATALOG_DOCKER_TESTS")=="1","Opt-in owned Docker lifecycle check")
-    def test_teardown_removes_profiled_generator_and_owned_network(self):
+    def test_owned_cpu_updates_and_teardown_remove_profiled_generator_and_network(self):
         evidence=Path(__file__).resolve().parents[2]/".artifacts"/"catalog-load"/("cleanup-check-"+uuid.uuid4().hex[:8])
         evidence.mkdir(parents=True)
         fixture=Fixture(evidence,evidence/"unused.jar",evidence)
         try:
             fixture.prepare()
-            fixture.compose("up","-d","--pull","never","generator")
+            manifest=json.loads(fixture.manifest.read_text(encoding="utf-8"))
+            for api in ["api1","api2"]:
+                manifest["services"][api]=dict(image="eclipse-temurin:21-jre",cpus=1,mem_limit="64m",command=["sleep","infinity"])
+            fixture.manifest.write_text(json.dumps(manifest),encoding="utf-8")
+            fixture.compose("up","-d","--pull","never","generator","api1","api2")
             self.assertTrue(command(["docker","ps","-q","--filter","label=com.docker.compose.project="+fixture.project]))
+            initial=fixture.api_cpu_state()
+            self.assertEqual([v["cpus"] for v in initial.values()],[1,1])
+            for quota in [2,1]:
+                changed=fixture.set_api_cpu(quota)
+                self.assertEqual([v["cpus"] for v in changed.values()],[quota,quota])
+                self.assertEqual({k:v["id"] for k,v in changed.items()},{k:v["id"] for k,v in initial.items()})
+                for value in changed.values():
+                    limit,period=map(int,value["cpu_max"].split())
+                    self.assertEqual(limit/period,quota)
+            with self.assertRaises(ValueError): fixture.set_api_cpu(0)
+            owned_project=fixture.project
+            try:
+                fixture.project="different-project"
+                with self.assertRaises(ValueError): fixture.set_api_cpu(2)
+            finally: fixture.project=owned_project
+            self.assertEqual([v["cpus"] for v in fixture.api_cpu_state().values()],[1,1])
             fixture.compose("down","--volumes","--remove-orphans")
             self.assertEqual(command(["docker","ps","-aq","--filter","label=com.docker.compose.project="+fixture.project]),"")
             self.assertEqual(command(["docker","network","ls","-q","--filter","label=com.docker.compose.project="+fixture.project]),"")
