@@ -82,6 +82,7 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 
 - [ ] Same-key distributed stampede coordination: 1,000 misses across both APIs cause one database query; TMDB breaker/backoff/jitter.
   - Owner-fenced Redis fills, bounded database fallback and worker-local TMDB breaker/durable jittered retry implemented in the Catalog resilience slice. The one-load target distinguishes payload loads from revision SQL; two-process/1,000-request performance acceptance remains open. See [behavior, evidence and limits](architecture/catalog-resilience-verification.md).
+  - Two real API processes were measured with four 1,000-attempt workloads. The burst and latency targets failed: connection loss before the proxy, safe 503s, repeated fills and API CPU throttling were observed; the concurrency-50 control delivered all 1,000 requests but still returned 13 errors. See the [measured report](performance/catalog-load-2026-12-11.md). This item remains unaccepted.
 - [ ] Worker crash/claim/idempotent-output tests; complete auth/profile concurrency checks.
 - [ ] Ordered Redis progress write-behind, explicit outage RPO; atomic two-device limit with expiring sessions and entitlement rechecks.
 - [ ] Webhook deduplication, out-of-order handling, durable fast acknowledgement and retries.

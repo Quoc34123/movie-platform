@@ -109,7 +109,14 @@ consumer discovery was unavailable. No absence of external consumers is claimed.
 No live TMDB credential, real-provider fault injection or hosted simulation was
 used; local HTTP fixtures establish client behavior only.
 
-Still required: 1,000 same-key misses across two API processes, payload-load and
+The [two-process load measurement](../performance/catalog-load-2026-12-11.md)
+now records four 1,000-attempt scenarios with separate fill/revision/payload SQL
+counts, errors and p95. The measured burst/latency targets failed; only the
+concurrency-50 control delivered all 1,000 attempts to the proxy, with 13 safe
+503 responses. Connection loss, Redis access-error metrics and API CPU throttling
+remain diagnostic findings, rather than accepted performance evidence.
+
+Still required: successful 1,000 same-key arrivals across two API processes, payload-load and
 revision-SQL counts separately, representative dataset/host/load duration/error
 rates, live TMDB acceptance and Phase 07 performance targets. Bounded admission
 may return 503 under burst overload; disclose rejection rates. The current

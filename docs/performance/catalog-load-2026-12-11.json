@@ -1,0 +1,416 @@
+{
+  "run_id": "20261211-123229-cc5187",
+  "source_commit": "97ba0e78f9c9bd3e96ca7ebe88c38a8a595ba4b0",
+  "jar_sha256": "d9cb157dbcefda372015df0a7ef947cc41c75aaad3721da649f2859d6dc1c32d",
+  "measurement_complete": true,
+  "stampede_target_passed": false,
+  "host_logical_cpus": 12,
+  "docker_memory_bytes": 3941220352,
+  "docker_version": "29.6.1",
+  "dataset": {
+    "movies": 1000,
+    "published": 800,
+    "genres": 50,
+    "memberships": 1000
+  },
+  "warmup_status_counts": {
+    "200": 4,
+    "503": 1
+  },
+  "proxy_backlog": 4096,
+  "scenarios": [
+    {
+      "name": "movies-cold",
+      "endpoint": "/api/v1/movies?limit=20",
+      "concurrency": 1000,
+      "cold_at_start": true,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 166,
+        "statuses": {
+          "503": 351,
+          "0": 483,
+          "200": 166
+        },
+        "invalid_responses": 0,
+        "transport_errors": 483,
+        "status_503_rate": 0.351,
+        "error_rate": 0.834,
+        "upstreams": {
+          "172.22.0.5:8080": 259,
+          "172.22.0.4:8080": 258
+        },
+        "p50_ms": 4433.5043,
+        "p95_ms": 13698.8201,
+        "p99_ms": 14597.4957,
+        "success_p95_ms": 14647.786,
+        "dispatch_p95_ms": 719.2054,
+        "dispatch_max_ms": 756.5781,
+        "wall_seconds": 15.4365026,
+        "rps": 64.78151339798951
+      },
+      "sql_and_cache_counts": {
+        "total_statement_calls": 1302,
+        "revision_queries": 787,
+        "payload_queries": 325,
+        "movie_page_queries": 167,
+        "genre_hydration_queries": 158,
+        "genre_page_queries": 0,
+        "other_statement_calls": 190,
+        "load": 167.0,
+        "rejected": 332.0,
+        "hit": 41.0,
+        "wait": 54.0,
+        "wait_timeout": 3.0,
+        "redis_unavailable": 282.0
+      },
+      "proxy_requests": 517,
+      "proxy_backend_counts": [
+        259,
+        258
+      ],
+      "proxy_p95_ms": 13041.0,
+      "transport_failure_classes": {
+        "ConnectException": 483
+      },
+      "resource_observation_deltas": {
+        "api1": {
+          "nr_periods": 268,
+          "nr_throttled": 165,
+          "throttled_usec": 122744547,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 369340416
+        },
+        "api2": {
+          "nr_periods": 270,
+          "nr_throttled": 106,
+          "throttled_usec": 80081643,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 360263680
+        },
+        "postgres": {
+          "nr_periods": 192,
+          "nr_throttled": 5,
+          "throttled_usec": 508450,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 139563008
+        },
+        "redis": {
+          "nr_periods": 282,
+          "nr_throttled": 2,
+          "throttled_usec": 9756,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 8105984
+        },
+        "proxy": {
+          "nr_periods": 147,
+          "nr_throttled": 31,
+          "throttled_usec": 3278633,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 18137088
+        }
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      },
+      "proxy_observed_rps": 33.49204242676058,
+      "validated_success_rps": 10.753731224066259
+    },
+    {
+      "name": "movies-warm",
+      "endpoint": "/api/v1/movies?limit=20",
+      "concurrency": 1000,
+      "cold_at_start": false,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 107,
+        "statuses": {
+          "503": 306,
+          "200": 107,
+          "0": 587
+        },
+        "invalid_responses": 0,
+        "transport_errors": 587,
+        "status_503_rate": 0.306,
+        "error_rate": 0.893,
+        "upstreams": {
+          "172.22.0.4:8080": 207,
+          "172.22.0.5:8080": 206
+        },
+        "p50_ms": 3.7007,
+        "p95_ms": 9262.4238,
+        "p99_ms": 10538.2349,
+        "success_p95_ms": 10705.2769,
+        "dispatch_p95_ms": 877.6408,
+        "dispatch_max_ms": 905.1349,
+        "wall_seconds": 11.0580431,
+        "rps": 90.43191376239074
+      },
+      "sql_and_cache_counts": {
+        "total_statement_calls": 936,
+        "revision_queries": 554,
+        "payload_queries": 251,
+        "movie_page_queries": 128,
+        "genre_hydration_queries": 123,
+        "genre_page_queries": 0,
+        "other_statement_calls": 131,
+        "redis_unavailable": 238.0,
+        "rejected": 294.0,
+        "hit": 18.0,
+        "wait": 0.0,
+        "wait_timeout": 0.0,
+        "load": 130.0
+      },
+      "proxy_requests": 413,
+      "proxy_backend_counts": [
+        206,
+        207
+      ],
+      "proxy_p95_ms": 7941.0,
+      "transport_failure_classes": {
+        "ConnectException": 587
+      },
+      "resource_observation_deltas": {
+        "api1": {
+          "nr_periods": 248,
+          "nr_throttled": 118,
+          "throttled_usec": 93444613,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 384212992
+        },
+        "api2": {
+          "nr_periods": 239,
+          "nr_throttled": 108,
+          "throttled_usec": 85058999,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 376664064
+        },
+        "postgres": {
+          "nr_periods": 157,
+          "nr_throttled": 2,
+          "throttled_usec": 29110,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 140017664
+        },
+        "redis": {
+          "nr_periods": 248,
+          "nr_throttled": 5,
+          "throttled_usec": 171265,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 8105984
+        },
+        "proxy": {
+          "nr_periods": 118,
+          "nr_throttled": 35,
+          "throttled_usec": 4894986,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 18137088
+        }
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      },
+      "proxy_observed_rps": 37.34838038386737,
+      "validated_success_rps": 9.67621477257581
+    },
+    {
+      "name": "genres-cold",
+      "endpoint": "/api/v1/genres?limit=20",
+      "concurrency": 1000,
+      "cold_at_start": true,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 50,
+        "statuses": {
+          "200": 50,
+          "503": 528,
+          "0": 422
+        },
+        "invalid_responses": 0,
+        "transport_errors": 422,
+        "status_503_rate": 0.528,
+        "error_rate": 0.95,
+        "upstreams": {
+          "172.22.0.5:8080": 289,
+          "172.22.0.4:8080": 289
+        },
+        "p50_ms": 4967.5858,
+        "p95_ms": 8888.548,
+        "p99_ms": 9842.1176,
+        "success_p95_ms": 9457.741,
+        "dispatch_p95_ms": 843.7178,
+        "dispatch_max_ms": 887.4583,
+        "wall_seconds": 11.7146425,
+        "rps": 85.36325372285155
+      },
+      "sql_and_cache_counts": {
+        "total_statement_calls": 817,
+        "revision_queries": 637,
+        "payload_queries": 90,
+        "movie_page_queries": 0,
+        "genre_hydration_queries": 0,
+        "genre_page_queries": 90,
+        "other_statement_calls": 90,
+        "redis_unavailable": 248.0,
+        "rejected": 505.0,
+        "hit": 0.0,
+        "wait": 196.0,
+        "wait_timeout": 22.0,
+        "load": 90.0
+      },
+      "proxy_requests": 578,
+      "proxy_backend_counts": [
+        289,
+        289
+      ],
+      "proxy_p95_ms": 7397.0,
+      "transport_failure_classes": {
+        "ConnectException": 422
+      },
+      "resource_observation_deltas": {
+        "api1": {
+          "nr_periods": 247,
+          "nr_throttled": 110,
+          "throttled_usec": 82732218,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 398438400
+        },
+        "api2": {
+          "nr_periods": 246,
+          "nr_throttled": 114,
+          "throttled_usec": 88124240,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 389578752
+        },
+        "postgres": {
+          "nr_periods": 146,
+          "nr_throttled": 3,
+          "throttled_usec": 9698,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 140750848
+        },
+        "redis": {
+          "nr_periods": 266,
+          "nr_throttled": 3,
+          "throttled_usec": 342379,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 8978432
+        },
+        "proxy": {
+          "nr_periods": 123,
+          "nr_throttled": 35,
+          "throttled_usec": 4954300,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 19771392
+        }
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      },
+      "proxy_observed_rps": 49.3399606518082,
+      "validated_success_rps": 4.268162686142578
+    },
+    {
+      "name": "movies-control",
+      "endpoint": "/api/v1/movies?limit=20",
+      "concurrency": 50,
+      "cold_at_start": false,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 987,
+        "statuses": {
+          "200": 987,
+          "503": 13
+        },
+        "invalid_responses": 0,
+        "transport_errors": 0,
+        "status_503_rate": 0.013,
+        "error_rate": 0.013000000000000012,
+        "upstreams": {
+          "172.22.0.4:8080": 501,
+          "172.22.0.5:8080": 499
+        },
+        "p50_ms": 1346.1577,
+        "p95_ms": 3195.7672,
+        "p99_ms": 4498.7174,
+        "success_p95_ms": 3091.3902,
+        "dispatch_p95_ms": 27590.4722,
+        "dispatch_max_ms": 29889.8621,
+        "wall_seconds": 31.0854969,
+        "rps": 32.16934261070152
+      },
+      "sql_and_cache_counts": {
+        "total_statement_calls": 3138,
+        "revision_queries": 2283,
+        "payload_queries": 569,
+        "movie_page_queries": 285,
+        "genre_hydration_queries": 284,
+        "genre_page_queries": 0,
+        "other_statement_calls": 286,
+        "redis_unavailable": 296.0,
+        "rejected": 12.0,
+        "hit": 704.0,
+        "wait": 0.0,
+        "wait_timeout": 0.0,
+        "load": 285.0
+      },
+      "proxy_requests": 1000,
+      "proxy_backend_counts": [
+        499,
+        501
+      ],
+      "proxy_p95_ms": 3186.0,
+      "transport_failure_classes": {},
+      "resource_observation_deltas": {
+        "api1": {
+          "nr_periods": 380,
+          "nr_throttled": 316,
+          "throttled_usec": 259770378,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 405123072
+        },
+        "api2": {
+          "nr_periods": 377,
+          "nr_throttled": 319,
+          "throttled_usec": 285482193,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 395706368
+        },
+        "postgres": {
+          "nr_periods": 333,
+          "nr_throttled": 4,
+          "throttled_usec": 11088,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 140840960
+        },
+        "redis": {
+          "nr_periods": 371,
+          "nr_throttled": 1,
+          "throttled_usec": 6463,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 8978432
+        },
+        "proxy": {
+          "nr_periods": 306,
+          "nr_throttled": 10,
+          "throttled_usec": 886612,
+          "oom_kill": 0,
+          "lifetime_memory_peak_bytes": 19771392
+        }
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      },
+      "proxy_observed_rps": 32.16934261070152,
+      "validated_success_rps": 31.7511411567624
+    }
+  ]
+}
