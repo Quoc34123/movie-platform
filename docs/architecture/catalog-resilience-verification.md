@@ -21,16 +21,20 @@ If serialization/publication fails, the current owner can serve its database
 result; another request may need to fill again. Healthy, successful publication
 is a condition of the one-payload-load claim.
 
-Revision lookups use caller-led cohorts with at most 1,024 registered readers per
+Revision lookups use caller-led cohorts with at most 1,024 active readers per
 coordinator and one physical query at a time, with a one-second statement timeout.
 Each cohort is sealed before SQL starts; later arrivals require a new query.
 No revision value is cached between calls and no background executor is used.
-The timed query-start admission budget is 100 ms. Admitted followers retain
+The timed query-start admission budget is 100 ms measured at method entry,
+including acquisition of a fair interruptible registration/sealing gate. The
+reader bound includes callers waiting to register. Admitted followers retain
 their overall deadline; an executing leader retains the physical SQL timeout.
-This admission budget starts after registration monitor entry. The
-[JFR diagnosis](../performance/catalog-jfr-2026-12-11.md) recorded seconds-long
-entry/reacquisition waits outside that timed policy. It is not a bound on total
-local scheduling time; deadline-aware registration remains an open fix.
+Per-call result signals and atomic cancellation let timeout, interruption,
+completion and reader-permit release finish without reacquiring that gate.
+The [JFR diagnosis](../performance/catalog-jfr-2026-12-11.md) motivated this change:
+the previous admission clock started after an unbounded intrinsic-monitor entry.
+JVM pauses and descheduling can still delay observing a deadline; this is not a
+hard response-time guarantee.
 Supplier loads have eight local permits and short read-only transactions with
 one-second transaction/JDBC statement deadlines. Admission waits at most 100 ms.
 Redis failures use these same bounded supplier permits and recheck revisions.
@@ -122,6 +126,13 @@ tests, 214 successful and ten existing skips. Revision SQL decreased from 4,333 
 870 across four workloads, but safe 503s increased and the control regressed.
 This scheduling policy has not earned performance acceptance; query/connection
 and JVM scheduling profiling remains next.
+
+The [admission deadline fix](../performance/catalog-admission-2026-12-11.md)
+implements timed registration and gate-independent completion described above.
+Full verification passed 230 discovered tests, 220 successful and ten existing
+skips. The unprofiled workloads still failed acceptance: 503s increased to 3,141.
+Current `revision_admission:capacity` cannot separate the reader cap, gate wait
+and query-start queue budget; that distinction remains the next diagnostic step.
 
 Meter names are exported in Prometheus's normalized form. `load` counts supplier
 invocations, including 404 and failed loads, rather than SQL statements.
