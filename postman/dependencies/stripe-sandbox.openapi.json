@@ -225,6 +225,62 @@
             }
           }
         ]
+      },
+      "delete": {
+        "operationId": "cancel_subscription_for_deletion",
+        "summary": "Immediately cancel an owned sandbox subscription",
+        "description": "Documentation-only dependency extension. Not simulated or runtime verified in the account deletion slice. Adapter retrieves and validates sandbox/attempt binding before mutation and confirms terminal state afterward.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provider object; caller must confirm terminal state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/checkout/sessions/{id}/expire": {
+      "post": {
+        "operationId": "expire_checkout_for_deletion",
+        "summary": "Expire an owned open sandbox checkout",
+        "description": "Documentation-only dependency extension. Not simulated or runtime verified in the account deletion slice. Adapter retrieves and validates sandbox/attempt binding before mutation and confirms terminal state afterward.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provider object; caller must confirm terminal state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

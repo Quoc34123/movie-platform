@@ -29,3 +29,8 @@
 .banner { padding: 12px 5%; background: #6c3c23; color: #fff; font-size: 13px; }.loading { margin: 18vh auto; color: #bfbdbd; }
 @media (max-width: 850px) { .home { grid-template-columns: 1fr; gap: 60px; }.poster { width: min(500px, 90%); min-height: 450px; margin: auto; }.heroCopy h1 { font-size: clamp(54px, 10vw, 78px); } .header { flex-wrap: wrap; padding-top: 18px; padding-bottom: 18px; gap: 16px; }.header nav { flex-wrap: wrap; } }
 @media (max-width: 520px) { .header { min-height: 72px; }.brand { font-size: 11px; letter-spacing: .06em; }.brand > span { margin-right: 4px; }.header nav { gap: 12px; }.header nav a { font-size: 12px; }.header nav a:first-child { display: none; }.header nav .navCta { padding: 9px; }.page { margin: 45px auto 70px; }.intro h1 { font-size: 40px; }.heroCopy h1 { font-size: 54px; }.poster { min-height: 390px; }.poster strong { font-size: 57px; }.footer { font-size: 11px; }.setting { align-items: flex-start; }.add { flex-direction: column; } }
+.deletion { margin-top: 32px; padding-top: 24px; border-top: 1px solid #d9aca5; }
+.deletion p { line-height: 1.65; }
+.deletionFields { display: grid; gap: 18px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.deletionFields legend { margin-bottom: 18px; font-weight: 600; }
+.deletion button.danger { color: #8d2525; border-color: #c68c85; background: #fff3ef; }

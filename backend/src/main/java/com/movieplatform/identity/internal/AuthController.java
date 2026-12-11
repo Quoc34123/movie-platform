@@ -30,11 +30,13 @@ class AuthController {
     private final ApiErrorWriter errors;
     private final JdbcTemplate jdbc;
     private final IdentityProfiles profiles;
+    private final IdentityDeletion deletion;
 
     AuthController(IdentityAccounts accounts, AuthSessions sessions, AuthTokens tokens, AuthCookies cookies,
-                   AuthRateLimiter limits, ApiErrorWriter errors, JdbcTemplate jdbc, IdentityProfiles profiles) {
+                   AuthRateLimiter limits, ApiErrorWriter errors, JdbcTemplate jdbc, IdentityProfiles profiles, IdentityDeletion deletion) {
         this.accounts = accounts; this.sessions = sessions; this.tokens = tokens; this.cookies = cookies;
         this.limits = limits; this.errors = errors; this.jdbc = jdbc; this.profiles = profiles;
+        this.deletion = deletion;
     }
 
     @GetMapping("/csrf")
@@ -91,6 +93,17 @@ class AuthController {
                 "emailVerified", account.get("email_verified"), "profiles", profiles.list(id));
     }
 
+    @DeleteMapping("/account")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    Map<String, String> deleteAccount(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Deletion input,
+                                     HttpServletRequest request, HttpServletResponse response) {
+        limits.ip(request.getRemoteAddr());
+        limits.account(jwt.getSubject());
+        deletion.request(UUID.fromString(jwt.getSubject()), UUID.fromString(jwt.getClaimAsString("sid")), input.password(), input.confirmation());
+        cookies.clear(request, response);
+        return Map.of("message", "Account deleted and all sessions revoked. Sandbox provider cleanup is pending.", "providerCleanup", "pending");
+    }
+
     @ExceptionHandler(AuthFailure.class)
     void failure(AuthFailure failure, HttpServletRequest request, HttpServletResponse response) throws IOException {
         if (request.getRequestURI().equals("/api/v1/auth/refresh")) cookies.clear(request, response);
@@ -107,5 +120,8 @@ class AuthController {
     }
     record Registration(@Size(max = 300) String email, @Size(max = 72) String password, @Size(max = 200) String name) {
         @Override public String toString() { return "Registration[redacted]"; }
+    }
+    record Deletion(@Size(min = 1, max = 72) String password, @Size(max = 6) String confirmation) {
+        @Override public String toString() { return "Deletion[redacted]"; }
     }
 }

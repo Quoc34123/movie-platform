@@ -2,11 +2,118 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.13.0",
+    "version": "1.14.0",
     "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Verified Free viewers can play separately classified trailers. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
+    "/api/v1/auth/account": {
+      "delete": {
+        "operationId": "deleteViewerAccount",
+        "summary": "Permanently delete the Viewer account and revoke every session",
+        "description": "Irreversible local deletion after current-password reauthentication and exact DELETE confirmation. Clears refresh/CSRF cookies. Provider cleanup is queued, not completed by the response. Admin accounts return 403. No automatic retry: a lost response is ambiguous. IP (60/min) and account (5/min) Redis limits fail closed. Requires same-origin CSRF even with bearer authentication.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Local account/profile/activity/session/email data removed atomically; sandbox provider cleanup durably pending. Cookies cleared. Cache-Control: no-store.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "providerCleanup"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "providerCleanup": {
+                      "type": "string",
+                      "enum": [
+                        "pending"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid password, confirmation or request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, revoked or expired session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF failed or Admin account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many reauthentication attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Rate limiting or local dependencies unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
   "/api/v1/profiles/{profileId}/watch-progress/{movieId}": {
     "get": {
       "operationId": "getWatchProgress",
@@ -2011,6 +2118,27 @@
       }
     },
     "schemas": {
+      "AccountDeletionInput": {
+        "type": "object",
+        "required": [
+          "password",
+          "confirmation"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 72,
+            "writeOnly": true
+          },
+          "confirmation": {
+            "type": "string",
+            "enum": [
+              "DELETE"
+            ]
+          }
+        }
+      },
       "MediaUploadInput": {
         "type": "object",
         "required": [

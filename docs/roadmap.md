@@ -75,6 +75,7 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 - [ ] Adaptive hls.js, progress every ten seconds, latest-position resume and short-lived playback sessions.
   - Shared native HLS/hls.js player, sixty-second session renewal and nominal ten-second PostgreSQL progress checkpoints/resume implemented. Progress runtime verification and Redis write-behind remain open.
 - [ ] Account deletion/revocation/provider cancellation workflow and privacy page.
+  - Viewer password-confirmed local deletion, immediate session/profile/activity revocation, durable sandbox checkout/subscription closure and public Privacy copy implemented. Production compile/lint and read-only review only; runtime/concurrency/Stripe/browser acceptance stays open. Ambiguous provider creation can require operator recovery; see [implementation and operating limits](architecture/account-deletion-verification.md).
 - [ ] E2E register → verify → sandbox upgrade → play → leave → resume; cross-profile and Free/full denial tests.
 
 ## Phase 07 — Advanced and testing
