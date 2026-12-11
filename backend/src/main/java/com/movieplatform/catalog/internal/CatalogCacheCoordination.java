@@ -15,6 +15,9 @@ import java.util.function.Supplier;
 /** Local admission; no database connection is held during Redis coordination. */
 @Component
 class CatalogCacheCoordination {
+    enum Stage { REDIS_READ, REDIS_ACQUIRE, REDIS_PUBLISH, REDIS_RELEASE, REVISION_ADMISSION, PAYLOAD_ADMISSION,
+        REVISION_DATABASE, PAYLOAD_DATABASE, COORDINATION_WAIT, FALLBACK }
+    enum Cause { TIMEOUT, CONNECTION, COMMAND, OTHER, CAPACITY, DEADLINE, INTERRUPTED }
     private final Semaphore revisions=new Semaphore(16,true);
     private final Semaphore loads=new Semaphore(8,true);
     private final JdbcTemplate revisionJdbc;
@@ -33,24 +36,64 @@ class CatalogCacheCoordination {
         this(jdbc,new JdbcTransactionManager(java.util.Objects.requireNonNull(jdbc.getDataSource())),new SimpleMeterRegistry());
     }
     long revision(long deadline) {
-        return admitted(revisions,deadline,() -> revisionJdbc.queryForObject("SELECT revision FROM catalog_cache_state WHERE id=1",Long.class));
+        try {
+            return admitted(revisions,Stage.REVISION_ADMISSION,deadline,() -> revisionJdbc.queryForObject("SELECT revision FROM catalog_cache_state WHERE id=1",Long.class));
+        } catch(org.springframework.dao.DataAccessException failure) {
+            failure(Stage.REVISION_DATABASE,failure); throw failure;
+        }
     }
     <T> T load(long deadline,Supplier<T> supplier) {
-        return admitted(loads,deadline,() -> {
-            event("load");
-            return read.execute(status -> supplier.get());
-        });
+        try {
+            return admitted(loads,Stage.PAYLOAD_ADMISSION,deadline,() -> {
+                event("load");
+                return read.execute(status -> supplier.get());
+            });
+        } catch(org.springframework.dao.DataAccessException | org.springframework.transaction.TransactionException failure) {
+            failure(Stage.PAYLOAD_DATABASE,failure); throw failure;
+        }
     }
     void event(String event) { metrics.counter("movie.catalog.cache", "event",event).increment(); }
-    private <T> T admitted(Semaphore semaphore,long deadline,Supplier<T> work) {
+    void redisFailure(Stage stage,org.springframework.dao.DataAccessException failure) {
+        // Release errors were deliberately absent from the legacy counter.
+        if(stage!=Stage.REDIS_RELEASE) event("redis_unavailable");
+        failure(stage,failure);
+    }
+    void failure(Stage stage,Cause cause) {
+        metrics.counter("movie.catalog.cache.failure","stage",stage.name().toLowerCase(java.util.Locale.ROOT),
+                "cause",cause.name().toLowerCase(java.util.Locale.ROOT)).increment();
+    }
+    private void failure(Stage stage,Throwable failure) {
+        Cause cause=Cause.OTHER;
+        // Bounded traversal also handles malformed cyclic cause chains without logging details.
+        for(int depth=0;failure!=null && depth<16;depth++,failure=failure.getCause()) {
+            if(failure instanceof org.springframework.dao.QueryTimeoutException
+                    || failure instanceof io.lettuce.core.RedisCommandTimeoutException
+                    || failure instanceof java.util.concurrent.TimeoutException
+                    || failure instanceof java.sql.SQLTimeoutException
+                    || failure instanceof org.springframework.transaction.TransactionTimedOutException) {
+                cause=Cause.TIMEOUT; break;
+            }
+            if(failure instanceof org.springframework.data.redis.RedisConnectionFailureException
+                    || failure instanceof org.springframework.jdbc.CannotGetJdbcConnectionException
+                    || failure instanceof java.sql.SQLTransientConnectionException
+                    || failure instanceof java.sql.SQLNonTransientConnectionException
+                    || failure instanceof java.net.ConnectException) cause=Cause.CONNECTION;
+            else if(failure instanceof io.lettuce.core.RedisCommandExecutionException && cause==Cause.OTHER) cause=Cause.COMMAND;
+        }
+        failure(stage,cause);
+    }
+    private <T> T admitted(Semaphore semaphore,Stage stage,long deadline,Supplier<T> work) {
         boolean acquired=false;
         try {
             long remaining=Math.min(TimeUnit.MILLISECONDS.toNanos(100),deadline-System.nanoTime());
             if(remaining<=0 || !(acquired=semaphore.tryAcquire(remaining,TimeUnit.NANOSECONDS))) {
-                event("rejected"); throw new CatalogProblem(503);
+                event("rejected");
+                failure(stage,System.nanoTime()>=deadline ? Cause.DEADLINE : Cause.CAPACITY);
+                throw new CatalogProblem(503);
             }
             return work.get();
         } catch(InterruptedException interrupted) {
+            failure(stage,Cause.INTERRUPTED);
             Thread.currentThread().interrupt(); throw new CatalogProblem(503);
         } finally { if(acquired) semaphore.release(); }
     }

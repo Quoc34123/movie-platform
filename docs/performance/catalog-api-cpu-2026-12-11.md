@@ -5,6 +5,9 @@ control, but did not meet burst, one-fill or latency acceptance.** Both two-CPU
 bursts still returned 860–955 HTTP 503s per 1,000 requests. CPU quota alone is not
 a demonstrated fix. Application code and production resource settings are unchanged.
 
+Follow-up: [bounded failure classification](catalog-failure-2026-12-11.md) now
+measures the Redis causes and admission stages left unresolved here.
+
 This continues the [generator placement diagnosis](catalog-transport-2026-12-11.md).
 That experiment delivered every Docker-network request to the proxy but returned
 945–954 safe 503s per 1,000-attempt burst with one CPU per API. API throttling and

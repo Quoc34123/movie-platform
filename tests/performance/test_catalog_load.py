@@ -4,10 +4,18 @@ import uuid
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from catalog_load import Fixture, command, summarize, verdict, reconcile_proxy, sql_counts
+from catalog_load import Fixture, command, summarize, verdict, reconcile_proxy, sql_counts, parse_metrics
 
 
 class MeasurementTests(unittest.TestCase):
+    def test_failure_metrics_keep_stage_and_cause_separate_from_legacy_events(self):
+        values=parse_metrics('''movie_catalog_cache_total{event="load"} 2.0
+movie_catalog_cache_total{event="redis_unavailable"} 3.0
+movie_catalog_cache_failure_total{cause="timeout",stage="redis_read"} 7.0
+movie_catalog_cache_failure_total{stage="revision_admission",cause="capacity"} 11.0
+''')
+        self.assertEqual(values,{"load":2,"redis_unavailable":3,"failure:redis_read:timeout":7,"failure:revision_admission:capacity":11})
+
     @unittest.skipUnless(os.environ.get("CATALOG_DOCKER_TESTS")=="1","Opt-in owned Docker lifecycle check")
     def test_owned_cpu_updates_and_teardown_remove_profiled_generator_and_network(self):
         evidence=Path(__file__).resolve().parents[2]/".artifacts"/"catalog-load"/("cleanup-check-"+uuid.uuid4().hex[:8])

@@ -17,6 +17,8 @@ import java.util.HexFormat;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import java.util.concurrent.TimeUnit;
+import static com.movieplatform.catalog.internal.CatalogCacheCoordination.Stage.*;
+import static com.movieplatform.catalog.internal.CatalogCacheCoordination.Cause.*;
 
 /** Cache only public DTOs. PostgreSQL revisions fence fills across processes and Redis outages. */
 @Component
@@ -49,12 +51,15 @@ class CatalogPublicCache {
             long revision=revision(deadline);
             String key="movie:catalog:v1:"+revision+":"+suffix;
             String owner=null;
+            CatalogCacheCoordination.Stage redisStage=REDIS_READ;
             try {
                 T cached=cached(key,type,revision,deadline);
                 if(cached!=null) return cached;
+                redisStage=REDIS_ACQUIRE;
                 owner=leases.acquire(key);
                 if(owner!=null) {
                     // Another owner may have published just before releasing its lease.
+                    redisStage=REDIS_READ;
                     cached=cached(key,type,revision,deadline);
                     if(cached!=null) return cached;
                     if(revision!=revision(deadline)) continue;
@@ -62,20 +67,24 @@ class CatalogPublicCache {
                 }
             } catch(RevisionChanged changed) { continue;
             } catch(DataAccessException unavailable) {
-                coordination.event("redis_unavailable");
+                coordination.redisFailure(redisStage,unavailable);
                 return fallback(deadline,load);
             } finally {
                 if(owner!=null) {
                     try { leases.release(key,owner); }
-                    catch(DataAccessException unavailable) { /* Lease expires; never remove another owner. */ }
+                    catch(DataAccessException unavailable) { coordination.redisFailure(REDIS_RELEASE,unavailable); }
                 }
             }
             if(System.nanoTime()>=waitUntil) break;
             coordination.event("wait");
             try { Thread.sleep(ThreadLocalRandom.current().nextLong(25,76)); }
-            catch(InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new CatalogProblem(503); }
+            catch(InterruptedException interrupted) {
+                coordination.failure(COORDINATION_WAIT,INTERRUPTED);
+                Thread.currentThread().interrupt(); throw new CatalogProblem(503);
+            }
         }
         coordination.event("wait_timeout");
+        coordination.failure(COORDINATION_WAIT,System.nanoTime()>=deadline ? DEADLINE : TIMEOUT);
         throw new CatalogProblem(503);
     }
 
@@ -107,7 +116,7 @@ class CatalogPublicCache {
             int ttl=missing==null ? ThreadLocalRandom.current().nextInt(48,73) : ThreadLocalRandom.current().nextInt(8,13);
             if(!leases.publish(key,owner,payload,ttl)) throw new RevisionChanged();
         } catch(JacksonException serialization) { /* The owner may serve its authoritative result. */
-        } catch(DataAccessException unavailable) { coordination.event("redis_unavailable"); }
+        } catch(DataAccessException unavailable) { coordination.redisFailure(REDIS_PUBLISH,unavailable); }
         if(missing!=null) throw missing;
         return value;
     }
@@ -123,6 +132,7 @@ class CatalogPublicCache {
             if(missing!=null) throw missing;
             return value;
         }
+        coordination.failure(FALLBACK,DEADLINE);
         throw new CatalogProblem(503);
     }
 

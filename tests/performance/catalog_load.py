@@ -84,6 +84,18 @@ def get(url):
     with urllib.request.urlopen(url, timeout=10) as response: return response.read()
 
 
+def parse_metrics(raw):
+    values={}
+    for labels,value in re.findall(r'^movie_catalog_cache(?:_total)?\{([^}]+)\}\s+(\S+)',raw,re.M):
+        match=re.search(r'event="([^"]+)"',labels)
+        if match: values[match.group(1)]=float(value)
+    for labels,value in re.findall(r'^movie_catalog_cache_failure(?:_total)?\{([^}]+)\}\s+(\S+)',raw,re.M):
+        tags=dict(re.findall(r'(\w+)="([^"]+)"',labels))
+        values["failure:"+tags["stage"]+":"+tags["cause"]]=float(value)
+    if "load" not in values: raise ValueError("Missing per-API cache load counter")
+    return values
+
+
 class Fixture:
     def __init__(self, root, jar, evidence):
         self.root, self.jar, self.evidence = root, jar, evidence
@@ -246,12 +258,7 @@ http {
         result={}
         for api,url in self.apis.items():
             raw=get(url+"/actuator/prometheus").decode()
-            values={}
-            for labels,value in re.findall(r'^movie_catalog_cache(?:_total)?\{([^}]+)\}\s+(\S+)',raw,re.M):
-                match=re.search(r'event="([^"]+)"',labels)
-                if match: values[match.group(1)]=float(value)
-            if "load" not in values: raise ValueError("Missing per-API cache load counter")
-            result[api]=values
+            result[api]=parse_metrics(raw)
         return result
 
     def resources(self):
@@ -316,6 +323,7 @@ def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes, pla
             else: raise RuntimeError("Generator ready barrier timed out")
             resources_before=fixture.resources()
             before=fixture.metrics()
+            fixture.compose("exec","-T","redis","redis-cli","INFO","all",log=fixture.evidence/(name+"-redis-before.txt"))
             fixture.sql("SELECT pg_stat_statements_reset()")
             Path(str(csv_path)+".go").write_text("go",encoding="utf-8")
             if process.wait(timeout=90): raise RuntimeError("Generator failed; inspect its log")
@@ -333,6 +341,7 @@ def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes, pla
         if sum(r.get("id","").startswith(prefix+"-") for r in proxy_rows)==count: break
         time.sleep(.5); proxy_rows=fixture.logs()
     statements=fixture.statements(); after=fixture.metrics()
+    fixture.compose("exec","-T","redis","redis-cli","INFO","all",log=fixture.evidence/(name+"-redis-after.txt"))
     resources_after=fixture.resources()
     for suffix,value in [("sql",statements),("metrics-before",before),("metrics-after",after)]:
         (fixture.evidence/(name+"-"+suffix+".json")).write_text(json.dumps(value,indent=2),encoding="utf-8")

@@ -105,5 +105,11 @@ profiles. It does not establish sustained capacity, production p95, homepage
 cache hit ratio or performance with an external generator. Keep payload fills,
 payload SQL, revision SQL and total statement calls separate. The movie-page
 supplier currently runs a page query plus a genre hydration query.
+
+Instrumented JARs also export bounded `movie_catalog_cache_failure_total` series.
+Snapshots and summed counts store them as `failure:<stage>:<cause>` alongside the
+legacy event counters. These count overlapping failure events, not unique failed
+requests; release failures are observed separately from legacy `redis_unavailable`.
+See the [stage/cause definitions](../../docs/architecture/catalog-resilience-verification.md).
 PostgreSQL statement counters cover successful executions; failed or canceled
 SQL may be absent. They are not a count of every attempted SQL operation.

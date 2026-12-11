@@ -63,6 +63,46 @@ Counters use bounded labels only:
 - `movie.catalog.cache{event=load|hit|wait|wait_timeout|rejected|redis_unavailable}`
 - `movie.catalog.tmdb{event=opened|deferred|retry}`
 
+Additional diagnostic counter: `movie.catalog.cache.failure{stage,cause}`,
+exported as `movie_catalog_cache_failure_total`. Values come only from enums;
+keys, payloads, SQL, exception class names/messages and request identifiers are
+never labels. Causes are `timeout`, `connection`, `command`, `other`, `capacity`,
+`deadline`, `interrupted`. Recognized timeout types take precedence over wrapping
+connection exceptions; unknown exceptions remain `other`. A connection category
+can include failed connection acquisition, not only a broken network.
+
+| Stage | Meaning |
+|---|---|
+| `redis_read` | Reading a public cache entry |
+| `redis_acquire` | Acquiring the owner lease |
+| `redis_publish` | Publishing through the owner-fenced script |
+| `redis_release` | Releasing the owner lease; failure remains swallowed |
+| `revision_admission` | Local admission to the authoritative revision query |
+| `payload_admission` | Local admission to the database supplier |
+| `revision_database` | Failure executing/acquiring a connection for revision SQL |
+| `payload_database` | Supplier/transaction setup or database failure |
+| `coordination_wait` | Lease wait timeout, coordination deadline or interruption |
+| `fallback` | Database fallback loop exhausted its deadline |
+
+Failure counters count events, not unique failed HTTP requests. A request can
+record a Redis failure, fallback rejection and release failure; a publish/release
+failure can accompany a successful authoritative response. Detailed release
+events do not increment the legacy `redis_unavailable` event, preserving its
+previous meaning. Admission causes distinguish an exhausted overall deadline
+from the local capacity wait budget observed at rejection. Existing permits,
+timeouts, revision fencing and return/error behavior are unchanged.
+
+The load runner flattens these series to `failure:<stage>:<cause>` within each
+API's metric snapshot and summed scenario counters. Missing series are zero;
+older JARs do not expose this family. Verify the recorded JAR hash before comparing
+diagnostic coverage across runs.
+
+The [failure-classification measurement](../performance/catalog-failure-2026-12-11.md)
+records the new diagnostic JAR and its full verification (216 discovered tests,
+206 successful, ten existing skips), plus four actual two-API workloads. Revision
+admission dominated observed 503s and Redis failures classified as client timeouts;
+performance acceptance remains open.
+
 Meter names are exported in Prometheus's normalized form. `load` counts supplier
 invocations, including 404 and failed loads, rather than SQL statements.
 
