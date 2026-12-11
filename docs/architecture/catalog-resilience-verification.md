@@ -21,7 +21,12 @@ If serialization/publication fails, the current owner can serve its database
 result; another request may need to fill again. Healthy, successful publication
 is a condition of the one-payload-load claim.
 
-Revision lookups have sixteen local permits and one-second statement timeouts.
+Revision lookups use caller-led cohorts with at most 1,024 registered readers per
+coordinator and one physical query at a time, with a one-second statement timeout.
+Each cohort is sealed before SQL starts; later arrivals require a new query.
+No revision value is cached between calls and no background executor is used.
+Admission to a starting query waits at most 100 ms. Admitted followers retain
+their overall deadline; an executing leader retains the physical SQL timeout.
 Supplier loads have eight local permits and short read-only transactions with
 one-second transaction/JDBC statement deadlines. Admission waits at most 100 ms.
 Redis failures use these same bounded supplier permits and recheck revisions.
@@ -60,7 +65,7 @@ jobs that exhaust actual attempts or crash on their final claim.
 
 Counters use bounded labels only:
 
-- `movie.catalog.cache{event=load|hit|wait|wait_timeout|rejected|redis_unavailable}`
+- `movie.catalog.cache{event=load|hit|wait|wait_timeout|rejected|redis_unavailable|revision_query|revision_shared}`
 - `movie.catalog.tmdb{event=opened|deferred|retry}`
 
 Additional diagnostic counter: `movie.catalog.cache.failure{stage,cause}`,
@@ -78,6 +83,7 @@ can include failed connection acquisition, not only a broken network.
 | `redis_publish` | Publishing through the owner-fenced script |
 | `redis_release` | Releasing the owner lease; failure remains swallowed |
 | `revision_admission` | Local admission to the authoritative revision query |
+| `revision_wait` | Admitted follower exceeded its deadline or was interrupted |
 | `payload_admission` | Local admission to the database supplier |
 | `revision_database` | Failure executing/acquiring a connection for revision SQL |
 | `payload_database` | Supplier/transaction setup or database failure |
@@ -89,8 +95,11 @@ record a Redis failure, fallback rejection and release failure; a publish/releas
 failure can accompany a successful authoritative response. Detailed release
 events do not increment the legacy `redis_unavailable` event, preserving its
 previous meaning. Admission causes distinguish an exhausted overall deadline
-from the local capacity wait budget observed at rejection. Existing permits,
-timeouts, revision fencing and return/error behavior are unchanged.
+from the local capacity wait budget observed at rejection. `revision_query` counts
+physical query attempts; `revision_shared` counts additional admitted participants,
+including those who subsequently detach. Shared database failure counters count
+affected callers. Revision fencing, payload permits and physical timeouts remain
+unchanged; revision admission now uses the bounded cohorts described above.
 
 The load runner flattens these series to `failure:<stage>:<cause>` within each
 API's metric snapshot and summed scenario counters. Missing series are zero;
@@ -102,6 +111,13 @@ records the new diagnostic JAR and its full verification (216 discovered tests,
 206 successful, ten existing skips), plus four actual two-API workloads. Revision
 admission dominated observed 503s and Redis failures classified as client timeouts;
 performance acceptance remains open.
+
+The [revision batching experiment](../performance/catalog-revision-2026-12-11.md)
+uses the cohort scheduling described above. Full verification passed 224 discovered
+tests, 214 successful and ten existing skips. Revision SQL decreased from 4,333 to
+870 across four workloads, but safe 503s increased and the control regressed.
+This scheduling policy has not earned performance acceptance; query/connection
+and JVM scheduling profiling remains next.
 
 Meter names are exported in Prometheus's normalized form. `load` counts supplier
 invocations, including 404 and failed loads, rather than SQL statements.

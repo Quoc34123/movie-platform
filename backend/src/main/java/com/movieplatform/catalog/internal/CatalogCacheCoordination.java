@@ -16,9 +16,9 @@ import java.util.function.Supplier;
 @Component
 class CatalogCacheCoordination {
     enum Stage { REDIS_READ, REDIS_ACQUIRE, REDIS_PUBLISH, REDIS_RELEASE, REVISION_ADMISSION, PAYLOAD_ADMISSION,
-        REVISION_DATABASE, PAYLOAD_DATABASE, COORDINATION_WAIT, FALLBACK }
+        REVISION_DATABASE, REVISION_WAIT, PAYLOAD_DATABASE, COORDINATION_WAIT, FALLBACK }
     enum Cause { TIMEOUT, CONNECTION, COMMAND, OTHER, CAPACITY, DEADLINE, INTERRUPTED }
-    private final Semaphore revisions=new Semaphore(16,true);
+    private final CatalogRevisionReads revisions;
     private final Semaphore loads=new Semaphore(8,true);
     private final JdbcTemplate revisionJdbc;
     private final TransactionTemplate read;
@@ -28,6 +28,10 @@ class CatalogCacheCoordination {
         this.metrics=metrics;
         revisionJdbc=new JdbcTemplate(java.util.Objects.requireNonNull(jdbc.getDataSource()));
         revisionJdbc.setQueryTimeout(1);
+        revisions=new CatalogRevisionReads(() -> {
+            event("revision_query");
+            return revisionJdbc.queryForObject("SELECT revision FROM catalog_cache_state WHERE id=1",Long.class);
+        },count -> metrics.counter("movie.catalog.cache","event","revision_shared").increment(count),1024,java.time.Duration.ofMillis(100));
         read=new TransactionTemplate(manager);
         read.setReadOnly(true);
         read.setTimeout(1);
@@ -37,7 +41,16 @@ class CatalogCacheCoordination {
     }
     long revision(long deadline) {
         try {
-            return admitted(revisions,Stage.REVISION_ADMISSION,deadline,() -> revisionJdbc.queryForObject("SELECT revision FROM catalog_cache_state WHERE id=1",Long.class));
+            return revisions.read(deadline);
+        } catch(CatalogRevisionReads.Rejected rejected) {
+            switch(rejected.failure()) {
+                case CAPACITY -> { event("rejected"); failure(Stage.REVISION_ADMISSION,Cause.CAPACITY); }
+                case ADMISSION_DEADLINE -> { event("rejected"); failure(Stage.REVISION_ADMISSION,Cause.DEADLINE); }
+                case ADMISSION_INTERRUPTED -> failure(Stage.REVISION_ADMISSION,Cause.INTERRUPTED);
+                case QUERY_DEADLINE -> failure(Stage.REVISION_WAIT,Cause.DEADLINE);
+                case QUERY_INTERRUPTED -> failure(Stage.REVISION_WAIT,Cause.INTERRUPTED);
+            }
+            throw new CatalogProblem(503);
         } catch(org.springframework.dao.DataAccessException failure) {
             failure(Stage.REVISION_DATABASE,failure); throw failure;
         }

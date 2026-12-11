@@ -223,6 +223,8 @@ The [API CPU quota diagnosis](docs/performance/catalog-api-cpu-2026-12-11.md) va
 
 The [failure classification report](docs/performance/catalog-failure-2026-12-11.md) identifies revision admission as the dominant observed 503 source and Redis access failures as client timeouts. Bounded stage/cause counters and Redis server snapshots now support further diagnosis; performance acceptance remains open.
 
+The [revision batching experiment](docs/performance/catalog-revision-2026-12-11.md) preserves authoritative observations while reducing revision SQL from 4,333 to 870 in the measured workloads. HTTP 503s increased and the control regressed; this is not an accepted performance fix. Profile revision/connection and JVM scheduling waits before further concurrency changes.
+
 Home links to recent films and curated collections; `/browse` supports genres and Load more, `/search` supports typo-tolerant title/synopsis search, and film/collection detail is public. Film detail links to authenticated Premium playback. Catalog search vectors and cache revisions update transactionally; public cache successes may remain in clients for 60 seconds. See [verification and limitations](docs/architecture/catalog-search-browse-verification.md).
 
 After packaging the backend, run `.\tests\resilience\Test-CatalogDiscovery.ps1` for isolated HTTP/Postman, rename/unpublish and real Redis outage/recovery checks. The script uses temporary loopback services and needs no configured `.env`.

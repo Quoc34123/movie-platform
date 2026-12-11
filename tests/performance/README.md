@@ -113,3 +113,9 @@ requests; release failures are observed separately from legacy `redis_unavailabl
 See the [stage/cause definitions](../../docs/architecture/catalog-resilience-verification.md).
 PostgreSQL statement counters cover successful executions; failed or canceled
 SQL may be absent. They are not a count of every attempted SQL operation.
+
+Revision-batching JARs expose `revision_query` (physical attempts) and
+`revision_shared` (additional admitted participants sharing those queries).
+These are separate from payload `load` and successful PostgreSQL executions.
+`failure:revision_wait:*` records admitted follower deadline/interruption;
+`failure:revision_admission:*` records rejection before its query starts.
