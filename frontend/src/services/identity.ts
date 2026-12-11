@@ -26,7 +26,10 @@ export class IdentityClient {
   #csrfPending: Promise<CsrfGrant> | null = null
 
   private readonly fetcher: typeof fetch
-  constructor(fetcher: typeof fetch = fetch) { this.fetcher = fetcher }
+  constructor(fetcher: typeof fetch = fetch) {
+    // Browser fetch rejects an IdentityClient receiver ("Illegal invocation").
+    this.fetcher = (...args) => fetcher(...args)
+  }
 
   hasAccess() { return this.#access !== null }
   clear() { this.#access = null; this.#csrf = null }

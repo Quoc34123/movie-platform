@@ -1853,7 +1853,7 @@
     }},
     "/api/v1/auth/csrf": {"get": {
       "operationId": "getCsrfToken", "summary": "Get a cookie-backed masked CSRF token", "security": [],
-      "description": "200 sets HttpOnly SameSite=Strict CSRF cookie. Secure deployments use __Host-movie-csrf; local HTTP uses movie-csrf. No servlet session or sticky routing.",
+        "description": "200 sets an HttpOnly SameSite=Strict CSRF cookie when absent. Secure deployments use __Host-movie-csrf; local HTTP uses movie-csrf. Ordinary bearer-authenticated reads and writes retain the cookie; explicit login/logout clear it. Every unsafe request still requires the cookie and masked X-CSRF-TOKEN header. No servlet session or sticky routing.",
       "responses": {"200": {"description": "CSRF token", "headers": {"Cache-Control": {"schema": {"const": "no-store"}}},
         "content": {"application/json": {"schema": {"type": "object", "required": ["token", "headerName"], "properties": {"token": {"type": "string"}, "headerName": {"const": "X-CSRF-TOKEN"}}}}}}, "default": {"$ref": "#/components/responses/Problem"}}
     }},

@@ -4,7 +4,7 @@ A full-stack movie streaming platform built with React, TypeScript, Spring Boot,
 
 ## Project Status
 
-Under development: Identity account/profile flows, Catalog discovery/cache, private Media uploads, bounded FFmpeg/HLS processing, private Admin preview, sandbox Billing, My List and authorized Premium playback sessions are implemented locally. Admins can use the [Upload studio](docs/architecture/media-admin-upload-verification.md). Real Stripe sandbox and browser upload/playback acceptance remain open. See the [roadmap checklist](docs/roadmap.md).
+Under development: Identity account/profile flows, Catalog discovery/cache, private Media uploads, bounded FFmpeg/HLS processing, private Admin preview, sandbox Billing, My List and authorized Premium playback sessions are implemented locally. Admins can use the [Upload studio](docs/architecture/media-admin-upload-verification.md). The local viewer browser journey passes with simulated Billing; real Stripe sandbox and Admin upload browser acceptance remain open. See the [roadmap checklist](docs/roadmap.md).
 
 ## Architecture
 
@@ -99,7 +99,11 @@ Build the backend package, then run from the repository root:
 
 The command prompts for a hidden password (at least 12 Unicode characters, at most 72 UTF-8 bytes), starts a dedicated non-web process, and creates an unverified ADMIN with one `Admin` profile. It refuses existing email addresses; it never promotes a viewer or resets credentials. It uses the explicit `admin` profile with local database defaults (`POSTGRES_*`/`MOVIE_POSTGRES_PORT`), overridable through `SPRING_DATASOURCE_*`. Extra profiles activated by inherited includes/groups are rejected before beans start; configure the database through those environment variables instead. The launcher temporarily supplies the password through the child environment and restores the parent environment; passwords never belong in command arguments or `.env.example`. Local defaults are not production provisioning instructions.
 
-Account/profile persistence and owned profile operations are available internally. Public registration/login, JWT/refresh sessions, email verification and profile pages remain upcoming; this command does not provide a working login yet. See [Identity verification](docs/architecture/identity-foundation-verification.md).
+Account/profile persistence, public registration/login, JWT/refresh sessions,
+queued email verification and profile pages are implemented locally. The CLI
+command creates an administrator; sign in through the normal Login page afterward.
+See [Identity authentication evidence](docs/architecture/identity-auth-verification.md)
+and [frontend verification](docs/architecture/identity-frontend-verification.md).
 
 ### Local Services
 
@@ -121,9 +125,9 @@ Verified Premium viewers can open **Watch with Premium** from a movie detail pag
 
 Verified Free accounts can choose **Watch trailer (Free)** for published films with a ready trailer clip. Admin Upload now classifies each separate source as Full film or Trailer; existing sources default to Full film. Server-bound source types keep full films behind Premium, and trailer playback does not write full-film progress. This implementation has compilation/lint and read-only review evidence; runtime/browser security acceptance remains open. See [trailer operation, rollout and limits](docs/architecture/free-trailers-verification.md).
 
-Progress checkpoints, resume and profile-specific **Continue Watching** at `/continue-watching` are now implemented. The latest started full-film playback owns the progress writer; old devices/tabs cannot reuse an older writer epoch. Checkpoints write directly to PostgreSQL nominally every ten seconds, with best-effort final checkpoints on Stop/navigation. Failed saves display a warning. This slice has compilation/lint and read-only review evidence; runtime/browser/concurrency tests were not run. See [progress behavior and verification limits](docs/architecture/watch-progress-verification.md). Redis progress write-behind remains upcoming.
+Progress checkpoints, resume and profile-specific **Continue Watching** at `/continue-watching` are now implemented. The latest started full-film playback owns the progress writer; old devices/tabs cannot reuse an older writer epoch. Checkpoints write directly to PostgreSQL nominally every ten seconds, with best-effort final checkpoints on Stop/navigation. Failed saves display a warning. The [local viewer journey](docs/architecture/viewer-journey-verification.md) now verifies decoded private video, pause/seek checkpoints, Stop/resume, profile isolation and completed-film removal. Concurrency, outages, periodic timing and abrupt departure remain open. See [progress behavior and verification limits](docs/architecture/watch-progress-verification.md). Redis progress write-behind remains upcoming.
 
-Architecture decisions and policies are in `docs/`. The [OpenAPI contract](backend/src/main/resources/static/api/v1/openapi.json) is served at `/api/v1/openapi.json`; [saved Postman checks](postman/README.md) exercise the real proxy. The contract covers implemented foundation, Identity, Catalog and Media operations. Private HLS authorization is verified locally for Admin preview. ERD, the full ADR set, remaining business contracts, Viewer entitlements, cloud edge deployment, operational alerts, backups and production/load evidence remain acceptance work in the [roadmap](docs/roadmap.md).
+Architecture decisions and policies are in `docs/`. The [OpenAPI contract](backend/src/main/resources/static/api/v1/openapi.json) is served at `/api/v1/openapi.json`; [saved Postman checks](postman/README.md) exercise the real proxy. The contract covers implemented foundation, Identity, Catalog and Media operations. Private HLS authorization is verified locally for Admin preview. ERD, the full ADR set, remaining business contracts, remaining Viewer security scenarios, cloud edge deployment, operational alerts, backups and production/load evidence remain acceptance work in the [roadmap](docs/roadmap.md).
 
 API errors use English RFC 9457 JSON with `code` and `requestId`. A valid `X-Request-ID` (1–64 ASCII letters/digits/dot/underscore/hyphen) is returned; absent/invalid IDs are replaced. Error bodies omit query parameters, rejected values and exception messages. JSON request logs correlate that ID with method, normalized route, status and duration; request bodies and authentication headers are not logged. Identity authenticates bearer tokens against live PostgreSQL sessions; the fallback user remains disabled.
 
@@ -203,6 +207,16 @@ Reports are in `.artifacts/security/` and uploaded by CI. A scanner/network fail
 Pricing (`/pricing`) and account Subscription (`/subscription`) support Stripe test-only hosted checkout, signed durable webhook inbox, worker subscription projection and queued cancel-at-period-end. Both pages display a permanent sandbox banner; checkout requires a verified email. Real card data never passes through the application. Return URLs do not grant Premium.
 
 Configure optional `MOVIE_STRIPE_SECRET_KEY`, `MOVIE_STRIPE_PRICE` and `MOVIE_STRIPE_WEBHOOK_SECRET` in an untracked environment. Live keys are rejected; the supported price is recurring USD 10.00/month, quantity one, no trial. Missing configuration leaves checkout unavailable. [Reproduction, setup and verification limits](docs/architecture/billing-sandbox-verification.md) distinguish local HTTP simulation from the remaining real Stripe sandbox acceptance. Premium playback reads the resulting live entitlement.
+
+## Local viewer acceptance
+
+The [browser journey runner](tests/journey/README.md) builds the app and creates
+disposable services for register, email verification, simulated upgrade, private
+video playback, saved progress, Continue Watching/resume and cancellation. See
+[evidence and boundaries](docs/architecture/viewer-journey-verification.md).
+Real Stripe, Admin upload/transcoding and production gateway acceptance are
+separate. Further Catalog performance tuning is deferred at the user's request;
+the recorded failed measurements remain open.
 
 ## Content and Credits
 

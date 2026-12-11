@@ -76,6 +76,35 @@ class AuthApiTests {
     }
 
     @Test
+    void authenticatedReadsAndWritesKeepCsrfUntilExplicitLogout() throws Exception {
+        register();
+        var login = login();
+        String access = (String) body(login).get("accessToken");
+        assertThat(login.getResponse().getCookie("movie-csrf").getMaxAge()).isZero();
+        var grant = mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk()).andReturn();
+        Cookie csrf = grant.getResponse().getCookie("movie-csrf");
+        String masked = (String) body(grant).get("token");
+        for (String name : new String[]{"Kids", "Family"}) {
+            var read = mvc.perform(get("/api/v1/auth/me").cookie(csrf).header("Authorization", "Bearer " + access))
+                    .andExpect(status().isOk()).andReturn();
+            assertThat(read.getResponse().getCookie("movie-csrf")).isNull();
+            assertThat(read.getRequest().getSession(false)).isNull();
+            mvc.perform(post("/api/v1/profiles").cookie(csrf).header("Authorization", "Bearer " + access)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + name + "\"}"))
+                    .andExpect(status().isForbidden());
+            var write = mvc.perform(post("/api/v1/profiles").cookie(csrf).header("Authorization", "Bearer " + access)
+                    .header("X-CSRF-TOKEN", masked).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + name + "\"}"))
+                    .andExpect(status().isCreated()).andReturn();
+            assertThat(write.getResponse().getCookie("movie-csrf")).isNull();
+            assertThat(write.getRequest().getSession(false)).isNull();
+        }
+        var logout = mvc.perform(post("/api/v1/auth/logout-all").cookie(csrf).header("Authorization", "Bearer " + access)
+                .header("X-CSRF-TOKEN", masked)).andExpect(status().isNoContent()).andReturn();
+        assertThat(logout.getResponse().getCookie("movie-csrf").getMaxAge()).isZero();
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + access)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void loginRotationMeReplayAndLogoutAllUseLiveSessionValidation() throws Exception {
         register();
         var first = login();

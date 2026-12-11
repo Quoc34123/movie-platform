@@ -19,6 +19,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
@@ -43,6 +44,9 @@ class AuthSecurityConfiguration {
                     .logout(logout -> logout.disable())
                     .csrf(csrf -> csrf.csrfTokenRepository(cookies.csrf())
                             .csrfTokenRequestHandler(new XorCsrfTokenRequestAttributeHandler())
+                            // Stateless bearer requests must not invalidate another request's CSRF.
+                            // Controller login/logout already clear it explicitly.
+                            .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
                             .withObjectPostProcessor(new ObjectPostProcessor<CsrfFilter>() {
                                 @Override public <O extends CsrfFilter> O postProcess(O filter) {
                                     // Resource-server defaults exempt bearer requests. Our auth contract requires

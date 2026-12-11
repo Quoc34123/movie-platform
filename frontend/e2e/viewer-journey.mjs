@@ -1,0 +1,170 @@
+import { chromium, expect } from '@playwright/test'
+import { createHmac, randomUUID } from 'node:crypto'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+const base = process.env.JOURNEY_BASE
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base ?? '')) throw new Error('Owned loopback fixture required')
+const movie = process.env.JOURNEY_MOVIE
+const evidence = process.env.JOURNEY_EVIDENCE
+const steps = []
+const channel = process.env.JOURNEY_BROWSER_CHANNEL || undefined
+const browser = await chromium.launch({ channel, args: ['--autoplay-policy=no-user-gesture-required'] })
+const context = await browser.newContext({ baseURL: base })
+const page = await context.newPage()
+page.setDefaultTimeout(15_000)
+const pageErrors = []; page.on('pageerror', error => pageErrors.push(error.message))
+const requestFailures = []
+page.on('requestfailed', request => requestFailures.push({ path: new URL(request.url()).pathname, error: request.failure()?.errorText }))
+page.on('console', message => { if (message.type() === 'error') console.error('Browser:', message.text()) })
+let access
+async function api(method, path, data) {
+  const headers = { Authorization: `Bearer ${access}` }
+  if (method !== 'GET') {
+    const csrf = await context.request.get('/api/v1/auth/csrf')
+    headers['X-CSRF-TOKEN'] = (await csrf.json()).token
+  }
+  return context.request.fetch('/api/v1' + path, { method, headers, data })
+}
+async function login(email, password) {
+  await page.goto('/login')
+  await page.getByLabel('Email address').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  const response = page.waitForResponse(r => r.url().endsWith('/api/v1/auth/login') && r.request().method() === 'POST')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  const result = await response; expect(result.status()).toBe(200)
+  access = (await result.json()).accessToken
+  await expect(page).toHaveURL(/\/profiles$/)
+}
+async function stop(id) {
+  const closed = page.waitForResponse(r => r.url().endsWith(`/api/v1/playback/sessions/${id}`) && r.request().method() === 'DELETE')
+  await page.getByRole('button', { name: 'Stop playback', exact: true }).click()
+  expect((await closed).status()).toBe(204)
+  await expect(page.getByRole('button', { name: 'Start Premium playback' })).toBeEnabled()
+}
+try {
+  const email = `journey-${randomUUID()}@example.test`, password = 'Public-journey-password-42'
+  await page.goto('/register')
+  await page.getByLabel('Profile name').fill('Journey viewer')
+  await page.getByLabel('Email address').fill(email)
+  await page.getByLabel('Password (at least 12 characters)').fill(password)
+  await page.getByRole('button', { name: 'Create account', exact: true }).click()
+  await expect(page.getByText('If this address can be registered', { exact: false })).toBeVisible()
+  await login(email, password)
+  const account = await (await api('GET', '/auth/me')).json()
+  const profile = account.profiles[0].id
+  expect(account.emailVerified).toBe(false)
+  expect((await api('POST', '/playback/sessions', { profileId: profile, movieId: movie })).status()).toBe(403)
+  steps.push('Browser registration/login; unverified playback denied')
+
+  let message
+  await expect.poll(async () => {
+    const list = await (await fetch(process.env.JOURNEY_MAIL + '/api/v1/messages')).json()
+    const found = list.messages.find(item => item.To.some(to => to.Address === email))
+    if (!found) return false
+    message = await (await fetch(process.env.JOURNEY_MAIL + '/api/v1/message/' + found.ID)).json()
+    return !!message.Text
+  }, { timeout: 60_000 }).toBe(true)
+  const verification = message.Text.match(/http:\/\/127\.0\.0\.1:\d+\/verify#token=[^\s<]+/)?.[0]
+  expect(verification).toBeTruthy()
+  await page.goto(verification)
+  await expect(page.getByRole('heading', { name: 'Email verified', exact: true })).toBeVisible()
+  // Reload the authenticated account after verification; /login redirects signed-in viewers.
+  const restored = page.waitForResponse(r => r.url().endsWith('/api/v1/auth/refresh') && r.request().method() === 'POST')
+  await page.goto('/profiles')
+  const refresh = await restored; expect(refresh.status()).toBe(200)
+  access = (await refresh.json()).accessToken
+  expect((await (await api('GET', '/auth/me')).json()).emailVerified).toBe(true)
+  expect((await api('POST', '/playback/sessions', { profileId: profile, movieId: movie })).status()).toBe(403)
+  steps.push('Real worker SMTP delivery; browser verification; verified Free denied full film')
+
+  // The hosted page is explicitly a local stand-in. Never contact real Stripe.
+  await page.route('https://checkout.stripe.com/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Simulated hosted checkout</h1>' }))
+  await page.goto('/pricing')
+  await expect(page.getByRole('note')).toContainText('SANDBOX ONLY')
+  const checkoutResponse = page.waitForResponse(r => r.url().endsWith('/api/v1/billing/checkout'))
+  await page.getByRole('button', { name: 'Checkout in Stripe test mode' }).click()
+  const checkout = await checkoutResponse; expect(checkout.status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Simulated hosted checkout' })).toBeVisible()
+  const suffix = page.url().match(/cs_test_([0-9a-f]{32})$/)?.[1]; expect(suffix).toBeTruthy()
+  const body = JSON.stringify({ id: 'evt_journey_' + suffix, object: 'event', livemode: false, type: 'customer.subscription.updated', data: { object: { id: 'sub_' + suffix } } })
+  const timestamp = Math.floor(Date.now() / 1000)
+  const signature = 't=' + timestamp + ',v1=' + createHmac('sha256', 'whsec_public_fixture').update(timestamp + '.' + body).digest('hex')
+  for (let i = 0; i < 2; i++) {
+    const response = await context.request.post(base + '/api/v1/billing/webhooks/stripe', { headers: { 'Stripe-Signature': signature, 'Content-Type': 'application/json' }, data: body })
+    expect(response.status()).toBe(204)
+  }
+  await expect.poll(async () => (await (await api('GET', '/billing/subscription')).json()).premium, { timeout: 40_000 }).toBe(true)
+  steps.push('Simulated provider checkout; signed webhook replay; real worker activates Premium')
+
+  await page.goto(`/watch/${movie}?profile=${profile}`)
+  const startResponse = page.waitForResponse(r => r.url().endsWith('/api/v1/playback/sessions') && r.status() === 201)
+  await page.getByRole('button', { name: 'Start Premium playback' }).click()
+  const firstGrant = await (await startResponse).json()
+  const video = page.getByLabel('Premium playback', { exact: true })
+  // Cold AWS SDK/storage initialization alone took 5.8 seconds in the fixture.
+  await expect.poll(() => video.evaluate(element => element.readyState), { timeout: 30_000 }).toBeGreaterThanOrEqual(2)
+  await video.evaluate(async element => { element.muted = true; await element.play() })
+  await expect.poll(() => video.evaluate(element => element.getVideoPlaybackQuality().totalVideoFrames)).toBeGreaterThan(0)
+  await video.evaluate(element => { element.currentTime = 12; element.pause() })
+  const progressPath = `/profiles/${profile}/watch-progress/${movie}`
+  await expect.poll(async () => (await (await api('GET', progressPath)).json()).positionSeconds).toBeGreaterThanOrEqual(11.5)
+  const saved = await (await api('GET', progressPath)).json()
+  expect(saved.completed).toBe(false)
+  expect(saved.writeEpoch).toBe(firstGrant.writeEpoch)
+  await expect.poll(() => video.evaluate(element => element.seeking), { timeout: 15_000 }).toBe(false)
+  const secondProfile = await api('POST', '/profiles', { name: 'Another viewer' })
+  expect(secondProfile.status()).toBe(201)
+  const otherProfile = (await secondProfile.json()).id
+  expect((await (await api('GET', `/profiles/${otherProfile}/continue-watching`)).json()).items).toEqual([])
+  expect((await api('GET', `/profiles/${otherProfile}/watch-progress/${movie}`)).status()).toBe(404)
+  const anonymous = await browser.newContext()
+  expect((await anonymous.request.get(base + firstGrant.manifestUrl)).status()).toBe(403)
+  await anonymous.close()
+  const missingCsrf = await context.request.put(base + '/api/v1' + progressPath, { headers: { Authorization: `Bearer ${access}` }, data: { sessionId: firstGrant.id, writeEpoch: firstGrant.writeEpoch, sequence: 99, positionSeconds: 1, durationSeconds: 30 } })
+  expect(missingCsrf.status()).toBe(403)
+  await page.screenshot({ path: join(evidence, 'playing-and-saved.png') })
+  await stop(firstGrant.id)
+  steps.push('Real private HLS decoding and persisted checkpoint; owned-profile isolation; anonymous/CSRF denial; Stop closes playback')
+
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Continue Watching', exact: true }).click()
+  await page.reload() // Restore the account's newly created second profile.
+  await page.getByLabel('Viewing profile').selectOption(otherProfile)
+  await expect(page.getByText('No unfinished films yet.', { exact: false })).toBeVisible()
+  await page.getByLabel('Viewing profile').selectOption(profile)
+  await page.getByRole('link', { name: 'Resume Journey synthetic film', exact: true }).click()
+  const nextResponse = page.waitForResponse(r => r.url().endsWith('/api/v1/playback/sessions') && r.status() === 201)
+  await page.getByRole('button', { name: 'Start Premium playback' }).click()
+  const nextGrant = await (await nextResponse).json()
+  expect(nextGrant.writeEpoch).not.toBe(firstGrant.writeEpoch)
+  await expect.poll(() => video.evaluate(element => element.currentTime)).toBeGreaterThanOrEqual(11.5)
+  await video.evaluate(async element => { element.muted = true; await element.play() })
+  await expect.poll(() => video.evaluate(element => element.getVideoPlaybackQuality().totalVideoFrames), { timeout: 15_000 }).toBeGreaterThan(0)
+  await video.evaluate(element => element.pause())
+  // Use the live session to isolate epoch rejection; the stopped old session is already 404.
+  expect((await api('PUT', progressPath, { sessionId: nextGrant.id, writeEpoch: firstGrant.writeEpoch, sequence: 100, positionSeconds: 2, durationSeconds: 30 })).status()).toBe(409)
+  expect((await api('GET', `/profiles/${process.env.JOURNEY_FOREIGN_PROFILE}/continue-watching`)).status()).toBe(404)
+  await page.screenshot({ path: join(evidence, 'resumed.png') })
+  await video.evaluate(element => { element.currentTime = element.duration * .97; element.pause() })
+  await expect.poll(async () => (await (await api('GET', progressPath)).json()).completed).toBe(true)
+  await stop(nextGrant.id)
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Continue Watching', exact: true }).click()
+  await expect(page.getByText('No unfinished films yet.', { exact: false })).toBeVisible()
+  steps.push('Continue Watching restores real video position; stale epoch/foreign profile denied; completed film disappears')
+
+  await page.goto('/subscription')
+  await expect(page.getByRole('heading', { name: 'Premium active', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel at period end', exact: true }).click()
+  await expect.poll(async () => (await (await api('GET', '/billing/subscription')).json()).cancelAtPeriodEnd, { timeout: 30_000 }).toBe(true)
+  await page.getByRole('button', { name: 'Refresh subscription' }).click()
+  await expect(page.getByText('Cancellation scheduled.', { exact: false })).toBeVisible()
+  expect((await (await api('GET', '/billing/subscription')).json()).premium).toBe(true)
+  expect(pageErrors).toEqual([])
+  steps.push('Real cancellation worker confirms simulated cancel-at-period-end; paid-period access remains')
+  await writeFile(join(evidence, 'summary.json'), JSON.stringify({ passed: true, channel: channel ?? 'bundled Chromium', browser: await browser.version(), steps, realStripe: false, adminUpload: false, productionGateway: false }, null, 2))
+  console.log('PASS', steps)
+} catch (error) {
+  await page.screenshot({ path: join(evidence, 'failure.png') }).catch(() => {})
+  await writeFile(join(evidence, 'failure.txt'), String(error) + '\nCompleted steps: ' + steps.join('\n') + '\nRequest failures: ' + JSON.stringify(requestFailures))
+  throw error
+} finally { await browser.close() }

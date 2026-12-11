@@ -12,6 +12,10 @@ Source: the user's **Movie Streaming Platform — Technical Development Plan v1.
 - Existing [architecture policies](architecture/foundation.md) refine the original roadmap: private edge authorization, fail-closed device enforcement, explicit progress RPO, at-least-once jobs and stale-worker fencing.
 - Done requires reproducible evidence. Performance values are targets until measured.
 
+Current priority (2026-12-11, explicit user instruction): defer further Catalog
+performance tuning and finish functional product acceptance. Existing failed
+measurements remain recorded; deferral does not satisfy Phase 07 targets.
+
 ## Phase 01 — Research and system design
 
 - [ ] Fourteen ADRs D1–D14, with alternatives, rationale and revision triggers. The source defining the fourteen decision subjects has not been supplied; do not invent those IDs.
@@ -68,15 +72,16 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 ## Phase 06 — Playback and activity
 
 - [x] My List per owned profile; profile removal transactionally removes its saved films, including concurrent save/delete and rollback coverage. See [verification record](architecture/activity-my-list-verification.md).
-- [ ] Continue Watching per owned profile; connect progress and resume to authorized playback.
-  - Progress/resume and profile-specific Continue Watching implemented; production compilation/lint and read-only review recorded in [implementation evidence](architecture/watch-progress-verification.md). Runtime/concurrency/browser acceptance remains open; tests were not requested for this slice.
+- [x] Continue Watching per owned profile; connect progress and resume to authorized playback.
+  - Local browser acceptance now verifies decoded private video, persisted progress, Stop, resume, two owned profiles, foreign-profile denial, stale epoch rejection and completed-film removal. See [journey evidence and limits](architecture/viewer-journey-verification.md) and [progress behavior](architecture/watch-progress-verification.md). Concurrent tabs, deletion races and outages remain separate acceptance work.
 - [ ] Server checks verified email, entitlement, ownership and playable status; Free viewers get trailers only.
   - Premium full-film gates, revocable 120-second sessions and the initial PostgreSQL two-device cap are implemented. Free full-film access is denied. Separately Admin-classified Free trailers, live mode/kind binding and UI are now implemented with compilation/lint and read-only review; runtime security/browser acceptance remains open. See [playback evidence](architecture/playback-sessions-verification.md) and [trailer implementation scope](architecture/free-trailers-verification.md).
 - [ ] Adaptive hls.js, progress every ten seconds, latest-position resume and short-lived playback sessions.
-  - Shared native HLS/hls.js player, sixty-second session renewal and nominal ten-second PostgreSQL progress checkpoints/resume implemented. Progress runtime verification and Redis write-behind remain open.
+  - Shared native HLS/hls.js player, sixty-second session renewal and nominal ten-second PostgreSQL progress checkpoints/resume implemented. Decoding and pause/seek checkpoint/resume passed the local browser journey. Periodic timing, renewal, abrupt departure and Redis write-behind remain open.
 - [ ] Account deletion/revocation/provider cancellation workflow and privacy page.
   - Viewer password-confirmed local deletion, immediate session/profile/activity revocation, durable sandbox checkout/subscription closure and public Privacy copy implemented. Production compile/lint and read-only review only; runtime/concurrency/Stripe/browser acceptance stays open. Ambiguous provider creation can require operator recovery; see [implementation and operating limits](architecture/account-deletion-verification.md).
 - [ ] E2E register → verify → sandbox upgrade → play → leave → resume; cross-profile and Free/full denial tests.
+  - The local browser variant passes with a simulated Stripe provider, real API/worker/email/storage, explicit Stop/navigation, profile isolation and Free/full denial. Real Stripe hosted sandbox checkout/event delivery remains open; see [accepted local journey](architecture/viewer-journey-verification.md).
 
 ## Phase 07 — Advanced and testing
 

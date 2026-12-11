@@ -22,7 +22,9 @@ Checkpoints commit directly to PostgreSQL before 204. Acknowledged progress has 
 
 ## Verification scope
 
-Per the session instruction, no tests were added or run, and no API requests/browser scenarios were executed for this slice. Existing PR #19 green CI is baseline evidence only.
+The original 2026-12-10 slice followed a no-tests instruction: no tests or runtime
+scenarios were run at that time. Existing PR #19 green CI was baseline evidence
+only. The later authorized acceptance below supersedes the local happy-path gaps.
 
 - Production backend `mvnw -B -Dmaven.test.skip=true package`: exit 0, BUILD SUCCESS. Production compilation and packaged JAR only; test sources were not compiled or run.
 - Frontend `npm.cmd run lint`: exit 0 without warnings. `npm.cmd run build`: exit 0 (`tsc -b && vite build`); the existing lazy hls.js chunk warning above 500 kB remains.
@@ -35,6 +37,18 @@ Fresh read-only design and branch reviews were performed. Branch review found (1
 
 ## Remaining acceptance
 
-Runtime contract behavior, migrations/rollback, transaction rollback, profile deletion races, ordering across concurrent devices/tabs, Redis/DB outages, stale UI responses, final checkpoint behavior and browser leave/resume remain unverified. Actual video decoding, real Stripe sandbox, deployed delivery and load targets remain open. The roadmap's combined Phase 06 acceptance entries therefore remain open. Free trailer binding, account deletion and Redis write-behind are separate future work.
+On 2026-12-11 the [local browser journey](viewer-journey-verification.md) passed:
+real private video decoding, persisted pause/seek checkpoint, Stop 204, Continue
+Watching, two-profile isolation, resume with decoded video at the saved position,
+foreign-profile denial, stale epoch conflict and completed-film removal. Its final
+database checkpoint is completed, and no playback sessions remain open.
+
+Runtime edge cases, migration/transaction rollback, profile deletion races,
+ordering across concurrent devices/tabs, Redis/DB outages, stale UI responses,
+periodic timing, final checkpoint failure handling and active/abrupt departure
+remain unverified. Real Stripe sandbox, deployed delivery and load targets remain
+open, so the combined Phase 06 acceptance stays open. Free trailer binding and
+account deletion have separate implementations with remaining runtime acceptance;
+Redis write-behind remains future work.
 
 References: [design](../superpowers/specs/2026-12-10-watch-progress-design.md), [plan](../superpowers/plans/2026-12-10-watch-progress.md).

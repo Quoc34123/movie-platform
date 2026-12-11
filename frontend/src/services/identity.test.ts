@@ -11,6 +11,14 @@ function reply(body: unknown, status = 200): Response {
 describe('IdentityClient', () => {
   beforeEach(() => vi.restoreAllMocks())
 
+  it('calls the transport without binding the IdentityClient as its receiver', async () => {
+    const fetcher: typeof fetch = async function (this: unknown) {
+      if (this !== undefined) throw new TypeError('Illegal invocation')
+      return reply({ available: true, plan: 'Premium' })
+    }
+    await expect(new IdentityClient(fetcher).billingPlans()).resolves.toEqual({ available: true, plan: 'Premium' })
+  })
+
   it('obtains masked CSRF and sends it with login, then keeps bearer only in memory', async () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(reply({ token: 'masked', headerName: 'X-CSRF-TOKEN' }))
