@@ -40,6 +40,11 @@ class CatalogTmdbSyncTests {
     private String admin;
     private String viewer;
 
+    private CatalogTmdbJobHandler handler(CatalogTmdbClient client) {
+        return new CatalogTmdbJobHandler(sync, client, new CatalogTmdbBreaker(System::nanoTime),
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+    }
+
     @BeforeEach void clean() throws Exception {
         jdbc.execute("TRUNCATE catalog_list_movies, catalog_lists, catalog_movie_genres, catalog_movies, catalog_genres, identity_email_deliveries, identity_email_tokens, identity_refresh_tokens, identity_sessions, identity_audit_log, identity_profiles, identity_accounts, platform_jobs");
         admin = account("sync-admin@example.com", "ADMIN");
@@ -100,7 +105,7 @@ class CatalogTmdbSyncTests {
         AtomicInteger requests = new AtomicInteger();
         HttpServer server = tmdbServer(200, "{\"id\":11,\"title\":\"Refreshed\",\"overview\":\"New synopsis\",\"release_date\":\"2014-11-05\"}", requests);
         try {
-            CatalogTmdbJobHandler handler = new CatalogTmdbJobHandler(sync,
+            CatalogTmdbJobHandler handler = handler(
                     new CatalogTmdbClient("http://127.0.0.1:" + server.getAddress().getPort() + "/3", "test-token"));
             handler.handle(execution(old.jobId()));
             assertThat(requests.get()).isZero();
@@ -120,7 +125,7 @@ class CatalogTmdbSyncTests {
         TmdbSyncQueued queued = sync.enqueue(movieId, new TmdbSyncInput(11));
         HttpServer failing = tmdbServer(503, "temporary failure", new AtomicInteger());
         try {
-            CatalogTmdbJobHandler handler = new CatalogTmdbJobHandler(sync,
+            CatalogTmdbJobHandler handler = handler(
                     new CatalogTmdbClient("http://127.0.0.1:" + failing.getAddress().getPort() + "/3", "test-token"));
             for (int attempt = 1; attempt <= 3; attempt++) {
                 JobExecution retry = new JobExecution(queued.jobId(), "catalog.tmdb-sync",
@@ -136,7 +141,7 @@ class CatalogTmdbSyncTests {
         AtomicInteger requests = new AtomicInteger();
         HttpServer succeeding = tmdbServer(200, "{\"id\":11,\"title\":\"Stale\",\"overview\":\"Old\",\"release_date\":\"2014-11-05\"}", requests);
         try {
-            new CatalogTmdbJobHandler(sync, new CatalogTmdbClient(
+            handler(new CatalogTmdbClient(
                     "http://127.0.0.1:" + succeeding.getAddress().getPort() + "/3", "test-token"))
                     .handle(execution(queued.jobId()));
             assertThat(requests.get()).isZero();

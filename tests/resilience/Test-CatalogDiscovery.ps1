@@ -71,8 +71,31 @@ try {
                 # Public local fixture only. Synthetic ready metadata verifies authorization, not decoding.
                 Invoke-Sql "CREATE EXTENSION IF NOT EXISTS pgcrypto; INSERT INTO identity_accounts(id,email,password_hash,role,email_verified) VALUES ('40000000-0000-0000-0000-000000000030','playback-fixture@example.test','{bcrypt}' || crypt('Public-media-fixture-password42',gen_salt('bf',4)),'VIEWER',true); INSERT INTO identity_profiles(id,account_id,slot,name) VALUES ('40000000-0000-0000-0000-000000000031','40000000-0000-0000-0000-000000000030',1,'Viewer'); INSERT INTO billing_accounts(account_id,checkout_id,checkout_expires_at,status,period_end) VALUES ('40000000-0000-0000-0000-000000000030','40000000-0000-0000-0000-000000000034',CURRENT_TIMESTAMP+INTERVAL '1 hour','active',CURRENT_TIMESTAMP+INTERVAL '1 day'); INSERT INTO media_assets(id,movie_id,created_by,state,expected_bytes,content_type,object_key,verified_etag,uploaded_at,playable,manifest_key) VALUES ('40000000-0000-0000-0000-000000000032','40000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000030','ready',4,'video/mp4','originals/playback-fixture.mp4','fixture',CURRENT_TIMESTAMP,true,'hls/40000000-0000-0000-0000-000000000032/40000000-0000-0000-0000-000000000033/master.m3u8')"
             }
-            & postman collection run $AdditionalCollection --env-var "base_url=$baseUrl" --no-report-events *> (Join-Path $evidence 'postman-additional.log')
-            if ($LASTEXITCODE -ne 0) { throw 'Additional saved collection failed' }
+            $heldLease = $null
+            if ($AdditionalCollection -eq 'postman/collections/catalog-resilience') {
+                $revision = (& docker exec $postgresName psql -Atq -v ON_ERROR_STOP=1 -U movies -d movies -c 'SELECT revision FROM catalog_cache_state WHERE id=1').Trim()
+                if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^\d+$') { throw 'Could not read fixture revision' }
+                $sha = [System.Security.Cryptography.SHA256]::Create()
+                try {
+                    $bytes = [System.Text.Encoding]::UTF8.GetBytes('com.movieplatform.catalog.internal.CatalogMovie:movie:40000000-0000-0000-0000-000000000001')
+                    $digest = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant()
+                } finally { $sha.Dispose() }
+                $cacheKey = "movie:catalog:v1:${revision}:$digest"
+                $heldLease = "${cacheKey}:fill"
+                & docker exec $redisName redis-cli DEL $cacheKey | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw 'Could not remove fixture cached value' }
+                & docker exec $redisName redis-cli SET $heldLease catalog-resilience-fixture PX 60000 | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw 'Could not hold fixture lease' }
+            }
+            try {
+                & postman collection run $AdditionalCollection --env-var "base_url=$baseUrl" --no-report-events *> (Join-Path $evidence 'postman-additional.log')
+                if ($LASTEXITCODE -ne 0) { throw 'Additional saved collection failed' }
+            } finally {
+                if ($heldLease) {
+                    & docker exec $redisName redis-cli DEL $heldLease | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw 'Could not release fixture lease' }
+                }
+            }
         }
         if ($AdditionalCollection -eq 'postman/collections/media-upload') {
             # Disposable test-only administrator, consistent with backend integration fixtures.

@@ -1,6 +1,8 @@
 package com.movieplatform.jobs.internal;
 
 import com.movieplatform.jobs.JobHandler;
+import com.movieplatform.jobs.JobDeferred;
+import com.movieplatform.jobs.JobRetry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
@@ -51,6 +53,12 @@ class JobWorker {
             handler.handle(job.execution());
             if (store.complete(job)) log.info("Job {} succeeded", job.id());
             else log.warn("Discarded completion for expired job {}", job.id());
+        } catch (JobDeferred deferred) {
+            if (store.defer(job, deferred.delay())) log.info("Job {} deferred before provider attempt", job.id());
+            else log.warn("Discarded deferral for expired job {}", job.id());
+        } catch (JobRetry retry) {
+            store.fail(job, retry.delay(), "JobRetry");
+            log.warn("Job {} attempt {} scheduled for retry", job.id(), job.attempt());
         } catch (Exception exception) {
             store.fail(job, settings.retryDelay(), exception.getClass().getSimpleName());
             log.warn("Job {} attempt {} failed ({})", job.id(), job.attempt(), exception.getClass().getSimpleName());

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.14.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Verified Free viewers can play separately classified trailers. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
+    "version": "1.15.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Public Catalog reads return safe no-store 503 errors if cache coordination or database admission times out. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Verified Free viewers can play separately classified trailers. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
@@ -1951,7 +1951,7 @@
             "description": "Published movie ID from previous page"
           }
         ],
-        "responses": {
+        "responses": {"503":{"$ref":"#/components/responses/Problem"},
           "200": {
             "description": "Published movie page",
             "headers": {
@@ -2002,7 +2002,7 @@
             }
           }
         ],
-        "responses": {
+        "responses": {"503":{"$ref":"#/components/responses/Problem"},
           "200": {
             "description": "Genre page",
             "content": {
@@ -2029,18 +2029,18 @@
     },
     "/api/v1/movies": {
       "get": {"operationId":"listPublishedMovies","summary":"List published movies in newest-first keyset order","security":[],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"},"description":"Published movie ID from previous page"}, {"name":"genre","in":"query","schema":{"type":"string","format":"uuid"},"description":"Filter by genre ID; unknown genres return an empty page."}],
-        "responses":{"200":{"description":"Published movie page","headers":{"Cache-Control":{"schema":{"type":"string","example":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MoviePage"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+        "responses":{"503":{"$ref":"#/components/responses/Problem"}, "200":{"description":"Published movie page","headers":{"Cache-Control":{"schema":{"type":"string","example":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MoviePage"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
     "/api/v1/movies/{movieId}": {
       "parameters":[{"name":"movieId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
-      "get":{"operationId":"getPublishedMovie","summary":"Read a published movie","security":[],"responses":{"200":{"description":"Published movie","headers":{"Cache-Control":{"schema":{"type":"string","example":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Movie"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+      "get":{"operationId":"getPublishedMovie","summary":"Read a published movie","security":[],"responses":{"503":{"$ref":"#/components/responses/Problem"}, "200":{"description":"Published movie","headers":{"Cache-Control":{"schema":{"type":"string","example":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Movie"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
     "/api/v1/lists": {
-      "get":{"operationId":"listPublishedLists","summary":"List published curated lists","security":[],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Published list page","headers":{"Cache-Control":{"schema":{"const":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PublicListPage"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+      "get":{"operationId":"listPublishedLists","summary":"List published curated lists","security":[],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"}}],"responses":{"503":{"$ref":"#/components/responses/Problem"}, "200":{"description":"Published list page","headers":{"Cache-Control":{"schema":{"const":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PublicListPage"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
     "/api/v1/lists/{slug}": {
       "parameters":[{"name":"slug","in":"path","required":true,"schema":{"type":"string","maxLength":80}}],
-      "get":{"operationId":"getPublishedList","summary":"Read a published curated list and its published movies","security":[],"responses":{"200":{"description":"Published list","headers":{"Cache-Control":{"schema":{"const":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PublicList"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+      "get":{"operationId":"getPublishedList","summary":"Read a published curated list and its published movies","security":[],"responses":{"503":{"$ref":"#/components/responses/Problem"}, "200":{"description":"Published list","headers":{"Cache-Control":{"schema":{"const":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PublicList"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
     "/api/v1/admin/lists": {
       "get":{"operationId":"listAdminLists","summary":"List all curated lists","security":[{"BearerAuth":[]}],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Admin list page","headers":{"Cache-Control":{"schema":{"const":"no-store"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminListPage"}}}},"default":{"$ref":"#/components/responses/Problem"}}},

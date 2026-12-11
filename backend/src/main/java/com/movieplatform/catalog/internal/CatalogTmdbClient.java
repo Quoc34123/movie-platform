@@ -52,12 +52,21 @@ class CatalogTmdbClient {
     }
 
     TmdbDetails fetch(int tmdbId) throws Exception {
+        validate(tmdbId);
+        return request(tmdbId);
+    }
+
+    void validate(int tmdbId) {
         if (token == null || token.isBlank()) throw new IllegalStateException("TMDB token is not configured");
         if (tmdbId <= 0) throw new IllegalArgumentException("TMDB ID must be positive");
+    }
+
+    private TmdbDetails request(int tmdbId) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/movie/" + tmdbId))
                 .timeout(responseTimeout).header("Accept", "application/json")
                 .header("Authorization", "Bearer " + token).GET().build();
-        var pending = http.sendAsync(request, info -> new LimitedBodySubscriber());
+        var pending = http.sendAsync(request, info -> new LimitedBodySubscriber(
+                responseFailure(info.statusCode(),info.headers().firstValue("Retry-After").orElse(null))));
         HttpResponse<byte[]> response;
         try {
             response = pending.get(responseTimeout.toMillis(), TimeUnit.MILLISECONDS);
@@ -68,8 +77,16 @@ class CatalogTmdbClient {
             if (failure.getCause() instanceof IOException io) throw io;
             throw new IOException("TMDB request failed", failure.getCause());
         }
-        if (response.statusCode() != 200) throw new IOException("TMDB returned non-success status");
-        return parse(response.body(), tmdbId);
+        if (response.statusCode() != 200) throw responseFailure(
+                response.statusCode(),response.headers().firstValue("Retry-After").orElse(null));
+        try { return parse(response.body(), tmdbId); }
+        catch (IOException | tools.jackson.core.JacksonException invalid) { throw new CatalogTmdbFailure(false, Duration.ZERO); }
+    }
+
+    private static CatalogTmdbFailure responseFailure(int status,String retryAfter) {
+        boolean transientFailure=status==429 || (status>=500 && status<600);
+        return new CatalogTmdbFailure(transientFailure,
+                transientFailure ? CatalogTmdbRetry.retryAfter(retryAfter,java.time.Instant.now()) : Duration.ZERO);
     }
 
     private TmdbDetails parse(byte[] body, int expectedId) throws IOException {
@@ -96,7 +113,10 @@ class CatalogTmdbClient {
     private static final class LimitedBodySubscriber implements HttpResponse.BodySubscriber<byte[]> {
         private final CompletableFuture<byte[]> result = new CompletableFuture<>();
         private final ByteArrayOutputStream body = new ByteArrayOutputStream();
+        private final CatalogTmdbFailure limitFailure;
         private Flow.Subscription subscription;
+
+        LimitedBodySubscriber(CatalogTmdbFailure limitFailure) { this.limitFailure=limitFailure; }
 
         @Override public CompletionStage<byte[]> getBody() { return result; }
 
@@ -109,7 +129,7 @@ class CatalogTmdbClient {
             for (ByteBuffer buffer : buffers) {
                 if (buffer.remaining() > MAX_BODY_BYTES - body.size()) {
                     subscription.cancel();
-                    result.completeExceptionally(new IOException("TMDB response exceeded limit"));
+                    result.completeExceptionally(limitFailure);
                     return;
                 }
                 byte[] chunk = new byte[buffer.remaining()];

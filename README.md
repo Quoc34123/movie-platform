@@ -213,6 +213,8 @@ Payments will operate in sandbox mode only.
 
 ## Public Catalog discovery
 
+Catalog resilience now coordinates same-key fills through Redis owner leases, bounds database fallback and returns safe 503 errors on coordination/admission timeout. TMDB jobs use a worker-local circuit breaker and durable jittered retry scheduling. See [verification and operating limits](docs/architecture/catalog-resilience-verification.md); two-process/1,000-request performance acceptance remains open.
+
 Home links to recent films and curated collections; `/browse` supports genres and Load more, `/search` supports typo-tolerant title/synopsis search, and film/collection detail is public. Film detail links to authenticated Premium playback. Catalog search vectors and cache revisions update transactionally; public cache successes may remain in clients for 60 seconds. See [verification and limitations](docs/architecture/catalog-search-browse-verification.md).
 
 After packaging the backend, run `.\tests\resilience\Test-CatalogDiscovery.ps1` for isolated HTTP/Postman, rename/unpublish and real Redis outage/recovery checks. The script uses temporary loopback services and needs no configured `.env`.
