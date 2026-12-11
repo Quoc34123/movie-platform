@@ -199,8 +199,23 @@ http {
                 command=["java","-Xmx512m","-jar","/app/app.jar"],environment=api_env,
                 ports=["127.0.0.1::8080","127.0.0.1::9091"],
                 volumes=[dict(type="bind",source=str(self.jar),target="/app/app.jar",read_only=True)])
+            if getattr(self,"profile_jfr",False):
+                services[name]["command"].insert(2,"-XX:StartFlightRecording=name=catalog,settings=/profile/catalog-profile.jfc,filename=/evidence/"+name+".jfr,dumponexit=true,maxsize=128m")
+                services[name]["volumes"].extend([
+                    dict(type="bind",source=str(self.evidence),target="/evidence"),
+                    dict(type="bind",source=str(Path(__file__).with_name("catalog-profile.jfc").resolve()),target="/profile/catalog-profile.jfc",read_only=True)])
         self.manifest.write_text(json.dumps(dict(services=services),indent=2),encoding="utf-8")
         self.compose("config","--quiet")
+
+    def finish_profiles(self):
+        if not getattr(self,"profile_jfr",False): return
+        self.compose("stop","-t","30","api1","api2",timeout=90,log=self.evidence/"profile-stop.log")
+        for api in ["api1","api2"]:
+            recording=self.evidence/(api+".jfr")
+            if not recording.exists() or recording.stat().st_size<=4:
+                raise RuntimeError("Missing or invalid JFR recording for "+api)
+            with recording.open("rb") as source:
+                if source.read(4)!=b"FLR\0": raise RuntimeError("Invalid JFR recording for "+api)
 
     def wait_http(self, url):
         last = None
@@ -254,10 +269,12 @@ http {
             if actual!=dict(movies=1000,published=800,genres=50): raise ValueError("Fixture row counts differ")
         finally: (self.evidence/"warmup.json").write_text(json.dumps(observations,indent=2),encoding="utf-8")
 
-    def metrics(self):
+    def metrics(self, raw_prefix=None):
         result={}
         for api,url in self.apis.items():
             raw=get(url+"/actuator/prometheus").decode()
+            if raw_prefix:
+                (self.evidence/(raw_prefix+"-"+api+".prom")).write_text(raw,encoding="utf-8")
             result[api]=parse_metrics(raw)
         return result
 
@@ -276,7 +293,8 @@ http {
         return result
 
     def statements(self):
-        return json.loads(self.sql("""SELECT coalesce(json_agg(json_build_object('query',query,'calls',calls,'total_exec_ms',total_exec_time)), '[]'::json)
+        return json.loads(self.sql("""SELECT coalesce(json_agg(json_build_object('query',query,'calls',calls,'total_exec_ms',total_exec_time,
+            'min_exec_ms',min_exec_time,'max_exec_ms',max_exec_time,'mean_exec_ms',mean_exec_time,'stddev_exec_ms',stddev_exec_time)), '[]'::json)
             FROM pg_stat_statements WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database())
             AND query NOT ILIKE '%pg_stat_statements%'"""))
 
@@ -322,11 +340,13 @@ def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes, pla
                 time.sleep(.1)
             else: raise RuntimeError("Generator ready barrier timed out")
             resources_before=fixture.resources()
-            before=fixture.metrics()
+            before=fixture.metrics(name+"-metrics-before" if getattr(fixture,"profile_jfr",False) else None)
             fixture.compose("exec","-T","redis","redis-cli","INFO","all",log=fixture.evidence/(name+"-redis-before.txt"))
             fixture.sql("SELECT pg_stat_statements_reset()")
+            window_start=time.time()
             Path(str(csv_path)+".go").write_text("go",encoding="utf-8")
             if process.wait(timeout=90): raise RuntimeError("Generator failed; inspect its log")
+            window_end=time.time()
         finally:
             if process.poll() is None:
                 if placement=="docker": fixture.compose("stop","-t","5","generator")
@@ -340,7 +360,7 @@ def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes, pla
     for _ in range(10):
         if sum(r.get("id","").startswith(prefix+"-") for r in proxy_rows)==count: break
         time.sleep(.5); proxy_rows=fixture.logs()
-    statements=fixture.statements(); after=fixture.metrics()
+    statements=fixture.statements(); after=fixture.metrics(name+"-metrics-after" if getattr(fixture,"profile_jfr",False) else None)
     fixture.compose("exec","-T","redis","redis-cli","INFO","all",log=fixture.evidence/(name+"-redis-after.txt"))
     resources_after=fixture.resources()
     for suffix,value in [("sql",statements),("metrics-before",before),("metrics-after",after)]:
@@ -353,6 +373,9 @@ def run_scenario(fixture, name, endpoint, count, concurrency, cold, classes, pla
     result=dict(name=name,endpoint=endpoint,generator=placement,api_cpu=api_cpu,cold_at_start=cold,concurrency=concurrency,measurement=measurement,counts=counts,
                 per_api_metric_deltas=deltas,proxy=proxy,resources_before=resources_before,resources_after=resources_after,
                 verdict=verdict(measurement,counts,cold))
+    if getattr(fixture,"profile_jfr",False):
+        result["profile_window"]=dict(start_epoch_seconds=window_start,end_epoch_seconds=window_end,
+                                      note="Host UTC around go-file release and generator completion; includes polling/exec overhead")
     for suffix,value in [("result",result),("sql",statements),("metrics-before",before),("metrics-after",after)]:
         (fixture.evidence/(name+"-"+suffix+".json")).write_text(json.dumps(value,indent=2),encoding="utf-8")
     print(json.dumps(dict(name=name,successes=measurement["successes"],p95_ms=measurement["p95_ms"],loads=counts["load"],revision_sql=counts["revision_queries"],payload_sql=counts["payload_queries"])),flush=True)
@@ -364,6 +387,7 @@ def main():
     parser.add_argument("--skip-build",action="store_true",help="Reuse existing JAR; its hash is still recorded")
     parser.add_argument("--strict",action="store_true",help="Fail when one-fill/all-success target fails; measurement failures always fail")
     parser.add_argument("--generator",choices=["host","docker"],default="host",help="Run Java on the host or inside the owned Docker network")
+    parser.add_argument("--profile-jfr",action="store_true",help="Record bounded per-API JFR and raw pool metrics; adds diagnostic overhead")
     comparison=parser.add_mutually_exclusive_group()
     comparison.add_argument("--compare-generators",action="store_true",help="Paired host/Docker/Docker/host cold-movie diagnosis, then Docker concurrency-50 control")
     comparison.add_argument("--compare-api-cpu",action="store_true",help="Docker generator; paired 1/2/2/1 API CPU quota cold bursts, then concurrency-50 controls at each quota")
@@ -380,6 +404,7 @@ def main():
         (evidence/"build.log").write_text(result.stdout,encoding="utf-8")
         if result.returncode: raise RuntimeError("Backend packaging failed")
     fixture=Fixture(root,jar.resolve(strict=True),evidence)
+    fixture.profile_jfr=args.profile_jfr
     results=[]
     try:
         fixture.prepare()
@@ -392,6 +417,11 @@ def main():
             java=command(["java","-version"]),generator="docker-api-cpu-comparison" if args.compare_api_cpu else "paired-host-docker" if args.compare_generators else args.generator,
             generator_environment="Recorded host JVM versus Docker Temurin Linux JVM on the same physical machine, both 256 MiB heap; not external load generation",
             dataset=dict(movies=1000,published=800,genres=50,memberships=1000))
+        metadata["profile_jfr"]=args.profile_jfr
+        if args.profile_jfr:
+            configuration=Path(__file__).with_name("catalog-profile.jfc")
+            (evidence/"catalog-profile.jfc").write_bytes(configuration.read_bytes())
+            metadata["profile_configuration_sha256"]=hashlib.sha256(configuration.read_bytes()).hexdigest()
         (evidence/"metadata.json").write_text(json.dumps(metadata,indent=2),encoding="utf-8")
         fixture.start()
         if args.generator=="docker" or args.compare_generators or args.compare_api_cpu:
@@ -422,6 +452,7 @@ def main():
         else:
             for name,endpoint,concurrency,cold in scenarios:
                 results.append(run_scenario(fixture,name,endpoint,1000,concurrency,cold,classes,args.generator))
+        fixture.finish_profiles()
         summary=dict(measurement_complete=True,scenarios=results,
                      stampede_target_passed=all(r["verdict"]["one_fill_all_success"] for r in results),evidence=str(evidence))
         (evidence/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")

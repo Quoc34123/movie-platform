@@ -8,6 +8,40 @@ from catalog_load import Fixture, command, summarize, verdict, reconcile_proxy, 
 
 
 class MeasurementTests(unittest.TestCase):
+    def test_jfr_is_opt_in_and_uses_owned_evidence_without_changing_jre_or_quota(self):
+        with TemporaryDirectory() as directory:
+            evidence=Path(directory)
+            fixture=Fixture(evidence,evidence/"app.jar",evidence)
+            fixture.compose=lambda *args,**kwargs: ""
+            fixture.prepare()
+            plain=json.loads(fixture.manifest.read_text())
+            self.assertFalse(any("StartFlightRecording" in arg for arg in plain["services"]["api1"]["command"]))
+            fixture.profile_jfr=True
+            fixture.prepare()
+            profiled=json.loads(fixture.manifest.read_text())
+            for api in ["api1","api2"]:
+                service=profiled["services"][api]
+                self.assertEqual(service["image"],plain["services"][api]["image"])
+                self.assertEqual(service["cpus"],1)
+                self.assertTrue(any("filename=/evidence/"+api+".jfr" in arg for arg in service["command"]))
+                self.assertTrue(any(v["target"]=="/evidence" and v["source"]==str(evidence) for v in service["volumes"]))
+
+    def test_jfr_collection_requires_both_nonempty_recordings_after_graceful_stop(self):
+        with TemporaryDirectory() as directory:
+            evidence=Path(directory)
+            fixture=Fixture(evidence,evidence/"app.jar",evidence)
+            fixture.profile_jfr=True
+            calls=[]
+            fixture.compose=lambda *args,**kwargs: calls.append(args) or ""
+            with self.assertRaisesRegex(RuntimeError,"recording"):
+                fixture.finish_profiles()
+            self.assertIn(("stop","-t","30","api1","api2"),calls)
+            (evidence/"api1.jfr").write_bytes(b"FLR\0recording")
+            with self.assertRaisesRegex(RuntimeError,"api2"):
+                fixture.finish_profiles()
+            (evidence/"api2.jfr").write_bytes(b"FLR\0recording")
+            fixture.finish_profiles()
+
     def test_failure_metrics_keep_stage_and_cause_separate_from_legacy_events(self):
         values=parse_metrics('''movie_catalog_cache_total{event="load"} 2.0
 movie_catalog_cache_total{event="redis_unavailable"} 3.0

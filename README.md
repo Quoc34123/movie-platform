@@ -225,6 +225,8 @@ The [failure classification report](docs/performance/catalog-failure-2026-12-11.
 
 The [revision batching experiment](docs/performance/catalog-revision-2026-12-11.md) preserves authoritative observations while reducing revision SQL from 4,333 to 870 in the measured workloads. HTTP 503s increased and the control regressed; this is not an accepted performance fix. Profile revision/connection and JVM scheduling waits before further concurrency changes.
 
+The [JFR wait diagnosis](docs/performance/catalog-jfr-2026-12-11.md) now captures seconds-long revision monitor-entry waits before the admission clock starts. PostgreSQL revision execution is much shorter; GC pauses and CPU throttling also overlap. The next fix must bound contended registration and preserve cohort freshness, then be measured without profiling overhead.
+
 Home links to recent films and curated collections; `/browse` supports genres and Load more, `/search` supports typo-tolerant title/synopsis search, and film/collection detail is public. Film detail links to authenticated Premium playback. Catalog search vectors and cache revisions update transactionally; public cache successes may remain in clients for 60 seconds. See [verification and limitations](docs/architecture/catalog-search-browse-verification.md).
 
 After packaging the backend, run `.\tests\resilience\Test-CatalogDiscovery.ps1` for isolated HTTP/Postman, rename/unpublish and real Redis outage/recovery checks. The script uses temporary loopback services and needs no configured `.env`.

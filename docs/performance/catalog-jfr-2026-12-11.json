@@ -1,0 +1,5804 @@
+{
+  "run": "20261211-173316-ccc894",
+  "project": "catalog-load-35dae9faf1",
+  "jar_sha256": "b60bc7a385435f42c718396c33e1bfecd538e3c5c215b04a1c935d767320bab6",
+  "source_base_commit": "444bb2395e94c7a3c16dd9aaa6eec2b3e4ce2182",
+  "profile_configuration_sha256": "1c7b1a3b6e6740b9dffcc956b5f47c5edd769cbf0b820da12824a6b28cfd5c6a",
+  "measurement_complete": true,
+  "stampede_target_passed": false,
+  "apis": {
+    "api1": {
+      "file_bytes": 3108967,
+      "event_count": 26323,
+      "first_epoch_seconds": 1796985215.481716,
+      "last_epoch_seconds": 1796985574.934137,
+      "data_loss_events": 0,
+      "jfr_sha256": "9dd3530e2da2f1a4632e1d9fcce95ada591b5594b80d78e304a71232994ee26a"
+    },
+    "api2": {
+      "file_bytes": 3099513,
+      "event_count": 23787,
+      "first_epoch_seconds": 1796985263.101008,
+      "last_epoch_seconds": 1796985574.586908,
+      "data_loss_events": 0,
+      "jfr_sha256": "020c79ddd43fece4ee1ff597f450fd78a8743adcd93ba6fd83946420e06f9207"
+    }
+  },
+  "scenarios": [
+    {
+      "name": "movies-cold",
+      "endpoint": "/api/v1/movies?limit=20",
+      "generator": "docker",
+      "api_cpu": {
+        "api1": {
+          "id": "b768b99ca59e4af431e30f9f1cc8d9cd0c7ff2d5212d8680d831f7670b94827a",
+          "started_at": "2026-12-11T10:33:31.922454509Z",
+          "cpus": 1.0,
+          "cpu_max": "100000 100000"
+        },
+        "api2": {
+          "id": "c8016f3c28cdf1662b2428cfe6de7ed95621035b3bd1054a584b60770824a1c1",
+          "started_at": "2026-12-11T10:34:20.428283949Z",
+          "cpus": 1.0,
+          "cpu_max": "100000 100000"
+        }
+      },
+      "cold_at_start": true,
+      "concurrency": 1000,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 17,
+        "statuses": {
+          "503": 960,
+          "200": 17,
+          "504": 23
+        },
+        "invalid_responses": 23,
+        "transport_errors": 0,
+        "status_503_rate": 0.96,
+        "error_rate": 0.983,
+        "upstreams": {
+          "172.22.0.4:8080": 500,
+          "172.22.0.5:8080": 500
+        },
+        "p50_ms": 14864.699729,
+        "p95_ms": 21702.156058,
+        "p99_ms": 22367.102064,
+        "success_p95_ms": 22948.47675,
+        "dispatch_p95_ms": 872.050716,
+        "dispatch_max_ms": 889.617957,
+        "wall_seconds": 23.833676037,
+        "rps": 41.95743864469647
+      },
+      "counts": {
+        "total_statement_calls": 429,
+        "revision_queries": 197,
+        "payload_queries": 145,
+        "movie_page_queries": 73,
+        "genre_hydration_queries": 72,
+        "genre_page_queries": 0,
+        "other_statement_calls": 87,
+        "rejected": 868.0,
+        "failure:coordination_wait:deadline": 10.0,
+        "failure:payload_admission:capacity": 13.0,
+        "failure:redis_acquire:timeout": 123.0,
+        "wait": 161.0,
+        "failure:payload_admission:deadline": 5.0,
+        "failure:redis_release:timeout": 1.0,
+        "failure:fallback:deadline": 9.0,
+        "failure:revision_admission:capacity": 780.0,
+        "revision_shared": 491.0,
+        "wait_timeout": 21.0,
+        "failure:payload_database:timeout": 1.0,
+        "failure:revision_wait:deadline": 61.0,
+        "load": 73.0,
+        "failure:coordination_wait:timeout": 11.0,
+        "failure:revision_admission:deadline": 70.0,
+        "hit": 0.0,
+        "redis_unavailable": 333.0,
+        "revision_query": 197.0,
+        "failure:redis_read:timeout": 210.0
+      },
+      "per_api_metric_deltas": {
+        "api1": {
+          "failure:revision_admission:capacity": 386.0,
+          "rejected": 439.0,
+          "revision_shared": 266.0,
+          "wait_timeout": 10.0,
+          "failure:coordination_wait:deadline": 4.0,
+          "failure:payload_admission:capacity": 13.0,
+          "failure:redis_acquire:timeout": 82.0,
+          "wait": 95.0,
+          "failure:revision_wait:deadline": 43.0,
+          "load": 39.0,
+          "failure:payload_admission:deadline": 2.0,
+          "failure:coordination_wait:timeout": 6.0,
+          "failure:redis_release:timeout": 1.0,
+          "failure:revision_admission:deadline": 38.0,
+          "hit": 0.0,
+          "failure:fallback:deadline": 4.0,
+          "redis_unavailable": 165.0,
+          "revision_query": 109.0,
+          "failure:redis_read:timeout": 83.0
+        },
+        "api2": {
+          "failure:revision_admission:capacity": 394.0,
+          "rejected": 429.0,
+          "revision_shared": 225.0,
+          "wait_timeout": 11.0,
+          "failure:coordination_wait:deadline": 6.0,
+          "failure:redis_acquire:timeout": 41.0,
+          "wait": 66.0,
+          "failure:revision_wait:deadline": 18.0,
+          "load": 34.0,
+          "failure:payload_admission:deadline": 3.0,
+          "failure:coordination_wait:timeout": 5.0,
+          "redis_unavailable": 168.0,
+          "failure:revision_admission:deadline": 32.0,
+          "hit": 0.0,
+          "failure:fallback:deadline": 5.0,
+          "failure:payload_database:timeout": 1.0,
+          "revision_query": 88.0,
+          "failure:redis_read:timeout": 127.0
+        }
+      },
+      "proxy": {
+        "requests": 1000,
+        "missing_proxy_requests": 0,
+        "transport_observations": [],
+        "upstreams": {
+          "172.22.0.5:8080": 500,
+          "172.22.0.4:8080": 500
+        },
+        "statuses": {
+          "503": 960,
+          "200": 17,
+          "504": 23
+        },
+        "p95_ms": 20383.0
+      },
+      "resources_before": {
+        "api1": {
+          "usage_usec": 54515840,
+          "user_usec": 48288920,
+          "system_usec": 6226920,
+          "nice_usec": 0,
+          "nr_periods": 1502,
+          "nr_throttled": 356,
+          "throttled_usec": 32851422,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 433995776
+        },
+        "api2": {
+          "usage_usec": 51327371,
+          "user_usec": 45417067,
+          "system_usec": 5910304,
+          "nice_usec": 0,
+          "nr_periods": 1025,
+          "nr_throttled": 339,
+          "throttled_usec": 32596416,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 331624448
+        },
+        "postgres": {
+          "usage_usec": 8969190,
+          "user_usec": 3997599,
+          "system_usec": 4971591,
+          "nice_usec": 0,
+          "nr_periods": 476,
+          "nr_throttled": 18,
+          "throttled_usec": 807805,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 196771840
+        },
+        "redis": {
+          "usage_usec": 2543365,
+          "user_usec": 1487705,
+          "system_usec": 1055659,
+          "nice_usec": 0,
+          "nr_periods": 1405,
+          "nr_throttled": 37,
+          "throttled_usec": 2879717,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40751104
+        },
+        "proxy": {
+          "usage_usec": 488467,
+          "user_usec": 135457,
+          "system_usec": 353009,
+          "nice_usec": 0,
+          "nr_periods": 60,
+          "nr_throttled": 10,
+          "throttled_usec": 664433,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 21016576
+        },
+        "generator": {
+          "usage_usec": 7918354,
+          "user_usec": 5745010,
+          "system_usec": 2173344,
+          "nice_usec": 0,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 69283840
+        }
+      },
+      "resources_after": {
+        "api1": {
+          "usage_usec": 79764739,
+          "user_usec": 70056465,
+          "system_usec": 9708273,
+          "nice_usec": 0,
+          "nr_periods": 1832,
+          "nr_throttled": 585,
+          "throttled_usec": 206189962,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 490795008
+        },
+        "api2": {
+          "usage_usec": 75843812,
+          "user_usec": 66571660,
+          "system_usec": 9272152,
+          "nice_usec": 0,
+          "nr_periods": 1353,
+          "nr_throttled": 559,
+          "throttled_usec": 200352331,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 384172032
+        },
+        "postgres": {
+          "usage_usec": 12797918,
+          "user_usec": 6470573,
+          "system_usec": 6327344,
+          "nice_usec": 0,
+          "nr_periods": 691,
+          "nr_throttled": 26,
+          "throttled_usec": 2208851,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 201621504
+        },
+        "redis": {
+          "usage_usec": 3337747,
+          "user_usec": 1967254,
+          "system_usec": 1370492,
+          "nice_usec": 0,
+          "nr_periods": 1736,
+          "nr_throttled": 45,
+          "throttled_usec": 3508995,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40751104
+        },
+        "proxy": {
+          "usage_usec": 3164498,
+          "user_usec": 1159188,
+          "system_usec": 2005310,
+          "nice_usec": 0,
+          "nr_periods": 281,
+          "nr_throttled": 51,
+          "throttled_usec": 5124507,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40099840
+        },
+        "generator": {
+          "usage_usec": 23178843,
+          "user_usec": 17735679,
+          "system_usec": 5443164,
+          "nice_usec": 0,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 138518528
+        }
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      },
+      "profile_window": {
+        "start_epoch_seconds": 1796985368.2661345,
+        "end_epoch_seconds": 1796985392.6692405,
+        "note": "Host UTC around go-file release and generator completion; includes polling/exec overhead"
+      },
+      "jfr": {
+        "api1": {
+          "wall_seconds": 24.403105974197388,
+          "groups": {
+            "jdk.SocketRead:other": {
+              "events": 554,
+              "overlap_thread_ms": 4340.124130249023,
+              "full_event_max_ms": 704.4780254364014,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  50
+                ],
+                [
+                  "http-nio-8080-exec-17",
+                  10
+                ]
+              ]
+            },
+            "jdk.ThreadPark:other": {
+              "events": 601,
+              "overlap_thread_ms": 896909.8403453827,
+              "full_event_max_ms": 310596.22406959534,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "Catalina-utility-2",
+                  59
+                ],
+                [
+                  "Catalina-utility-1",
+                  57
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:other": {
+              "events": 73,
+              "overlap_thread_ms": 40666.23401641846,
+              "full_event_max_ms": 2699.573040008545,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-2",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-3",
+                  3
+                ]
+              ]
+            },
+            "jdk.CPULoad:other": {
+              "events": 18,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  18
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:other": {
+              "events": 112,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-9091-Poller",
+                  22
+                ],
+                [
+                  "http-nio-9091-Acceptor",
+                  22
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:other": {
+              "events": 114,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-Poller",
+                  13
+                ],
+                [
+                  "http-nio-8080-Acceptor",
+                  5
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:revision": {
+              "events": 350,
+              "overlap_thread_ms": 305973.9842414856,
+              "full_event_max_ms": 3806.135892868042,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:51",
+                    "com.movieplatform.catalog.internal.CatalogCacheCoordination.revision:44",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.revision:92",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:51",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:41"
+                  ],
+                  "events": 115
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-7",
+                  7
+                ],
+                [
+                  "http-nio-8080-exec-6",
+                  7
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:logging": {
+              "events": 11,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-5",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-21",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:revision": {
+              "events": 5,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-8",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-18",
+                  1
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:revision": {
+              "events": 818,
+              "overlap_thread_ms": 193406.90898895264,
+              "full_event_max_ms": 2996.026039123535,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.lang.Object.wait0:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.util.concurrent.TimeUnit.timedWait:-1",
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:78"
+                  ],
+                  "events": 460
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-20",
+                  17
+                ],
+                [
+                  "http-nio-8080-exec-7",
+                  16
+                ]
+              ]
+            },
+            "jdk.GCPhasePause:other": {
+              "events": 4,
+              "overlap_thread_ms": 2542.4752235412598,
+              "full_event_max_ms": 1839.6501541137695,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  4
+                ]
+              ]
+            },
+            "jdk.GarbageCollection:other": {
+              "events": 4,
+              "overlap_thread_ms": 2542.4752235412598,
+              "full_event_max_ms": 1839.6501541137695,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  4
+                ]
+              ]
+            },
+            "jdk.SocketWrite:revision": {
+              "events": 23,
+              "overlap_thread_ms": 1221.6455936431885,
+              "full_event_max_ms": 455.0740718841553,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-1",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-39",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketRead:revision": {
+              "events": 132,
+              "overlap_thread_ms": 5373.3015060424805,
+              "full_event_max_ms": 298.7689971923828,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.net.Socket$SocketInputStream.read:-1",
+                    "org.postgresql.core.VisibleBufferedInputStream.readMore:192",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:159",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:144",
+                    "org.postgresql.core.VisibleBufferedInputStream.read:76"
+                  ],
+                  "events": 57
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-10",
+                  6
+                ],
+                [
+                  "http-nio-8080-exec-39",
+                  5
+                ]
+              ]
+            },
+            "jdk.ThreadPark:redis": {
+              "events": 490,
+              "overlap_thread_ms": 187804.4662475586,
+              "full_event_max_ms": 1393.8429355621338,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-22",
+                  13
+                ],
+                [
+                  "http-nio-8080-exec-12",
+                  11
+                ]
+              ]
+            },
+            "jdk.SocketWrite:other": {
+              "events": 232,
+              "overlap_thread_ms": 12640.619039535522,
+              "full_event_max_ms": 603.4550666809082,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  25
+                ],
+                [
+                  "http-nio-8080-exec-11",
+                  6
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:other": {
+              "events": 98,
+              "overlap_thread_ms": 22281.323671340942,
+              "full_event_max_ms": 22081.660985946655,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  98
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:revision": {
+              "events": 2,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-8",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-39",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:redis": {
+              "events": 19,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  10
+                ],
+                [
+                  "http-nio-8080-exec-29",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketWrite:connection": {
+              "events": 13,
+              "overlap_thread_ms": 1770.6117630004883,
+              "full_event_max_ms": 674.468994140625,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-24",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-20",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketRead:connection": {
+              "events": 25,
+              "overlap_thread_ms": 1351.834774017334,
+              "full_event_max_ms": 195.49798965454102,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-18",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-24",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketRead:postgres": {
+              "events": 210,
+              "overlap_thread_ms": 8692.06976890564,
+              "full_event_max_ms": 382.91406631469727,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-20",
+                  12
+                ],
+                [
+                  "http-nio-8080-exec-3",
+                  11
+                ]
+              ]
+            },
+            "jdk.SocketWrite:postgres": {
+              "events": 28,
+              "overlap_thread_ms": 1346.8408584594727,
+              "full_event_max_ms": 201.57909393310547,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-3",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-6",
+                  2
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:postgres": {
+              "events": 7,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-20",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-18",
+                  2
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:postgres": {
+              "events": 2,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-12",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-60",
+                  1
+                ]
+              ]
+            },
+            "jdk.ThreadPark:logging": {
+              "events": 113,
+              "overlap_thread_ms": 21245.038747787476,
+              "full_event_max_ms": 991.9610023498535,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-6",
+                  4
+                ],
+                [
+                  "http-nio-8080-exec-48",
+                  3
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:logging": {
+              "events": 1,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-66",
+                  1
+                ]
+              ]
+            },
+            "jdk.ThreadPark:postgres": {
+              "events": 1,
+              "overlap_thread_ms": 4.956960678100586,
+              "full_event_max_ms": 4.956960678100586,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:connection": {
+              "events": 2,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-69",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-60",
+                  1
+                ]
+              ]
+            },
+            "jdk.ThreadPark:revision": {
+              "events": 2,
+              "overlap_thread_ms": 1492.3269748687744,
+              "full_event_max_ms": 1288.6230945587158,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "jdk.internal.misc.Unsafe.park:-1",
+                    "java.util.concurrent.locks.LockSupport.parkNanos:-1",
+                    "java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await:-1",
+                    "org.postgresql.jdbc.PgStatement.killTimerTask:1105",
+                    "org.postgresql.jdbc.PgStatement.executeInternal:536"
+                  ],
+                  "events": 1
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-103",
+                  2
+                ]
+              ]
+            }
+          },
+          "pool": {
+            "before": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 35.0,
+              "hikaricp_connections_acquire_seconds_sum": 0.032148418,
+              "hikaricp_connections_acquire_seconds_max": 0.014679028,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 35.0,
+              "hikaricp_connections_usage_seconds_sum": 0.459,
+              "hikaricp_connections_usage_seconds_max": 0.113
+            },
+            "after": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 183.0,
+              "hikaricp_connections_acquire_seconds_sum": 9.258139477,
+              "hikaricp_connections_acquire_seconds_max": 2.99515523,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 183.0,
+              "hikaricp_connections_usage_seconds_sum": 29.609,
+              "hikaricp_connections_usage_seconds_max": 2.659
+            },
+            "counter_deltas": {
+              "hikaricp_connections_acquire_seconds_count": 148.0,
+              "hikaricp_connections_acquire_seconds_sum": 9.225991059,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 148.0,
+              "hikaricp_connections_usage_seconds_sum": 29.150000000000002
+            }
+          }
+        },
+        "api2": {
+          "wall_seconds": 24.403105974197388,
+          "groups": {
+            "jdk.SocketRead:other": {
+              "events": 546,
+              "overlap_thread_ms": 7066.555976867676,
+              "full_event_max_ms": 2139.072895050049,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-1",
+                  56
+                ],
+                [
+                  "http-nio-8080-exec-4",
+                  11
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:other": {
+              "events": 70,
+              "overlap_thread_ms": 9911.112308502197,
+              "full_event_max_ms": 998.4848499298096,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-15",
+                  4
+                ],
+                [
+                  "http-nio-8080-exec-7",
+                  4
+                ]
+              ]
+            },
+            "jdk.ThreadPark:other": {
+              "events": 631,
+              "overlap_thread_ms": 816485.7413768768,
+              "full_event_max_ms": 261832.93795585632,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "Catalina-utility-1",
+                  60
+                ],
+                [
+                  "Catalina-utility-2",
+                  58
+                ]
+              ]
+            },
+            "jdk.CPULoad:other": {
+              "events": 16,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  16
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:other": {
+              "events": 153,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-9091-Acceptor",
+                  35
+                ],
+                [
+                  "http-nio-9091-Poller",
+                  34
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:other": {
+              "events": 106,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-6",
+                  6
+                ],
+                [
+                  "http-nio-8080-Poller",
+                  6
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:revision": {
+              "events": 421,
+              "overlap_thread_ms": 235568.372964859,
+              "full_event_max_ms": 2799.262046813965,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:51",
+                    "com.movieplatform.catalog.internal.CatalogCacheCoordination.revision:44",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.revision:92",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:51",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:41"
+                  ],
+                  "events": 113
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-4",
+                  13
+                ],
+                [
+                  "http-nio-8080-exec-16",
+                  11
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:revision": {
+              "events": 748,
+              "overlap_thread_ms": 175947.46589660645,
+              "full_event_max_ms": 2508.327007293701,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.lang.Object.wait0:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.util.concurrent.TimeUnit.timedWait:-1",
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:78"
+                  ],
+                  "events": 422
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-14",
+                  16
+                ],
+                [
+                  "http-nio-8080-exec-30",
+                  16
+                ]
+              ]
+            },
+            "jdk.SocketWrite:revision": {
+              "events": 23,
+              "overlap_thread_ms": 911.7922782897949,
+              "full_event_max_ms": 201.39288902282715,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-12",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-10",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketRead:revision": {
+              "events": 107,
+              "overlap_thread_ms": 5721.860647201538,
+              "full_event_max_ms": 2230.363130569458,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.net.Socket$SocketInputStream.read:-1",
+                    "org.postgresql.core.VisibleBufferedInputStream.readMore:192",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:159",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:144",
+                    "org.postgresql.core.VisibleBufferedInputStream.read:76"
+                  ],
+                  "events": 47
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-37",
+                  10
+                ],
+                [
+                  "http-nio-8080-exec-11",
+                  9
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:other": {
+              "events": 86,
+              "overlap_thread_ms": 24181.428909301758,
+              "full_event_max_ms": 22702.067852020264,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  86
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:revision": {
+              "events": 4,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-12",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-11",
+                  1
+                ]
+              ]
+            },
+            "jdk.ThreadPark:redis": {
+              "events": 368,
+              "overlap_thread_ms": 172430.46116828918,
+              "full_event_max_ms": 2586.5020751953125,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-11",
+                  18
+                ],
+                [
+                  "http-nio-8080-exec-37",
+                  14
+                ]
+              ]
+            },
+            "jdk.ThreadPark:logging": {
+              "events": 97,
+              "overlap_thread_ms": 9606.058835983276,
+              "full_event_max_ms": 398.6940383911133,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-7",
+                  5
+                ],
+                [
+                  "http-nio-8080-exec-25",
+                  3
+                ]
+              ]
+            },
+            "jdk.SocketWrite:other": {
+              "events": 183,
+              "overlap_thread_ms": 10568.31693649292,
+              "full_event_max_ms": 650.1469612121582,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-1",
+                  25
+                ],
+                [
+                  "http-nio-8080-exec-14",
+                  6
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:redis": {
+              "events": 12,
+              "overlap_thread_ms": 3576.6091346740723,
+              "full_event_max_ms": 506.3309669494629,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-13",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-14",
+                  2
+                ]
+              ]
+            },
+            "jdk.GCPhasePause:other": {
+              "events": 4,
+              "overlap_thread_ms": 2629.7149658203125,
+              "full_event_max_ms": 1842.134952545166,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  4
+                ]
+              ]
+            },
+            "jdk.GarbageCollection:other": {
+              "events": 4,
+              "overlap_thread_ms": 2629.7149658203125,
+              "full_event_max_ms": 1842.134952545166,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  4
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:logging": {
+              "events": 12,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-8",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-12",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:redis": {
+              "events": 5,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-12",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-35",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketRead:postgres": {
+              "events": 191,
+              "overlap_thread_ms": 4506.5202713012695,
+              "full_event_max_ms": 302.5801181793213,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-31",
+                  12
+                ],
+                [
+                  "http-nio-8080-exec-36",
+                  12
+                ]
+              ]
+            },
+            "jdk.SocketWrite:postgres": {
+              "events": 44,
+              "overlap_thread_ms": 2698.617696762085,
+              "full_event_max_ms": 959.8140716552734,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-31",
+                  4
+                ],
+                [
+                  "http-nio-8080-exec-11",
+                  4
+                ]
+              ]
+            },
+            "jdk.SocketWrite:connection": {
+              "events": 8,
+              "overlap_thread_ms": 302.9918670654297,
+              "full_event_max_ms": 199.54299926757812,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-8",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-24",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketRead:connection": {
+              "events": 15,
+              "overlap_thread_ms": 748.5861778259277,
+              "full_event_max_ms": 197.69597053527832,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-31",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-8",
+                  1
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:revision": {
+              "events": 2,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-6",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-37",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:postgres": {
+              "events": 3,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-37",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-58",
+                  1
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:logging": {
+              "events": 1,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-39",
+                  1
+                ]
+              ]
+            },
+            "jdk.ThreadPark:revision": {
+              "events": 3,
+              "overlap_thread_ms": 5.33604621887207,
+              "full_event_max_ms": 3.0210018157958984,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "jdk.internal.misc.Unsafe.park:-1",
+                    "java.util.concurrent.locks.LockSupport.parkNanos:-1",
+                    "com.zaxxer.hikari.util.ConcurrentBag.requite:226",
+                    "com.zaxxer.hikari.pool.HikariPool.recycle:447",
+                    "com.zaxxer.hikari.pool.PoolEntry.recycle:81"
+                  ],
+                  "events": 3
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-5",
+                  3
+                ]
+              ]
+            }
+          },
+          "pool": {
+            "before": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 34.0,
+              "hikaricp_connections_acquire_seconds_sum": 0.061976485,
+              "hikaricp_connections_acquire_seconds_max": 0.026519621,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 34.0,
+              "hikaricp_connections_usage_seconds_sum": 0.213,
+              "hikaricp_connections_usage_seconds_max": 0.077
+            },
+            "after": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 156.0,
+              "hikaricp_connections_acquire_seconds_sum": 3.478263825,
+              "hikaricp_connections_acquire_seconds_max": 0.496967051,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 156.0,
+              "hikaricp_connections_usage_seconds_sum": 26.808,
+              "hikaricp_connections_usage_seconds_max": 3.475
+            },
+            "counter_deltas": {
+              "hikaricp_connections_acquire_seconds_count": 122.0,
+              "hikaricp_connections_acquire_seconds_sum": 3.41628734,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 122.0,
+              "hikaricp_connections_usage_seconds_sum": 26.595
+            }
+          }
+        }
+      },
+      "revision_monitor_entry_sites": {
+        "registration": {
+          "events": 407,
+          "max_ms": 3591.586801,
+          "over_100_ms": 320
+        },
+        "other_revision_monitor": {
+          "events": 93,
+          "max_ms": 3806.136239,
+          "over_100_ms": 79
+        },
+        "reacquire": {
+          "events": 271,
+          "max_ms": 2696.040023,
+          "over_100_ms": 251
+        }
+      },
+      "revision_sql_timing": [
+        {
+          "query": "SELECT revision FROM catalog_cache_state WHERE id=$1",
+          "calls": 197,
+          "total_exec_ms": 263.976553,
+          "min_exec_ms": 0.039771999999999995,
+          "max_exec_ms": 193.459365,
+          "mean_exec_ms": 1.3399825025380705,
+          "stddev_exec_ms": 13.74707380189797
+        }
+      ]
+    },
+    {
+      "name": "movies-warm",
+      "endpoint": "/api/v1/movies?limit=20",
+      "generator": "docker",
+      "api_cpu": {
+        "api1": {
+          "id": "b768b99ca59e4af431e30f9f1cc8d9cd0c7ff2d5212d8680d831f7670b94827a",
+          "started_at": "2026-12-11T10:33:31.922454509Z",
+          "cpus": 1.0,
+          "cpu_max": "100000 100000"
+        },
+        "api2": {
+          "id": "c8016f3c28cdf1662b2428cfe6de7ed95621035b3bd1054a584b60770824a1c1",
+          "started_at": "2026-12-11T10:34:20.428283949Z",
+          "cpus": 1.0,
+          "cpu_max": "100000 100000"
+        }
+      },
+      "cold_at_start": false,
+      "concurrency": 1000,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 0,
+        "statuses": {
+          "503": 923,
+          "504": 35,
+          "0": 42
+        },
+        "invalid_responses": 35,
+        "transport_errors": 42,
+        "status_503_rate": 0.923,
+        "error_rate": 1.0,
+        "upstreams": {
+          "172.22.0.4:8080": 462,
+          "172.22.0.5:8080": 496
+        },
+        "p50_ms": 12544.576094,
+        "p95_ms": 28027.48618,
+        "p99_ms": 30735.519053,
+        "success_p95_ms": null,
+        "dispatch_p95_ms": 770.454379,
+        "dispatch_max_ms": 784.360335,
+        "wall_seconds": 31.365001503,
+        "rps": 31.88267024008757
+      },
+      "counts": {
+        "total_statement_calls": 46,
+        "revision_queries": 43,
+        "payload_queries": 2,
+        "movie_page_queries": 1,
+        "genre_hydration_queries": 1,
+        "genre_page_queries": 0,
+        "other_statement_calls": 1,
+        "rejected": 906.0,
+        "failure:coordination_wait:deadline": 0.0,
+        "failure:payload_admission:capacity": 0.0,
+        "failure:redis_acquire:timeout": 0.0,
+        "wait": 0.0,
+        "failure:payload_admission:deadline": 1.0,
+        "failure:redis_release:timeout": 0.0,
+        "failure:fallback:deadline": 16.0,
+        "failure:revision_admission:capacity": 485.0,
+        "revision_shared": 95.0,
+        "wait_timeout": 0.0,
+        "failure:payload_database:timeout": 0.0,
+        "failure:revision_wait:deadline": 43.0,
+        "load": 1.0,
+        "failure:coordination_wait:timeout": 0.0,
+        "failure:revision_admission:deadline": 420.0,
+        "hit": 0.0,
+        "redis_unavailable": 67.0,
+        "revision_query": 43.0,
+        "failure:redis_read:timeout": 67.0
+      },
+      "per_api_metric_deltas": {
+        "api1": {
+          "rejected": 422.0,
+          "failure:coordination_wait:deadline": 0.0,
+          "failure:payload_admission:capacity": 0.0,
+          "failure:redis_acquire:timeout": 0.0,
+          "wait": 0.0,
+          "failure:payload_admission:deadline": 1.0,
+          "failure:redis_release:timeout": 0.0,
+          "failure:fallback:deadline": 10.0,
+          "failure:revision_admission:capacity": 206.0,
+          "revision_shared": 48.0,
+          "wait_timeout": 0.0,
+          "failure:revision_wait:deadline": 32.0,
+          "load": 1.0,
+          "failure:coordination_wait:timeout": 0.0,
+          "failure:revision_admission:deadline": 215.0,
+          "hit": 0.0,
+          "redis_unavailable": 26.0,
+          "revision_query": 25.0,
+          "failure:redis_read:timeout": 26.0
+        },
+        "api2": {
+          "failure:revision_admission:capacity": 279.0,
+          "rejected": 484.0,
+          "revision_shared": 47.0,
+          "wait_timeout": 0.0,
+          "failure:coordination_wait:deadline": 0.0,
+          "failure:redis_acquire:timeout": 0.0,
+          "wait": 0.0,
+          "failure:payload_database:timeout": 0.0,
+          "failure:revision_wait:deadline": 11.0,
+          "load": 0.0,
+          "failure:payload_admission:deadline": 0.0,
+          "failure:coordination_wait:timeout": 0.0,
+          "failure:revision_admission:deadline": 205.0,
+          "hit": 0.0,
+          "failure:fallback:deadline": 6.0,
+          "redis_unavailable": 41.0,
+          "revision_query": 18.0,
+          "failure:redis_read:timeout": 41.0
+        }
+      },
+      "proxy": {
+        "requests": 1000,
+        "missing_proxy_requests": 0,
+        "transport_observations": [
+          {
+            "index": 414,
+            "proxy_status": 499
+          },
+          {
+            "index": 417,
+            "proxy_status": 503
+          },
+          {
+            "index": 420,
+            "proxy_status": 503
+          },
+          {
+            "index": 434,
+            "proxy_status": 499
+          },
+          {
+            "index": 441,
+            "proxy_status": 499
+          },
+          {
+            "index": 444,
+            "proxy_status": 499
+          },
+          {
+            "index": 451,
+            "proxy_status": 499
+          },
+          {
+            "index": 452,
+            "proxy_status": 499
+          },
+          {
+            "index": 461,
+            "proxy_status": 499
+          },
+          {
+            "index": 462,
+            "proxy_status": 499
+          },
+          {
+            "index": 466,
+            "proxy_status": 499
+          },
+          {
+            "index": 467,
+            "proxy_status": 499
+          },
+          {
+            "index": 470,
+            "proxy_status": 499
+          },
+          {
+            "index": 474,
+            "proxy_status": 503
+          },
+          {
+            "index": 480,
+            "proxy_status": 503
+          },
+          {
+            "index": 484,
+            "proxy_status": 499
+          },
+          {
+            "index": 485,
+            "proxy_status": 499
+          },
+          {
+            "index": 489,
+            "proxy_status": 499
+          },
+          {
+            "index": 492,
+            "proxy_status": 499
+          },
+          {
+            "index": 494,
+            "proxy_status": 499
+          },
+          {
+            "index": 506,
+            "proxy_status": 503
+          },
+          {
+            "index": 507,
+            "proxy_status": 499
+          },
+          {
+            "index": 536,
+            "proxy_status": 503
+          },
+          {
+            "index": 573,
+            "proxy_status": 503
+          },
+          {
+            "index": 615,
+            "proxy_status": 503
+          },
+          {
+            "index": 664,
+            "proxy_status": 503
+          },
+          {
+            "index": 685,
+            "proxy_status": 503
+          },
+          {
+            "index": 687,
+            "proxy_status": 499
+          },
+          {
+            "index": 692,
+            "proxy_status": 503
+          },
+          {
+            "index": 722,
+            "proxy_status": 499
+          },
+          {
+            "index": 732,
+            "proxy_status": 499
+          },
+          {
+            "index": 736,
+            "proxy_status": 503
+          },
+          {
+            "index": 770,
+            "proxy_status": 499
+          },
+          {
+            "index": 772,
+            "proxy_status": 503
+          },
+          {
+            "index": 776,
+            "proxy_status": 499
+          },
+          {
+            "index": 784,
+            "proxy_status": 503
+          },
+          {
+            "index": 788,
+            "proxy_status": 499
+          },
+          {
+            "index": 790,
+            "proxy_status": 499
+          },
+          {
+            "index": 792,
+            "proxy_status": 503
+          },
+          {
+            "index": 891,
+            "proxy_status": 503
+          },
+          {
+            "index": 907,
+            "proxy_status": 503
+          },
+          {
+            "index": 935,
+            "proxy_status": 503
+          }
+        ],
+        "upstreams": {
+          "172.22.0.5:8080": 501,
+          "172.22.0.4:8080": 499
+        },
+        "statuses": {
+          "503": 941,
+          "504": 35,
+          "499": 24
+        },
+        "p95_ms": 27024.0
+      },
+      "resources_before": {
+        "api1": {
+          "usage_usec": 81848916,
+          "user_usec": 71953559,
+          "system_usec": 9895357,
+          "nice_usec": 0,
+          "nr_periods": 1932,
+          "nr_throttled": 598,
+          "throttled_usec": 207165160,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 492122112
+        },
+        "api2": {
+          "usage_usec": 77045086,
+          "user_usec": 67544952,
+          "system_usec": 9500133,
+          "nice_usec": 0,
+          "nr_periods": 1457,
+          "nr_throttled": 561,
+          "throttled_usec": 200408014,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 385712128
+        },
+        "postgres": {
+          "usage_usec": 12984218,
+          "user_usec": 6580638,
+          "system_usec": 6403580,
+          "nice_usec": 0,
+          "nr_periods": 725,
+          "nr_throttled": 26,
+          "throttled_usec": 2208851,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 201621504
+        },
+        "redis": {
+          "usage_usec": 3510252,
+          "user_usec": 2062169,
+          "system_usec": 1448083,
+          "nice_usec": 0,
+          "nr_periods": 1834,
+          "nr_throttled": 47,
+          "throttled_usec": 3681841,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40751104
+        },
+        "proxy": {
+          "usage_usec": 3222152,
+          "user_usec": 1194492,
+          "system_usec": 2027660,
+          "nice_usec": 0,
+          "nr_periods": 296,
+          "nr_throttled": 52,
+          "throttled_usec": 5182610,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40099840
+        },
+        "generator": {
+          "usage_usec": 26017541,
+          "user_usec": 19559345,
+          "system_usec": 6458195,
+          "nice_usec": 0,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 138518528
+        }
+      },
+      "resources_after": {
+        "api1": {
+          "usage_usec": 118313876,
+          "user_usec": 103111755,
+          "system_usec": 15202120,
+          "nice_usec": 0,
+          "nr_periods": 2392,
+          "nr_throttled": 944,
+          "throttled_usec": 478009384,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 512393216
+        },
+        "api2": {
+          "usage_usec": 109295167,
+          "user_usec": 94769741,
+          "system_usec": 14525425,
+          "nice_usec": 0,
+          "nr_periods": 1914,
+          "nr_throttled": 861,
+          "throttled_usec": 442423225,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 403316736
+        },
+        "postgres": {
+          "usage_usec": 14400472,
+          "user_usec": 7497348,
+          "system_usec": 6903123,
+          "nice_usec": 0,
+          "nr_periods": 894,
+          "nr_throttled": 28,
+          "throttled_usec": 2223256,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 201773056
+        },
+        "redis": {
+          "usage_usec": 4744718,
+          "user_usec": 2832414,
+          "system_usec": 1912304,
+          "nice_usec": 0,
+          "nr_periods": 2264,
+          "nr_throttled": 60,
+          "throttled_usec": 4532518,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40751104
+        },
+        "proxy": {
+          "usage_usec": 7359857,
+          "user_usec": 2608084,
+          "system_usec": 4751772,
+          "nice_usec": 0,
+          "nr_periods": 612,
+          "nr_throttled": 123,
+          "throttled_usec": 14853099,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40099840
+        },
+        "generator": {
+          "usage_usec": 47975412,
+          "user_usec": 36509509,
+          "system_usec": 11465902,
+          "nice_usec": 0,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 138518528
+        }
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      },
+      "profile_window": {
+        "start_epoch_seconds": 1796985412.9309156,
+        "end_epoch_seconds": 1796985447.4360118,
+        "note": "Host UTC around go-file release and generator completion; includes polling/exec overhead"
+      },
+      "jfr": {
+        "api1": {
+          "wall_seconds": 34.505096197128296,
+          "groups": {
+            "jdk.ThreadPark:other": {
+              "events": 631,
+              "overlap_thread_ms": 2229936.6302490234,
+              "full_event_max_ms": 310596.22406959534,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "Catalina-utility-1",
+                  90
+                ],
+                [
+                  "Catalina-utility-2",
+                  82
+                ]
+              ]
+            },
+            "jdk.SocketRead:other": {
+              "events": 481,
+              "overlap_thread_ms": 6343.790769577026,
+              "full_event_max_ms": 875.7941722869873,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  17
+                ],
+                [
+                  "http-nio-8080-exec-47",
+                  8
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:other": {
+              "events": 65,
+              "overlap_thread_ms": 21142.462015151978,
+              "full_event_max_ms": 1400.7298946380615,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-108",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-62",
+                  2
+                ]
+              ]
+            },
+            "jdk.CPULoad:other": {
+              "events": 19,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  19
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:other": {
+              "events": 93,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-9091-Poller",
+                  17
+                ],
+                [
+                  "http-nio-9091-Acceptor",
+                  17
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:other": {
+              "events": 121,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-Poller",
+                  6
+                ],
+                [
+                  "http-nio-8080-exec-50",
+                  4
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:revision": {
+              "events": 330,
+              "overlap_thread_ms": 92136.42692565918,
+              "full_event_max_ms": 2990.823984146118,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.lang.Object.wait0:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.util.concurrent.TimeUnit.timedWait:-1",
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:78"
+                  ],
+                  "events": 318
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-47",
+                  7
+                ],
+                [
+                  "http-nio-8080-exec-112",
+                  6
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:revision": {
+              "events": 398,
+              "overlap_thread_ms": 2101018.601179123,
+              "full_event_max_ms": 15404.642105102539,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:51",
+                    "com.movieplatform.catalog.internal.CatalogCacheCoordination.revision:44",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.revision:92",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:51",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:41"
+                  ],
+                  "events": 222
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-56",
+                  8
+                ],
+                [
+                  "http-nio-8080-exec-72",
+                  7
+                ]
+              ]
+            },
+            "jdk.SocketWrite:other": {
+              "events": 304,
+              "overlap_thread_ms": 17456.85124397278,
+              "full_event_max_ms": 841.9039249420166,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-17",
+                  5
+                ],
+                [
+                  "http-nio-8080-exec-72",
+                  5
+                ]
+              ]
+            },
+            "jdk.SocketWrite:revision": {
+              "events": 15,
+              "overlap_thread_ms": 696.6078281402588,
+              "full_event_max_ms": 199.0818977355957,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-73",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-85",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketRead:revision": {
+              "events": 34,
+              "overlap_thread_ms": 1579.324722290039,
+              "full_event_max_ms": 192.17205047607422,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.net.Socket$SocketInputStream.read:-1",
+                    "org.postgresql.core.VisibleBufferedInputStream.readMore:192",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:159",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:144",
+                    "org.postgresql.core.VisibleBufferedInputStream.read:76"
+                  ],
+                  "events": 23
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-140",
+                  4
+                ],
+                [
+                  "http-nio-8080-exec-27",
+                  2
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:other": {
+              "events": 28,
+              "overlap_thread_ms": 33193.96758079529,
+              "full_event_max_ms": 33890.26498794556,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  28
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:revision": {
+              "events": 5,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-27",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-73",
+                  1
+                ]
+              ]
+            },
+            "jdk.GCPhasePause:other": {
+              "events": 3,
+              "overlap_thread_ms": 1938.7028217315674,
+              "full_event_max_ms": 1139.845848083496,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  3
+                ]
+              ]
+            },
+            "jdk.GarbageCollection:other": {
+              "events": 3,
+              "overlap_thread_ms": 1938.7028217315674,
+              "full_event_max_ms": 1139.845848083496,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  3
+                ]
+              ]
+            },
+            "jdk.ThreadPark:logging": {
+              "events": 76,
+              "overlap_thread_ms": 33028.37777137756,
+              "full_event_max_ms": 1496.2689876556396,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-31",
+                  4
+                ],
+                [
+                  "http-nio-8080-exec-105",
+                  3
+                ]
+              ]
+            },
+            "jdk.ThreadPark:redis": {
+              "events": 47,
+              "overlap_thread_ms": 20945.440530776978,
+              "full_event_max_ms": 1597.6159572601318,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-1",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-95",
+                  3
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:logging": {
+              "events": 28,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-134",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-37",
+                  2
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:redis": {
+              "events": 14,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  6
+                ],
+                [
+                  "http-nio-8080-exec-50",
+                  5
+                ]
+              ]
+            },
+            "jdk.SocketWrite:postgres": {
+              "events": 4,
+              "overlap_thread_ms": 290.499210357666,
+              "full_event_max_ms": 97.60403633117676,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "HikariPool-1:housekeeper",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-140",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketRead:postgres": {
+              "events": 8,
+              "overlap_thread_ms": 107.22732543945312,
+              "full_event_max_ms": 89.22100067138672,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-140",
+                  5
+                ],
+                [
+                  "HikariPool-1:housekeeper",
+                  3
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:postgres": {
+              "events": 1,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "HikariPool-1:housekeeper",
+                  1
+                ]
+              ]
+            }
+          },
+          "pool": {
+            "before": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 185.0,
+              "hikaricp_connections_acquire_seconds_sum": 9.27477489,
+              "hikaricp_connections_acquire_seconds_max": 2.99515523,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 185.0,
+              "hikaricp_connections_usage_seconds_sum": 29.709,
+              "hikaricp_connections_usage_seconds_max": 2.659
+            },
+            "after": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 211.0,
+              "hikaricp_connections_acquire_seconds_sum": 11.586063115,
+              "hikaricp_connections_acquire_seconds_max": 2.99515523,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 211.0,
+              "hikaricp_connections_usage_seconds_sum": 35.614,
+              "hikaricp_connections_usage_seconds_max": 2.659
+            },
+            "counter_deltas": {
+              "hikaricp_connections_acquire_seconds_count": 26.0,
+              "hikaricp_connections_acquire_seconds_sum": 2.311288225,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 26.0,
+              "hikaricp_connections_usage_seconds_sum": 5.904999999999998
+            }
+          }
+        },
+        "api2": {
+          "wall_seconds": 34.505096197128296,
+          "groups": {
+            "jdk.CPULoad:other": {
+              "events": 23,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  23
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:other": {
+              "events": 301,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-9091-Poller",
+                  63
+                ],
+                [
+                  "http-nio-9091-Acceptor",
+                  62
+                ]
+              ]
+            },
+            "jdk.ThreadPark:other": {
+              "events": 648,
+              "overlap_thread_ms": 1917376.4896392822,
+              "full_event_max_ms": 261832.93795585632,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "Catalina-utility-1",
+                  87
+                ],
+                [
+                  "Catalina-utility-2",
+                  84
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:revision": {
+              "events": 435,
+              "overlap_thread_ms": 1630786.118030548,
+              "full_event_max_ms": 13098.35696220398,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:51",
+                    "com.movieplatform.catalog.internal.CatalogCacheCoordination.revision:44",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.revision:92",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:51",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:41"
+                  ],
+                  "events": 220
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-70",
+                  8
+                ],
+                [
+                  "http-nio-8080-exec-80",
+                  7
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:revision": {
+              "events": 419,
+              "overlap_thread_ms": 80397.90606498718,
+              "full_event_max_ms": 2898.3540534973145,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.lang.Object.wait0:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.util.concurrent.TimeUnit.timedWait:-1",
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:78"
+                  ],
+                  "events": 382
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-43",
+                  10
+                ],
+                [
+                  "http-nio-8080-exec-41",
+                  9
+                ]
+              ]
+            },
+            "jdk.SocketRead:other": {
+              "events": 523,
+              "overlap_thread_ms": 7643.449068069458,
+              "full_event_max_ms": 684.5409870147705,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-1",
+                  22
+                ],
+                [
+                  "http-nio-8080-exec-49",
+                  10
+                ]
+              ]
+            },
+            "jdk.SocketWrite:revision": {
+              "events": 14,
+              "overlap_thread_ms": 646.3592052459717,
+              "full_event_max_ms": 201.30491256713867,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-23",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-6",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketRead:revision": {
+              "events": 28,
+              "overlap_thread_ms": 1260.4036331176758,
+              "full_event_max_ms": 195.82796096801758,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.net.Socket$SocketInputStream.read:-1",
+                    "org.postgresql.core.VisibleBufferedInputStream.readMore:192",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:159",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:144",
+                    "org.postgresql.core.VisibleBufferedInputStream.read:76"
+                  ],
+                  "events": 18
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-82",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-9",
+                  2
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:other": {
+              "events": 142,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-Poller",
+                  10
+                ],
+                [
+                  "Catalina-utility-1",
+                  6
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:revision": {
+              "events": 5,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-82",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-47",
+                  1
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:other": {
+              "events": 37,
+              "overlap_thread_ms": 8556.476593017578,
+              "full_event_max_ms": 1692.770004272461,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-73",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-84",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketWrite:other": {
+              "events": 238,
+              "overlap_thread_ms": 12390.353918075562,
+              "full_event_max_ms": 1008.2159042358398,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-35",
+                  6
+                ],
+                [
+                  "http-nio-8080-exec-4",
+                  6
+                ]
+              ]
+            },
+            "jdk.ThreadPark:logging": {
+              "events": 72,
+              "overlap_thread_ms": 16358.919858932495,
+              "full_event_max_ms": 597.3119735717773,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-53",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-49",
+                  3
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:other": {
+              "events": 23,
+              "overlap_thread_ms": 34301.26690864563,
+              "full_event_max_ms": 22702.067852020264,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  23
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:logging": {
+              "events": 20,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-30",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-68",
+                  1
+                ]
+              ]
+            },
+            "jdk.ThreadPark:redis": {
+              "events": 57,
+              "overlap_thread_ms": 25791.279315948486,
+              "full_event_max_ms": 698.2691287994385,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-6",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-40",
+                  3
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:revision": {
+              "events": 2,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-60",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-91",
+                  1
+                ]
+              ]
+            },
+            "jdk.GCPhasePause:other": {
+              "events": 2,
+              "overlap_thread_ms": 1092.3130512237549,
+              "full_event_max_ms": 705.9290409088135,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  2
+                ]
+              ]
+            },
+            "jdk.GarbageCollection:other": {
+              "events": 2,
+              "overlap_thread_ms": 1092.3130512237549,
+              "full_event_max_ms": 705.9290409088135,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  2
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:redis": {
+              "events": 7,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-94",
+                  4
+                ],
+                [
+                  "http-nio-8080-exec-40",
+                  2
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:logging": {
+              "events": 2,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-12",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-28",
+                  1
+                ]
+              ]
+            }
+          },
+          "pool": {
+            "before": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 156.0,
+              "hikaricp_connections_acquire_seconds_sum": 3.478263825,
+              "hikaricp_connections_acquire_seconds_max": 0.496967051,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 156.0,
+              "hikaricp_connections_usage_seconds_sum": 26.808,
+              "hikaricp_connections_usage_seconds_max": 3.475
+            },
+            "after": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 174.0,
+              "hikaricp_connections_acquire_seconds_sum": 6.530521156,
+              "hikaricp_connections_acquire_seconds_max": 0.901065261,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 174.0,
+              "hikaricp_connections_usage_seconds_sum": 31.135,
+              "hikaricp_connections_usage_seconds_max": 3.475
+            },
+            "counter_deltas": {
+              "hikaricp_connections_acquire_seconds_count": 18.0,
+              "hikaricp_connections_acquire_seconds_sum": 3.052257331,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 18.0,
+              "hikaricp_connections_usage_seconds_sum": 4.327000000000002
+            }
+          }
+        }
+      },
+      "revision_monitor_entry_sites": {
+        "reacquire": {
+          "events": 273,
+          "max_ms": 14843.642121,
+          "over_100_ms": 264
+        },
+        "other_revision_monitor": {
+          "events": 81,
+          "max_ms": 13589.420261,
+          "over_100_ms": 77
+        },
+        "registration": {
+          "events": 479,
+          "max_ms": 15404.641789,
+          "over_100_ms": 461
+        }
+      },
+      "revision_sql_timing": [
+        {
+          "query": "SELECT revision FROM catalog_cache_state WHERE id=$1",
+          "calls": 43,
+          "total_exec_ms": 52.549049999999994,
+          "min_exec_ms": 0.090087,
+          "max_exec_ms": 8.814703999999999,
+          "mean_exec_ms": 1.222070930232558,
+          "stddev_exec_ms": 1.9361025896358204
+        }
+      ]
+    },
+    {
+      "name": "genres-cold",
+      "endpoint": "/api/v1/genres?limit=20",
+      "generator": "docker",
+      "api_cpu": {
+        "api1": {
+          "id": "b768b99ca59e4af431e30f9f1cc8d9cd0c7ff2d5212d8680d831f7670b94827a",
+          "started_at": "2026-12-11T10:33:31.922454509Z",
+          "cpus": 1.0,
+          "cpu_max": "100000 100000"
+        },
+        "api2": {
+          "id": "c8016f3c28cdf1662b2428cfe6de7ed95621035b3bd1054a584b60770824a1c1",
+          "started_at": "2026-12-11T10:34:20.428283949Z",
+          "cpus": 1.0,
+          "cpu_max": "100000 100000"
+        }
+      },
+      "cold_at_start": true,
+      "concurrency": 1000,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 0,
+        "statuses": {
+          "503": 1000
+        },
+        "invalid_responses": 0,
+        "transport_errors": 0,
+        "status_503_rate": 1.0,
+        "error_rate": 1.0,
+        "upstreams": {
+          "172.22.0.5:8080": 555,
+          "172.22.0.4:8080": 445
+        },
+        "p50_ms": 11911.890269,
+        "p95_ms": 18678.558798,
+        "p99_ms": 19505.73394,
+        "success_p95_ms": null,
+        "dispatch_p95_ms": 842.14581,
+        "dispatch_max_ms": 850.730482,
+        "wall_seconds": 20.338030558,
+        "rps": 49.168969293668816
+      },
+      "counts": {
+        "total_statement_calls": 35,
+        "revision_queries": 33,
+        "payload_queries": 1,
+        "movie_page_queries": 0,
+        "genre_hydration_queries": 0,
+        "genre_page_queries": 1,
+        "other_statement_calls": 1,
+        "rejected": 930.0,
+        "failure:coordination_wait:deadline": 6.0,
+        "failure:payload_admission:capacity": 0.0,
+        "failure:redis_acquire:timeout": 3.0,
+        "wait": 32.0,
+        "failure:payload_admission:deadline": 1.0,
+        "failure:redis_release:timeout": 2.0,
+        "failure:fallback:deadline": 4.0,
+        "failure:revision_admission:capacity": 604.0,
+        "revision_shared": 100.0,
+        "wait_timeout": 11.0,
+        "failure:payload_database:timeout": 0.0,
+        "failure:revision_wait:deadline": 55.0,
+        "load": 1.0,
+        "failure:coordination_wait:timeout": 5.0,
+        "failure:revision_admission:deadline": 325.0,
+        "hit": 0.0,
+        "redis_unavailable": 28.0,
+        "revision_query": 33.0,
+        "failure:redis_read:timeout": 25.0
+      },
+      "per_api_metric_deltas": {
+        "api1": {
+          "rejected": 420.0,
+          "failure:coordination_wait:deadline": 1.0,
+          "failure:payload_admission:capacity": 0.0,
+          "failure:redis_acquire:timeout": 3.0,
+          "wait": 2.0,
+          "failure:payload_admission:deadline": 1.0,
+          "failure:redis_release:timeout": 2.0,
+          "failure:fallback:deadline": 4.0,
+          "failure:revision_admission:capacity": 277.0,
+          "revision_shared": 36.0,
+          "wait_timeout": 1.0,
+          "failure:revision_wait:deadline": 20.0,
+          "load": 1.0,
+          "failure:coordination_wait:timeout": 0.0,
+          "failure:revision_admission:deadline": 142.0,
+          "hit": 0.0,
+          "redis_unavailable": 24.0,
+          "revision_query": 15.0,
+          "failure:redis_read:timeout": 21.0
+        },
+        "api2": {
+          "failure:revision_admission:capacity": 327.0,
+          "rejected": 510.0,
+          "revision_shared": 64.0,
+          "wait_timeout": 10.0,
+          "failure:coordination_wait:deadline": 5.0,
+          "failure:redis_acquire:timeout": 0.0,
+          "wait": 30.0,
+          "failure:payload_database:timeout": 0.0,
+          "failure:revision_wait:deadline": 35.0,
+          "load": 0.0,
+          "failure:payload_admission:deadline": 0.0,
+          "failure:coordination_wait:timeout": 5.0,
+          "failure:revision_admission:deadline": 183.0,
+          "hit": 0.0,
+          "failure:fallback:deadline": 0.0,
+          "redis_unavailable": 4.0,
+          "revision_query": 18.0,
+          "failure:redis_read:timeout": 4.0
+        }
+      },
+      "proxy": {
+        "requests": 1000,
+        "missing_proxy_requests": 0,
+        "transport_observations": [],
+        "upstreams": {
+          "172.22.0.5:8080": 555,
+          "172.22.0.4:8080": 445
+        },
+        "statuses": {
+          "503": 1000
+        },
+        "p95_ms": 16338.000000000002
+      },
+      "resources_before": {
+        "api1": {
+          "usage_usec": 119838721,
+          "user_usec": 104315591,
+          "system_usec": 15523129,
+          "nice_usec": 0,
+          "nr_periods": 2516,
+          "nr_throttled": 946,
+          "throttled_usec": 478024922,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 513986560
+        },
+        "api2": {
+          "usage_usec": 111253182,
+          "user_usec": 96492763,
+          "system_usec": 14760418,
+          "nice_usec": 0,
+          "nr_periods": 2039,
+          "nr_throttled": 870,
+          "throttled_usec": 443212960,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 405110784
+        },
+        "postgres": {
+          "usage_usec": 14624918,
+          "user_usec": 7607146,
+          "system_usec": 7017771,
+          "nice_usec": 0,
+          "nr_periods": 911,
+          "nr_throttled": 29,
+          "throttled_usec": 2226383,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 201773056
+        },
+        "redis": {
+          "usage_usec": 5220104,
+          "user_usec": 3076891,
+          "system_usec": 2143213,
+          "nice_usec": 0,
+          "nr_periods": 2380,
+          "nr_throttled": 73,
+          "throttled_usec": 5700196,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40751104
+        },
+        "proxy": {
+          "usage_usec": 7518317,
+          "user_usec": 2650847,
+          "system_usec": 4867469,
+          "nice_usec": 0,
+          "nr_periods": 630,
+          "nr_throttled": 127,
+          "throttled_usec": 15096236,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40099840
+        },
+        "generator": {
+          "usage_usec": 51333348,
+          "user_usec": 38664473,
+          "system_usec": 12668875,
+          "nice_usec": 0,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 138518528
+        }
+      },
+      "resources_after": {
+        "api1": {
+          "usage_usec": 142908916,
+          "user_usec": 124509861,
+          "system_usec": 18399055,
+          "nice_usec": 0,
+          "nr_periods": 2891,
+          "nr_throttled": 1156,
+          "throttled_usec": 636848387,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 528646144
+        },
+        "api2": {
+          "usage_usec": 135203517,
+          "user_usec": 117071126,
+          "system_usec": 18132391,
+          "nice_usec": 0,
+          "nr_periods": 2413,
+          "nr_throttled": 1091,
+          "throttled_usec": 600731432,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 427339776
+        },
+        "postgres": {
+          "usage_usec": 16284429,
+          "user_usec": 8564777,
+          "system_usec": 7719652,
+          "nice_usec": 0,
+          "nr_periods": 1036,
+          "nr_throttled": 32,
+          "throttled_usec": 2241272,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 201773056
+        },
+        "redis": {
+          "usage_usec": 6220259,
+          "user_usec": 3712503,
+          "system_usec": 2507755,
+          "nice_usec": 0,
+          "nr_periods": 2752,
+          "nr_throttled": 86,
+          "throttled_usec": 6822596,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40751104
+        },
+        "proxy": {
+          "usage_usec": 10568267,
+          "user_usec": 3624466,
+          "system_usec": 6943801,
+          "nice_usec": 0,
+          "nr_periods": 843,
+          "nr_throttled": 187,
+          "throttled_usec": 21872238,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40099840
+        },
+        "generator": {
+          "usage_usec": 67798670,
+          "user_usec": 51324544,
+          "system_usec": 16474125,
+          "nice_usec": 0,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 138518528
+        }
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      },
+      "profile_window": {
+        "start_epoch_seconds": 1796985471.0393338,
+        "end_epoch_seconds": 1796985492.5261467,
+        "note": "Host UTC around go-file release and generator completion; includes polling/exec overhead"
+      },
+      "jfr": {
+        "api1": {
+          "wall_seconds": 21.486812829971313,
+          "groups": {
+            "jdk.ThreadPark:other": {
+              "events": 557,
+              "overlap_thread_ms": 2242338.55676651,
+              "full_event_max_ms": 310596.22406959534,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "Catalina-utility-2",
+                  52
+                ],
+                [
+                  "Catalina-utility-1",
+                  52
+                ]
+              ]
+            },
+            "jdk.SocketRead:other": {
+              "events": 462,
+              "overlap_thread_ms": 5600.067377090454,
+              "full_event_max_ms": 1295.896053314209,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  17
+                ],
+                [
+                  "http-nio-8080-exec-25",
+                  8
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:other": {
+              "events": 58,
+              "overlap_thread_ms": 18266.762018203735,
+              "full_event_max_ms": 1598.0761051177979,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-20",
+                  4
+                ],
+                [
+                  "http-nio-8080-Poller",
+                  2
+                ]
+              ]
+            },
+            "jdk.CPULoad:other": {
+              "events": 14,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  14
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:other": {
+              "events": 147,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-9091-Poller",
+                  26
+                ],
+                [
+                  "http-nio-9091-Acceptor",
+                  26
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:other": {
+              "events": 86,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-90",
+                  5
+                ],
+                [
+                  "http-nio-8080-exec-120",
+                  4
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:revision": {
+              "events": 379,
+              "overlap_thread_ms": 99924.59964752197,
+              "full_event_max_ms": 3192.326068878174,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.lang.Object.wait0:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.util.concurrent.TimeUnit.timedWait:-1",
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:78"
+                  ],
+                  "events": 234
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-25",
+                  7
+                ],
+                [
+                  "http-nio-8080-exec-97",
+                  6
+                ]
+              ]
+            },
+            "jdk.SocketRead:revision": {
+              "events": 24,
+              "overlap_thread_ms": 1125.739574432373,
+              "full_event_max_ms": 294.6741580963135,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.net.Socket$SocketInputStream.read:-1",
+                    "org.postgresql.core.VisibleBufferedInputStream.readMore:192",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:159",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:144",
+                    "org.postgresql.core.VisibleBufferedInputStream.read:76"
+                  ],
+                  "events": 7
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-188",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-140",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketWrite:revision": {
+              "events": 14,
+              "overlap_thread_ms": 617.1157360076904,
+              "full_event_max_ms": 200.41894912719727,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-68",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-112",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketWrite:other": {
+              "events": 217,
+              "overlap_thread_ms": 10016.547441482544,
+              "full_event_max_ms": 296.8029975891113,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-25",
+                  4
+                ],
+                [
+                  "http-nio-8080-exec-157",
+                  4
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:revision": {
+              "events": 397,
+              "overlap_thread_ms": 1242644.5693969727,
+              "full_event_max_ms": 7891.885042190552,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:51",
+                    "com.movieplatform.catalog.internal.CatalogCacheCoordination.revision:44",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.revision:92",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:51",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:41"
+                  ],
+                  "events": 160
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-54",
+                  7
+                ],
+                [
+                  "http-nio-8080-exec-97",
+                  6
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:other": {
+              "events": 20,
+              "overlap_thread_ms": 21003.199100494385,
+              "full_event_max_ms": 36501.686096191406,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  20
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:revision": {
+              "events": 1,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-140",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:revision": {
+              "events": 8,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-188",
+                  4
+                ],
+                [
+                  "http-nio-8080-exec-140",
+                  2
+                ]
+              ]
+            },
+            "jdk.ThreadPark:logging": {
+              "events": 57,
+              "overlap_thread_ms": 6401.137828826904,
+              "full_event_max_ms": 396.4211940765381,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-130",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-133",
+                  2
+                ]
+              ]
+            },
+            "jdk.ThreadPark:redis": {
+              "events": 45,
+              "overlap_thread_ms": 17330.625534057617,
+              "full_event_max_ms": 702.1510601043701,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-114",
+                  4
+                ],
+                [
+                  "http-nio-8080-exec-188",
+                  4
+                ]
+              ]
+            },
+            "jdk.SocketWrite:postgres": {
+              "events": 2,
+              "overlap_thread_ms": 100.80122947692871,
+              "full_event_max_ms": 98.65808486938477,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "HikariPool-1:housekeeper",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketRead:postgres": {
+              "events": 5,
+              "overlap_thread_ms": 101.61781311035156,
+              "full_event_max_ms": 91.10689163208008,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-129",
+                  3
+                ],
+                [
+                  "HikariPool-1:housekeeper",
+                  2
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:redis": {
+              "events": 7,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-14",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:logging": {
+              "events": 7,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-34",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-95",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketWrite:connection": {
+              "events": 1,
+              "overlap_thread_ms": 3.5800933837890625,
+              "full_event_max_ms": 3.5800933837890625,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-129",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketRead:connection": {
+              "events": 1,
+              "overlap_thread_ms": 80.55400848388672,
+              "full_event_max_ms": 80.55400848388672,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-129",
+                  1
+                ]
+              ]
+            },
+            "jdk.GCPhasePause:other": {
+              "events": 2,
+              "overlap_thread_ms": 907.6070785522461,
+              "full_event_max_ms": 608.4930896759033,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  2
+                ]
+              ]
+            },
+            "jdk.GarbageCollection:other": {
+              "events": 2,
+              "overlap_thread_ms": 907.6070785522461,
+              "full_event_max_ms": 608.4930896759033,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  2
+                ]
+              ]
+            }
+          },
+          "pool": {
+            "before": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 211.0,
+              "hikaricp_connections_acquire_seconds_sum": 11.586063115,
+              "hikaricp_connections_acquire_seconds_max": 2.99515523,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 211.0,
+              "hikaricp_connections_usage_seconds_sum": 35.614,
+              "hikaricp_connections_usage_seconds_max": 2.659
+            },
+            "after": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 227.0,
+              "hikaricp_connections_acquire_seconds_sum": 13.480057137,
+              "hikaricp_connections_acquire_seconds_max": 0.980547141,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 227.0,
+              "hikaricp_connections_usage_seconds_sum": 40.724,
+              "hikaricp_connections_usage_seconds_max": 2.659
+            },
+            "counter_deltas": {
+              "hikaricp_connections_acquire_seconds_count": 16.0,
+              "hikaricp_connections_acquire_seconds_sum": 1.8939940219999993,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 16.0,
+              "hikaricp_connections_usage_seconds_sum": 5.109999999999999
+            }
+          }
+        },
+        "api2": {
+          "wall_seconds": 21.486812829971313,
+          "groups": {
+            "jdk.CPULoad:other": {
+              "events": 16,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  16
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:other": {
+              "events": 142,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-9091-Acceptor",
+                  31
+                ],
+                [
+                  "http-nio-9091-Poller",
+                  30
+                ]
+              ]
+            },
+            "jdk.ThreadPark:other": {
+              "events": 711,
+              "overlap_thread_ms": 1501483.3681583405,
+              "full_event_max_ms": 261832.93795585632,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "Catalina-utility-1",
+                  60
+                ],
+                [
+                  "Catalina-utility-2",
+                  57
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:revision": {
+              "events": 466,
+              "overlap_thread_ms": 82287.82510757446,
+              "full_event_max_ms": 3117.922067642212,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.lang.Object.wait0:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.util.concurrent.TimeUnit.timedWait:-1",
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:78"
+                  ],
+                  "events": 341
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-47",
+                  8
+                ],
+                [
+                  "http-nio-8080-exec-20",
+                  6
+                ]
+              ]
+            },
+            "jdk.SocketRead:other": {
+              "events": 579,
+              "overlap_thread_ms": 4061.830759048462,
+              "full_event_max_ms": 298.7360954284668,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-1",
+                  24
+                ],
+                [
+                  "http-nio-8080-exec-47",
+                  8
+                ]
+              ]
+            },
+            "jdk.SocketWrite:revision": {
+              "events": 12,
+              "overlap_thread_ms": 241.26219749450684,
+              "full_event_max_ms": 103.76811027526855,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-6",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-33",
+                  2
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:revision": {
+              "events": 583,
+              "overlap_thread_ms": 1417037.7328395844,
+              "full_event_max_ms": 5592.933893203735,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:51",
+                    "com.movieplatform.catalog.internal.CatalogCacheCoordination.revision:44",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.revision:92",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:51",
+                    "com.movieplatform.catalog.internal.CatalogPublicCache.read:41"
+                  ],
+                  "events": 263
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-90",
+                  8
+                ],
+                [
+                  "http-nio-8080-exec-26",
+                  7
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:other": {
+              "events": 63,
+              "overlap_thread_ms": 10644.210577011108,
+              "full_event_max_ms": 705.9199810028076,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-26",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-21",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketRead:revision": {
+              "events": 28,
+              "overlap_thread_ms": 1269.6318626403809,
+              "full_event_max_ms": 108.55913162231445,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.net.Socket$SocketInputStream.read:-1",
+                    "org.postgresql.core.VisibleBufferedInputStream.readMore:192",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:159",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:144",
+                    "org.postgresql.core.VisibleBufferedInputStream.read:76"
+                  ],
+                  "events": 12
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-39",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-28",
+                  2
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:other": {
+              "events": 25,
+              "overlap_thread_ms": 21095.35837173462,
+              "full_event_max_ms": 20724.802017211914,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  25
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:other": {
+              "events": 117,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-Poller",
+                  6
+                ],
+                [
+                  "http-nio-8080-exec-39",
+                  4
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:revision": {
+              "events": 7,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-17",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-39",
+                  1
+                ]
+              ]
+            },
+            "jdk.ThreadPark:logging": {
+              "events": 89,
+              "overlap_thread_ms": 11262.233972549438,
+              "full_event_max_ms": 498.98219108581543,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-44",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-93",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketWrite:other": {
+              "events": 228,
+              "overlap_thread_ms": 7693.714380264282,
+              "full_event_max_ms": 289.98804092407227,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-1",
+                  10
+                ],
+                [
+                  "http-nio-8080-exec-70",
+                  4
+                ]
+              ]
+            },
+            "jdk.ThreadPark:redis": {
+              "events": 101,
+              "overlap_thread_ms": 17157.535552978516,
+              "full_event_max_ms": 607.1231365203857,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-10",
+                  6
+                ],
+                [
+                  "http-nio-8080-exec-118",
+                  4
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:logging": {
+              "events": 17,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-20",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-18",
+                  1
+                ]
+              ]
+            },
+            "jdk.GCPhasePause:other": {
+              "events": 2,
+              "overlap_thread_ms": 423.01392555236816,
+              "full_event_max_ms": 218.7039852142334,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  2
+                ]
+              ]
+            },
+            "jdk.GarbageCollection:other": {
+              "events": 2,
+              "overlap_thread_ms": 423.01392555236816,
+              "full_event_max_ms": 218.7039852142334,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  2
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:redis": {
+              "events": 11,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-1",
+                  4
+                ],
+                [
+                  "http-nio-8080-exec-4",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketWrite:postgres": {
+              "events": 5,
+              "overlap_thread_ms": 200.1669406890869,
+              "full_event_max_ms": 101.21703147888184,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "HikariPool-1:housekeeper",
+                  5
+                ]
+              ]
+            },
+            "jdk.SocketRead:postgres": {
+              "events": 7,
+              "overlap_thread_ms": 303.9078712463379,
+              "full_event_max_ms": 108.60490798950195,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "HikariPool-1:housekeeper",
+                  7
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:logging": {
+              "events": 2,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-51",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-150",
+                  1
+                ]
+              ]
+            }
+          },
+          "pool": {
+            "before": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 178.0,
+              "hikaricp_connections_acquire_seconds_sum": 6.541416227,
+              "hikaricp_connections_acquire_seconds_max": 0.901065261,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 178.0,
+              "hikaricp_connections_usage_seconds_sum": 31.18,
+              "hikaricp_connections_usage_seconds_max": 3.475
+            },
+            "after": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 196.0,
+              "hikaricp_connections_acquire_seconds_sum": 7.730792106,
+              "hikaricp_connections_acquire_seconds_max": 0.901065261,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 196.0,
+              "hikaricp_connections_usage_seconds_sum": 33.384,
+              "hikaricp_connections_usage_seconds_max": 3.475
+            },
+            "counter_deltas": {
+              "hikaricp_connections_acquire_seconds_count": 18.0,
+              "hikaricp_connections_acquire_seconds_sum": 1.189375879,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 18.0,
+              "hikaricp_connections_usage_seconds_sum": 2.2040000000000006
+            }
+          }
+        }
+      },
+      "revision_monitor_entry_sites": {
+        "reacquire": {
+          "events": 387,
+          "max_ms": 7414.318053,
+          "over_100_ms": 381
+        },
+        "registration": {
+          "events": 521,
+          "max_ms": 7891.884228,
+          "over_100_ms": 512
+        },
+        "other_revision_monitor": {
+          "events": 72,
+          "max_ms": 7415.821619,
+          "over_100_ms": 67
+        }
+      },
+      "revision_sql_timing": [
+        {
+          "query": "SELECT revision FROM catalog_cache_state WHERE id=$1",
+          "calls": 33,
+          "total_exec_ms": 28.136069000000003,
+          "min_exec_ms": 0.132556,
+          "max_exec_ms": 3.948598,
+          "mean_exec_ms": 0.8526081515151516,
+          "stddev_exec_ms": 0.9065249071634515
+        }
+      ]
+    },
+    {
+      "name": "movies-control",
+      "endpoint": "/api/v1/movies?limit=20",
+      "generator": "docker",
+      "api_cpu": {
+        "api1": {
+          "id": "b768b99ca59e4af431e30f9f1cc8d9cd0c7ff2d5212d8680d831f7670b94827a",
+          "started_at": "2026-12-11T10:33:31.922454509Z",
+          "cpus": 1.0,
+          "cpu_max": "100000 100000"
+        },
+        "api2": {
+          "id": "c8016f3c28cdf1662b2428cfe6de7ed95621035b3bd1054a584b60770824a1c1",
+          "started_at": "2026-12-11T10:34:20.428283949Z",
+          "cpus": 1.0,
+          "cpu_max": "100000 100000"
+        }
+      },
+      "cold_at_start": false,
+      "concurrency": 50,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 244,
+        "statuses": {
+          "503": 756,
+          "200": 244
+        },
+        "invalid_responses": 0,
+        "transport_errors": 0,
+        "status_503_rate": 0.756,
+        "error_rate": 0.756,
+        "upstreams": {
+          "172.22.0.5:8080": 500,
+          "172.22.0.4:8080": 500
+        },
+        "p50_ms": 1497.792091,
+        "p95_ms": 4914.775414,
+        "p99_ms": 7113.982993,
+        "success_p95_ms": 4053.597774,
+        "dispatch_p95_ms": 37266.704182,
+        "dispatch_max_ms": 38863.719858,
+        "wall_seconds": 40.118028246,
+        "rps": 24.926449372538784
+      },
+      "counts": {
+        "total_statement_calls": 434,
+        "revision_queries": 302,
+        "payload_queries": 85,
+        "movie_page_queries": 44,
+        "genre_hydration_queries": 41,
+        "genre_page_queries": 0,
+        "other_statement_calls": 47,
+        "rejected": 722.0,
+        "failure:coordination_wait:deadline": 0.0,
+        "failure:payload_admission:capacity": 3.0,
+        "failure:redis_acquire:timeout": 0.0,
+        "wait": 0.0,
+        "failure:payload_admission:deadline": 3.0,
+        "failure:redis_release:timeout": 0.0,
+        "failure:fallback:deadline": 24.0,
+        "failure:revision_admission:capacity": 687.0,
+        "revision_shared": 459.0,
+        "wait_timeout": 0.0,
+        "failure:payload_database:timeout": 3.0,
+        "failure:revision_wait:deadline": 7.0,
+        "load": 44.0,
+        "failure:coordination_wait:timeout": 0.0,
+        "failure:revision_admission:deadline": 29.0,
+        "hit": 223.0,
+        "redis_unavailable": 127.0,
+        "revision_query": 302.0,
+        "failure:redis_read:timeout": 127.0
+      },
+      "per_api_metric_deltas": {
+        "api1": {
+          "rejected": 345.0,
+          "failure:coordination_wait:deadline": 0.0,
+          "failure:payload_admission:capacity": 2.0,
+          "failure:redis_acquire:timeout": 0.0,
+          "wait": 0.0,
+          "failure:payload_admission:deadline": 1.0,
+          "failure:redis_release:timeout": 0.0,
+          "failure:fallback:deadline": 17.0,
+          "failure:revision_admission:capacity": 325.0,
+          "revision_shared": 257.0,
+          "wait_timeout": 0.0,
+          "failure:payload_database:timeout": 1.0,
+          "failure:revision_wait:deadline": 4.0,
+          "load": 31.0,
+          "failure:coordination_wait:timeout": 0.0,
+          "failure:revision_admission:deadline": 17.0,
+          "hit": 115.0,
+          "redis_unavailable": 82.0,
+          "revision_query": 170.0,
+          "failure:redis_read:timeout": 82.0
+        },
+        "api2": {
+          "failure:revision_admission:capacity": 362.0,
+          "rejected": 377.0,
+          "revision_shared": 202.0,
+          "wait_timeout": 0.0,
+          "failure:coordination_wait:deadline": 0.0,
+          "failure:payload_admission:capacity": 1.0,
+          "failure:redis_acquire:timeout": 0.0,
+          "wait": 0.0,
+          "failure:payload_database:timeout": 2.0,
+          "failure:revision_wait:deadline": 3.0,
+          "load": 13.0,
+          "failure:payload_admission:deadline": 2.0,
+          "failure:coordination_wait:timeout": 0.0,
+          "failure:revision_admission:deadline": 12.0,
+          "hit": 108.0,
+          "failure:fallback:deadline": 7.0,
+          "redis_unavailable": 45.0,
+          "revision_query": 132.0,
+          "failure:redis_read:timeout": 45.0
+        }
+      },
+      "proxy": {
+        "requests": 1000,
+        "missing_proxy_requests": 0,
+        "transport_observations": [],
+        "upstreams": {
+          "172.22.0.5:8080": 500,
+          "172.22.0.4:8080": 500
+        },
+        "statuses": {
+          "503": 756,
+          "200": 244
+        },
+        "p95_ms": 4646.0
+      },
+      "resources_before": {
+        "api1": {
+          "usage_usec": 144121558,
+          "user_usec": 125523574,
+          "system_usec": 18597984,
+          "nice_usec": 0,
+          "nr_periods": 2990,
+          "nr_throttled": 1157,
+          "throttled_usec": 636854648,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 529010688
+        },
+        "api2": {
+          "usage_usec": 137217808,
+          "user_usec": 118788514,
+          "system_usec": 18429294,
+          "nice_usec": 0,
+          "nr_periods": 2517,
+          "nr_throttled": 1101,
+          "throttled_usec": 601368000,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 427339776
+        },
+        "postgres": {
+          "usage_usec": 16550573,
+          "user_usec": 8692209,
+          "system_usec": 7858363,
+          "nice_usec": 0,
+          "nr_periods": 1074,
+          "nr_throttled": 32,
+          "throttled_usec": 2241272,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 201773056
+        },
+        "redis": {
+          "usage_usec": 6429025,
+          "user_usec": 3826699,
+          "system_usec": 2602326,
+          "nice_usec": 0,
+          "nr_periods": 2848,
+          "nr_throttled": 88,
+          "throttled_usec": 6937893,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40751104
+        },
+        "proxy": {
+          "usage_usec": 10635091,
+          "user_usec": 3657745,
+          "system_usec": 6977345,
+          "nice_usec": 0,
+          "nr_periods": 857,
+          "nr_throttled": 189,
+          "throttled_usec": 21913521,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40099840
+        },
+        "generator": {
+          "usage_usec": 70634740,
+          "user_usec": 53135104,
+          "system_usec": 17499636,
+          "nice_usec": 0,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 138518528
+        }
+      },
+      "resources_after": {
+        "api1": {
+          "usage_usec": 188948283,
+          "user_usec": 165117674,
+          "system_usec": 23830608,
+          "nice_usec": 0,
+          "nr_periods": 3589,
+          "nr_throttled": 1551,
+          "throttled_usec": 933353874,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 536788992
+        },
+        "api2": {
+          "usage_usec": 182722088,
+          "user_usec": 158032419,
+          "system_usec": 24689668,
+          "nice_usec": 0,
+          "nr_periods": 3109,
+          "nr_throttled": 1532,
+          "throttled_usec": 930020380,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 433242112
+        },
+        "postgres": {
+          "usage_usec": 21788385,
+          "user_usec": 11711947,
+          "system_usec": 10076437,
+          "nice_usec": 0,
+          "nr_periods": 1621,
+          "nr_throttled": 36,
+          "throttled_usec": 2278340,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 218734592
+        },
+        "redis": {
+          "usage_usec": 8141937,
+          "user_usec": 4802972,
+          "system_usec": 3338964,
+          "nice_usec": 0,
+          "nr_periods": 3413,
+          "nr_throttled": 100,
+          "throttled_usec": 7554500,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40751104
+        },
+        "proxy": {
+          "usage_usec": 13791708,
+          "user_usec": 4531800,
+          "system_usec": 9259908,
+          "nice_usec": 0,
+          "nr_periods": 1219,
+          "nr_throttled": 210,
+          "throttled_usec": 23371170,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 40099840
+        },
+        "generator": {
+          "usage_usec": 91611302,
+          "user_usec": 70220847,
+          "system_usec": 21390455,
+          "nice_usec": 0,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "nr_bursts": 0,
+          "burst_usec": 0,
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "memory_peak_bytes": 138518528
+        }
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      },
+      "profile_window": {
+        "start_epoch_seconds": 1796985521.574715,
+        "end_epoch_seconds": 1796985562.8690243,
+        "note": "Host UTC around go-file release and generator completion; includes polling/exec overhead"
+      },
+      "jfr": {
+        "api1": {
+          "wall_seconds": 41.29430937767029,
+          "groups": {
+            "jdk.ThreadPark:other": {
+              "events": 817,
+              "overlap_thread_ms": 5839932.216644287,
+              "full_event_max_ms": 310596.22406959534,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "Catalina-utility-2",
+                  95
+                ],
+                [
+                  "Catalina-utility-1",
+                  91
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:other": {
+              "events": 49,
+              "overlap_thread_ms": 6087.379217147827,
+              "full_event_max_ms": 499.79114532470703,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-Poller",
+                  18
+                ],
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  3
+                ]
+              ]
+            },
+            "jdk.SocketRead:other": {
+              "events": 727,
+              "overlap_thread_ms": 3657.10186958313,
+              "full_event_max_ms": 395.4639434814453,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  112
+                ],
+                [
+                  "http-nio-8080-exec-99",
+                  10
+                ]
+              ]
+            },
+            "jdk.CPULoad:other": {
+              "events": 20,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  20
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:other": {
+              "events": 163,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-9091-Poller",
+                  32
+                ],
+                [
+                  "http-nio-9091-Acceptor",
+                  32
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:other": {
+              "events": 159,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-Acceptor",
+                  7
+                ],
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  6
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:revision": {
+              "events": 357,
+              "overlap_thread_ms": 150945.9352493286,
+              "full_event_max_ms": 5300.100088119507,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.lang.Object.wait0:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.util.concurrent.TimeUnit.timedWait:-1",
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:78"
+                  ],
+                  "events": 90
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-71",
+                  7
+                ],
+                [
+                  "http-nio-8080-exec-22",
+                  7
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:revision": {
+              "events": 813,
+              "overlap_thread_ms": 117921.47588729858,
+              "full_event_max_ms": 4891.557931900024,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.lang.Object.wait0:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.util.concurrent.TimeUnit.timedWait:-1",
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:78"
+                  ],
+                  "events": 519
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-154",
+                  14
+                ],
+                [
+                  "http-nio-8080-exec-22",
+                  14
+                ]
+              ]
+            },
+            "jdk.SocketWrite:revision": {
+              "events": 48,
+              "overlap_thread_ms": 1953.0479907989502,
+              "full_event_max_ms": 507.63607025146484,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-60",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-5",
+                  3
+                ]
+              ]
+            },
+            "jdk.SocketRead:revision": {
+              "events": 200,
+              "overlap_thread_ms": 6788.938999176025,
+              "full_event_max_ms": 192.08502769470215,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.net.Socket$SocketInputStream.read:-1",
+                    "org.postgresql.core.VisibleBufferedInputStream.readMore:192",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:159",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:144",
+                    "org.postgresql.core.VisibleBufferedInputStream.read:76"
+                  ],
+                  "events": 107
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-60",
+                  9
+                ],
+                [
+                  "http-nio-8080-exec-7",
+                  8
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:other": {
+              "events": 160,
+              "overlap_thread_ms": 38505.5046081543,
+              "full_event_max_ms": 36501.686096191406,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  160
+                ]
+              ]
+            },
+            "jdk.SocketWrite:other": {
+              "events": 227,
+              "overlap_thread_ms": 13295.071840286255,
+              "full_event_max_ms": 301.6378879547119,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  23
+                ],
+                [
+                  "http-nio-8080-exec-135",
+                  6
+                ]
+              ]
+            },
+            "jdk.ThreadPark:logging": {
+              "events": 70,
+              "overlap_thread_ms": 10762.581825256348,
+              "full_event_max_ms": 501.11889839172363,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-14",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-77",
+                  3
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:revision": {
+              "events": 11,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-60",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-42",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:logging": {
+              "events": 14,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-151",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-46",
+                  1
+                ]
+              ]
+            },
+            "jdk.ThreadPark:redis": {
+              "events": 265,
+              "overlap_thread_ms": 155406.6517353058,
+              "full_event_max_ms": 5159.940958023071,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-22",
+                  6
+                ],
+                [
+                  "http-nio-8080-exec-134",
+                  5
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:redis": {
+              "events": 12,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-2",
+                  7
+                ],
+                [
+                  "http-nio-8080-exec-166",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketRead:postgres": {
+              "events": 172,
+              "overlap_thread_ms": 4797.343969345093,
+              "full_event_max_ms": 305.1118850708008,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-105",
+                  11
+                ],
+                [
+                  "http-nio-8080-exec-149",
+                  11
+                ]
+              ]
+            },
+            "jdk.ThreadPark:revision": {
+              "events": 1,
+              "overlap_thread_ms": 391.8499946594238,
+              "full_event_max_ms": 391.8499946594238,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "jdk.internal.misc.Unsafe.park:-1",
+                    "java.util.concurrent.locks.LockSupport.park:-1",
+                    "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire:-1",
+                    "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire:-1",
+                    "java.util.concurrent.locks.ReentrantLock$Sync.lock:-1"
+                  ],
+                  "events": 1
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-88",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:postgres": {
+              "events": 5,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  3
+                ],
+                [
+                  "HikariPool-1:housekeeper",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketWrite:postgres": {
+              "events": 31,
+              "overlap_thread_ms": 1177.4420738220215,
+              "full_event_max_ms": 191.05195999145508,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "HikariPool-1:housekeeper",
+                  5
+                ],
+                [
+                  "http-nio-8080-exec-21",
+                  3
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:revision": {
+              "events": 5,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-17",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-29",
+                  1
+                ]
+              ]
+            },
+            "jdk.GCPhasePause:other": {
+              "events": 3,
+              "overlap_thread_ms": 5093.589782714844,
+              "full_event_max_ms": 3324.5160579681396,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  3
+                ]
+              ]
+            },
+            "jdk.GarbageCollection:other": {
+              "events": 3,
+              "overlap_thread_ms": 5093.589782714844,
+              "full_event_max_ms": 3324.5160579681396,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  3
+                ]
+              ]
+            },
+            "jdk.SocketWrite:connection": {
+              "events": 6,
+              "overlap_thread_ms": 308.7029457092285,
+              "full_event_max_ms": 199.04398918151855,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-105",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-160",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketRead:connection": {
+              "events": 13,
+              "overlap_thread_ms": 405.99799156188965,
+              "full_event_max_ms": 104.05993461608887,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-105",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-57",
+                  1
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:redis": {
+              "events": 1,
+              "overlap_thread_ms": 91.41993522644043,
+              "full_event_max_ms": 91.41993522644043,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-18",
+                  1
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:postgres": {
+              "events": 2,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "HikariPool-1:housekeeper",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-184",
+                  1
+                ]
+              ]
+            }
+          },
+          "pool": {
+            "before": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 227.0,
+              "hikaricp_connections_acquire_seconds_sum": 13.480057137,
+              "hikaricp_connections_acquire_seconds_max": 0.980547141,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 227.0,
+              "hikaricp_connections_usage_seconds_sum": 40.724,
+              "hikaricp_connections_usage_seconds_max": 2.659
+            },
+            "after": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 428.0,
+              "hikaricp_connections_acquire_seconds_sum": 18.01041181,
+              "hikaricp_connections_acquire_seconds_max": 0.711964028,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 428.0,
+              "hikaricp_connections_usage_seconds_sum": 84.242,
+              "hikaricp_connections_usage_seconds_max": 5.695
+            },
+            "counter_deltas": {
+              "hikaricp_connections_acquire_seconds_count": 201.0,
+              "hikaricp_connections_acquire_seconds_sum": 4.5303546730000015,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 201.0,
+              "hikaricp_connections_usage_seconds_sum": 43.51800000000001
+            }
+          }
+        },
+        "api2": {
+          "wall_seconds": 41.29430937767029,
+          "groups": {
+            "jdk.CPULoad:other": {
+              "events": 23,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  23
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:other": {
+              "events": 212,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-9091-Poller",
+                  45
+                ],
+                [
+                  "http-nio-9091-Acceptor",
+                  44
+                ]
+              ]
+            },
+            "jdk.ThreadPark:other": {
+              "events": 773,
+              "overlap_thread_ms": 5472734.139680862,
+              "full_event_max_ms": 261832.93795585632,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "Catalina-utility-2",
+                  94
+                ],
+                [
+                  "Catalina-utility-1",
+                  91
+                ]
+              ]
+            },
+            "jdk.SocketRead:other": {
+              "events": 702,
+              "overlap_thread_ms": 2908.4558486938477,
+              "full_event_max_ms": 325.26588439941406,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-1",
+                  103
+                ],
+                [
+                  "http-nio-8080-exec-146",
+                  11
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:other": {
+              "events": 176,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-1",
+                  9
+                ],
+                [
+                  "http-nio-8080-Acceptor",
+                  7
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:revision": {
+              "events": 321,
+              "overlap_thread_ms": 100463.58156204224,
+              "full_event_max_ms": 1596.632957458496,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.lang.Object.wait0:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.util.concurrent.TimeUnit.timedWait:-1",
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:78"
+                  ],
+                  "events": 108
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-51",
+                  8
+                ],
+                [
+                  "http-nio-8080-exec-155",
+                  7
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:revision": {
+              "events": 737,
+              "overlap_thread_ms": 113047.61552810669,
+              "full_event_max_ms": 2600.6360054016113,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.lang.Object.wait0:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.lang.Object.wait:-1",
+                    "java.util.concurrent.TimeUnit.timedWait:-1",
+                    "com.movieplatform.catalog.internal.CatalogRevisionReads.read:78"
+                  ],
+                  "events": 537
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-135",
+                  14
+                ],
+                [
+                  "http-nio-8080-exec-146",
+                  13
+                ]
+              ]
+            },
+            "jdk.SocketWrite:other": {
+              "events": 257,
+              "overlap_thread_ms": 14471.71425819397,
+              "full_event_max_ms": 793.8759326934814,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-1",
+                  24
+                ],
+                [
+                  "http-nio-8080-exec-131",
+                  6
+                ]
+              ]
+            },
+            "jdk.JavaMonitorEnter:other": {
+              "events": 37,
+              "overlap_thread_ms": 2895.216941833496,
+              "full_event_max_ms": 580.5399417877197,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-Poller",
+                  17
+                ],
+                [
+                  "http-nio-8080-exec-160",
+                  2
+                ]
+              ]
+            },
+            "jdk.ThreadPark:logging": {
+              "events": 55,
+              "overlap_thread_ms": 6249.213695526123,
+              "full_event_max_ms": 683.4959983825684,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-170",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-35",
+                  2
+                ]
+              ]
+            },
+            "jdk.ThreadPark:redis": {
+              "events": 216,
+              "overlap_thread_ms": 62394.42729949951,
+              "full_event_max_ms": 1695.9528923034668,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-114",
+                  5
+                ],
+                [
+                  "http-nio-8080-exec-135",
+                  5
+                ]
+              ]
+            },
+            "jdk.SocketWrite:revision": {
+              "events": 61,
+              "overlap_thread_ms": 1543.2608127593994,
+              "full_event_max_ms": 196.41995429992676,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-55",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-83",
+                  3
+                ]
+              ]
+            },
+            "jdk.SocketRead:revision": {
+              "events": 164,
+              "overlap_thread_ms": 7770.817041397095,
+              "full_event_max_ms": 1004.1759014129639,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "java.net.Socket$SocketInputStream.read:-1",
+                    "org.postgresql.core.VisibleBufferedInputStream.readMore:192",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:159",
+                    "org.postgresql.core.VisibleBufferedInputStream.ensureBytes:144",
+                    "org.postgresql.core.VisibleBufferedInputStream.read:76"
+                  ],
+                  "events": 74
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-99",
+                  6
+                ],
+                [
+                  "http-nio-8080-exec-36",
+                  5
+                ]
+              ]
+            },
+            "jdk.JavaMonitorWait:other": {
+              "events": 143,
+              "overlap_thread_ms": 33427.46639251709,
+              "full_event_max_ms": 13542.415142059326,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  143
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:revision": {
+              "events": 28,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-53",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-25",
+                  2
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:logging": {
+              "events": 25,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-124",
+                  3
+                ],
+                [
+                  "http-nio-8080-exec-131",
+                  2
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:logging": {
+              "events": 2,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-50",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-99",
+                  1
+                ]
+              ]
+            },
+            "jdk.ThreadPark:revision": {
+              "events": 6,
+              "overlap_thread_ms": 2693.664073944092,
+              "full_event_max_ms": 2303.0190467834473,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "jdk.internal.misc.Unsafe.park:-1",
+                    "java.util.concurrent.locks.LockSupport.parkNanos:-1",
+                    "com.zaxxer.hikari.util.ConcurrentBag.requite:226",
+                    "com.zaxxer.hikari.pool.HikariPool.recycle:447",
+                    "com.zaxxer.hikari.pool.PoolEntry.recycle:81"
+                  ],
+                  "events": 3
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-37",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-79",
+                  2
+                ]
+              ]
+            },
+            "jdk.ThreadPark:postgres": {
+              "events": 2,
+              "overlap_thread_ms": 1293.2369709014893,
+              "full_event_max_ms": 998.8739490509033,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-75",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:redis": {
+              "events": 19,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "lettuce-nioEventLoop-4-1",
+                  6
+                ],
+                [
+                  "http-nio-8080-exec-58",
+                  1
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:postgres": {
+              "events": 2,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-58",
+                  1
+                ]
+              ]
+            },
+            "jdk.ExecutionSample:postgres": {
+              "events": 6,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "PostgreSQL-JDBC-SharedTimer-1",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-139",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketWrite:postgres": {
+              "events": 10,
+              "overlap_thread_ms": 444.0762996673584,
+              "full_event_max_ms": 296.1740493774414,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-138",
+                  2
+                ],
+                [
+                  "http-nio-8080-exec-60",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketRead:postgres": {
+              "events": 74,
+              "overlap_thread_ms": 3044.062614440918,
+              "full_event_max_ms": 203.02581787109375,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-166",
+                  6
+                ],
+                [
+                  "http-nio-8080-exec-154",
+                  6
+                ]
+              ]
+            },
+            "jdk.NativeMethodSample:revision": {
+              "events": 4,
+              "overlap_thread_ms": 0,
+              "full_event_max_ms": 0,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-64",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-120",
+                  1
+                ]
+              ]
+            },
+            "jdk.GCPhasePause:other": {
+              "events": 2,
+              "overlap_thread_ms": 670.75514793396,
+              "full_event_max_ms": 440.2182102203369,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  2
+                ]
+              ]
+            },
+            "jdk.GarbageCollection:other": {
+              "events": 2,
+              "overlap_thread_ms": 670.75514793396,
+              "full_event_max_ms": 440.2182102203369,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "<none>",
+                  2
+                ]
+              ]
+            },
+            "jdk.SocketRead:connection": {
+              "events": 9,
+              "overlap_thread_ms": 575.7668018341064,
+              "full_event_max_ms": 184.65614318847656,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-166",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-138",
+                  1
+                ]
+              ]
+            },
+            "jdk.ThreadPark:connection": {
+              "events": 1,
+              "overlap_thread_ms": 293.57194900512695,
+              "full_event_max_ms": 293.57194900512695,
+              "virtual_events": 0,
+              "top_stacks": [
+                {
+                  "frames": [
+                    "jdk.internal.misc.Unsafe.park:-1",
+                    "java.util.concurrent.locks.LockSupport.park:-1",
+                    "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire:-1",
+                    "java.util.concurrent.locks.AbstractQueuedSynchronizer.acquire:-1",
+                    "java.util.concurrent.locks.ReentrantLock$Sync.lock:-1"
+                  ],
+                  "events": 1
+                }
+              ],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-138",
+                  1
+                ]
+              ]
+            },
+            "jdk.SocketWrite:connection": {
+              "events": 5,
+              "overlap_thread_ms": 1310.1019859313965,
+              "full_event_max_ms": 1001.1649131774902,
+              "virtual_events": 0,
+              "top_stacks": [],
+              "top_threads": [
+                [
+                  "http-nio-8080-exec-139",
+                  1
+                ],
+                [
+                  "http-nio-8080-exec-115",
+                  1
+                ]
+              ]
+            }
+          },
+          "pool": {
+            "before": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 200.0,
+              "hikaricp_connections_acquire_seconds_sum": 7.747223962,
+              "hikaricp_connections_acquire_seconds_max": 0.901065261,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 200.0,
+              "hikaricp_connections_usage_seconds_sum": 33.421,
+              "hikaricp_connections_usage_seconds_max": 3.475
+            },
+            "after": {
+              "hikaricp_connections": 10.0,
+              "hikaricp_connections_acquire_seconds_count": 345.0,
+              "hikaricp_connections_acquire_seconds_sum": 20.151077951,
+              "hikaricp_connections_acquire_seconds_max": 2.307347259,
+              "hikaricp_connections_active": 0.0,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_creation_seconds_max": 0.0,
+              "hikaricp_connections_idle": 10.0,
+              "hikaricp_connections_max": 10.0,
+              "hikaricp_connections_min": 10.0,
+              "hikaricp_connections_pending": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 345.0,
+              "hikaricp_connections_usage_seconds_sum": 65.067,
+              "hikaricp_connections_usage_seconds_max": 4.101
+            },
+            "counter_deltas": {
+              "hikaricp_connections_acquire_seconds_count": 145.0,
+              "hikaricp_connections_acquire_seconds_sum": 12.403853989000002,
+              "hikaricp_connections_creation_seconds_count": 0.0,
+              "hikaricp_connections_creation_seconds_sum": 0.0,
+              "hikaricp_connections_timeout_total": 0.0,
+              "hikaricp_connections_usage_seconds_count": 145.0,
+              "hikaricp_connections_usage_seconds_sum": 31.645999999999994
+            }
+          }
+        }
+      },
+      "revision_monitor_entry_sites": {
+        "registration": {
+          "events": 334,
+          "max_ms": 5198.045962,
+          "over_100_ms": 236
+        },
+        "reacquire": {
+          "events": 245,
+          "max_ms": 5292.681292,
+          "over_100_ms": 171
+        },
+        "other_revision_monitor": {
+          "events": 99,
+          "max_ms": 5300.099678,
+          "over_100_ms": 58
+        }
+      },
+      "revision_sql_timing": [
+        {
+          "query": "SELECT revision FROM catalog_cache_state WHERE id=$1",
+          "calls": 302,
+          "total_exec_ms": 346.7269920000001,
+          "min_exec_ms": 0.081453,
+          "max_exec_ms": 108.19463999999999,
+          "mean_exec_ms": 1.1481026225165558,
+          "stddev_exec_ms": 6.280457743828175
+        }
+      ]
+    }
+  ],
+  "source_fingerprints": {
+    "tests/performance/catalog_load.py": "faafbf73e233603a43dd515db70ec74bc7f4ec35d91b1e473b90184cff8f0095",
+    "tests/performance/catalog_profile.py": "82285ca53f16d9ea5622295fa716d57284450bc383318f46b1883291d559a49d",
+    "tests/performance/catalog-profile.jfc": "1c7b1a3b6e6740b9dffcc956b5f47c5edd769cbf0b820da12824a6b28cfd5c6a",
+    "tests/performance/CatalogJfr.java": "a25e2f6ff2e6f8f62c72e4e62e201c935eb03e1a4c35be616eb384493721be6b"
+  }
+}

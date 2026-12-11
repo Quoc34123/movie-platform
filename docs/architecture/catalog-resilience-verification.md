@@ -25,8 +25,12 @@ Revision lookups use caller-led cohorts with at most 1,024 registered readers pe
 coordinator and one physical query at a time, with a one-second statement timeout.
 Each cohort is sealed before SQL starts; later arrivals require a new query.
 No revision value is cached between calls and no background executor is used.
-Admission to a starting query waits at most 100 ms. Admitted followers retain
+The timed query-start admission budget is 100 ms. Admitted followers retain
 their overall deadline; an executing leader retains the physical SQL timeout.
+This admission budget starts after registration monitor entry. The
+[JFR diagnosis](../performance/catalog-jfr-2026-12-11.md) recorded seconds-long
+entry/reacquisition waits outside that timed policy. It is not a bound on total
+local scheduling time; deadline-aware registration remains an open fix.
 Supplier loads have eight local permits and short read-only transactions with
 one-second transaction/JDBC statement deadlines. Admission waits at most 100 ms.
 Redis failures use these same bounded supplier permits and recheck revisions.

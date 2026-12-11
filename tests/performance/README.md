@@ -119,3 +119,26 @@ Revision-batching JARs expose `revision_query` (physical attempts) and
 These are separate from payload `load` and successful PostgreSQL executions.
 `failure:revision_wait:*` records admitted follower deadline/interruption;
 `failure:revision_admission:*` records rejection before its query starts.
+
+For JVM diagnosis without changing the application JAR or quotas:
+
+```powershell
+python tests/performance/catalog_load.py --skip-build --generator docker --profile-jfr
+python tests/performance/catalog_profile.py .artifacts/catalog-load/<run>
+```
+
+This opt-in mounts the owned evidence directory into both APIs, records waits,
+socket reads, CPU samples and GC using `catalog-profile.jfc`, and gracefully stops
+the APIs to dump `api1.jfr`/`api2.jfr` before teardown. Each recording has a rolling
+128 MiB cap. Missing/invalid file headers fail the workload; the separate analyzer
+must also parse both recordings, confirm window coverage and reject reported data
+loss. Java 21 `javac` and `jfr` tools are required for offline analysis.
+
+The analyzer retains full method/line stacks in `*-events.jsonl` and writes
+`profile-analysis.json`. Raw per-API `.prom` snapshots retain pool counter/gauge
+values. Host UTC windows surround go-file release and generator completion;
+durations of crossing events are clipped, while maximums retain full-event time.
+Event/thread sums overlap and must not be added as exclusive latency phases.
+Profiler overhead, process pauses, snapshot boundaries and host/container clock
+alignment limit interpretation; use an unprofiled run for acceptance comparisons.
+See the [measured diagnosis](../../docs/performance/catalog-jfr-2026-12-11.md).
