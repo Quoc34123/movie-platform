@@ -26,7 +26,7 @@ export function Pricing({ account }: { account: Account | null }) {
     } catch { setError('Could not start sandbox checkout. Check your subscription and try again.'); setBusy(false) }
   }
   return <main className={styles.page}><div className={styles.intro}><span className={styles.tag}>MEMBERSHIP</span><h1>Plans</h1><p>Explore the portfolio with a test subscription.</p></div>
-    <section className={styles.card}><SandboxBanner /><h2>Free</h2><p>Browse the catalog. Viewer trailers and playback are coming in the next phase.</p>
+    <section className={styles.card}><SandboxBanner /><h2>Free</h2><p>Browse the catalog and watch available trailers after signing in and verifying your email. Full films require Premium.</p>
       <h2>Premium sandbox</h2>{plan ? <p>{plan.plan}</p> : <p>Loading plan…</p>}
       <p>Monthly test subscription. Cancel at the end of the paid test period. Premium playback is coming in the next phase.</p>
       {!account ? <Link to="/login">Sign in to try sandbox checkout</Link> : <>

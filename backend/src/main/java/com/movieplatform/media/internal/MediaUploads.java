@@ -27,13 +27,15 @@ class MediaUploads {
     UploadGrant create(UUID admin, UploadInput input) {
         if (admin == null || input == null || input.movieId() == null || input.bytes() == null
                 || input.bytes() < 1 || input.bytes() > 1073741824L || !"video/mp4".equals(input.contentType())) throw new MediaProblem(400);
+        String kind=input.kind()==null?"FULL":input.kind();
+        if(!java.util.Set.of("FULL","TRAILER").contains(kind)) throw new MediaProblem(400);
         if (!movies.exists(input.movieId())) throw new MediaProblem(404);
         UUID id = UUID.randomUUID();
         String key = "originals/" + input.movieId() + "/" + id + ".mp4";
         // Signing is local, with explicit static credentials; no transaction is held across provider calls.
         SignedUpload signed = objects.grant(key, input.bytes(), input.contentType(), Duration.ofMinutes(10));
-        jdbc.update("INSERT INTO media_assets(id,movie_id,created_by,expected_bytes,content_type,object_key) VALUES (?,?,?,?,?,?)",
-                id, input.movieId(), admin, input.bytes(), input.contentType(), key);
+        jdbc.update("INSERT INTO media_assets(id,movie_id,created_by,expected_bytes,content_type,object_key,kind) VALUES (?,?,?,?,?,?,?)",
+                id, input.movieId(), admin, input.bytes(), input.contentType(), key,kind);
         return new UploadGrant(asset(id), signed.url(), signed.headers());
     }
 
@@ -92,6 +94,6 @@ class MediaUploads {
 
     private static MediaAsset row(ResultSet rs, int ignored) throws SQLException {
         return new MediaAsset(rs.getObject("id", UUID.class), rs.getObject("movie_id", UUID.class), rs.getString("state"),
-                rs.getLong("expected_bytes"), rs.getString("content_type"), rs.getTimestamp("expires_at").toInstant(), rs.getTimestamp("created_at").toInstant());
+                rs.getLong("expected_bytes"), rs.getString("content_type"), rs.getTimestamp("expires_at").toInstant(), rs.getTimestamp("created_at").toInstant(),rs.getString("kind"));
     }
 }

@@ -1,7 +1,7 @@
 import type { BillingPlan, BillingSubscription } from './billing'
-import type { MediaAsset, UploadGrant, MediaPreviewGrant } from './media'
+import type { MediaAsset, UploadGrant, MediaPreviewGrant, MediaKind } from './media'
 import type { SavedMoviePage, WatchProgress, ProgressInput, ContinuePage } from './activity'
-import type { PlaybackSession } from './playback'
+import type { PlaybackSession, PlaybackMode } from './playback'
 export type Profile = { id: string; name: string }
 export type Account = {
   id: string
@@ -105,7 +105,7 @@ export class IdentityClient {
     this.clear()
   }
   profiles() { return this.request<Profile[]>('/profiles') }
-  startPlayback(profileId: string, movieId: string) { return this.request<PlaybackSession>('/playback/sessions', 'POST', { profileId, movieId }) }
+  startPlayback(profileId: string, movieId: string, mode: PlaybackMode = 'FULL') { return this.request<PlaybackSession>('/playback/sessions', 'POST', { profileId, movieId, ...(mode === 'FULL' ? {} : { mode }) }) }
   renewPlayback(id: string) { return this.request<PlaybackSession>(`/playback/sessions/${encodeURIComponent(id)}/renew`, 'POST') }
   closePlayback(id: string) { return this.request<void>(`/playback/sessions/${encodeURIComponent(id)}`, 'DELETE') }
   watchProgress(profileId: string, movieId: string) { return this.request<WatchProgress>(`/profiles/${encodeURIComponent(profileId)}/watch-progress/${encodeURIComponent(movieId)}`) }
@@ -118,7 +118,7 @@ export class IdentityClient {
   }
   saveMovie(profileId: string, movieId: string) { return this.request<void>(`/profiles/${encodeURIComponent(profileId)}/my-list/${encodeURIComponent(movieId)}`, 'PUT') }
   removeMovie(profileId: string, movieId: string) { return this.request<void>(`/profiles/${encodeURIComponent(profileId)}/my-list/${encodeURIComponent(movieId)}`, 'DELETE') }
-  mediaUpload(movieId: string, bytes: number) { return this.request<UploadGrant>('/admin/media/uploads', 'POST', { movieId, bytes, contentType: 'video/mp4' }) }
+  mediaUpload(movieId: string, bytes: number, kind: MediaKind = 'FULL') { return this.request<UploadGrant>('/admin/media/uploads', 'POST', { movieId, bytes, contentType: 'video/mp4', ...(kind === 'FULL' ? {} : { kind }) }) }
   mediaAsset(id: string) { return this.request<MediaAsset>(`/admin/media/assets/${encodeURIComponent(id)}`) }
   mediaComplete(id: string) { return this.request<MediaAsset>(`/admin/media/assets/${encodeURIComponent(id)}/complete`, 'POST') }
   mediaPreview(id: string) { return this.request<MediaPreviewGrant>(`/admin/media/assets/${encodeURIComponent(id)}/preview`, 'POST') }

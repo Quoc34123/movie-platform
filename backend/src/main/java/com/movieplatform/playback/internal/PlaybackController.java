@@ -28,7 +28,7 @@ class PlaybackController {
     @PostMapping
     ResponseEntity<PlaybackResponse> create(@AuthenticationPrincipal Jwt jwt,@RequestBody PlaybackInput input) {
         if(input==null) throw new PlaybackProblem(400);
-        var access=sessions.create(account(jwt),login(jwt),input.profileId(),input.movieId());
+        var access=sessions.create(account(jwt),login(jwt),input.profileId(),input.movieId(),input.mode());
         return response(access,true);
     }
     @PostMapping("/{id}/renew")
@@ -40,7 +40,7 @@ class PlaybackController {
         String path=grant.manifestUrl().substring(0,grant.manifestUrl().lastIndexOf('/')+1);
         String cookie=ResponseCookie.from("movie-viewer",grant.token()).httpOnly(true).secure(secure).sameSite("Strict").path(path).maxAge(120).build().toString();
         var builder=created?ResponseEntity.created(URI.create("/api/v1/playback/sessions/"+access.id())):ResponseEntity.ok();
-        return builder.header("Cache-Control","no-store").header("Set-Cookie",cookie).body(new PlaybackResponse(access.id(),access.movie(),access.asset(),grant.manifestUrl(),grant.expiresAt(),access.writeEpoch()));
+        return builder.header("Cache-Control","no-store").header("Set-Cookie",cookie).body(new PlaybackResponse(access.id(),access.movie(),access.asset(),grant.manifestUrl(),grant.expiresAt(),access.writeEpoch(),access.mode()));
     }
     @ExceptionHandler(PlaybackProblem.class)
     void invalid(PlaybackProblem failure,HttpServletRequest request,HttpServletResponse response) throws IOException { errors.write(request,response,failure.status); }
@@ -51,5 +51,7 @@ class PlaybackController {
     private static UUID account(Jwt jwt) { return UUID.fromString(jwt.getSubject()); }
     private static UUID login(Jwt jwt) { return UUID.fromString(jwt.getClaimAsString("sid")); }
 }
-record PlaybackInput(UUID profileId,UUID movieId) { }
-record PlaybackResponse(UUID id,UUID movieId,UUID assetId,String manifestUrl,Instant expiresAt,UUID writeEpoch) { }
+record PlaybackInput(UUID profileId,UUID movieId,String mode) {
+    PlaybackInput(UUID profileId,UUID movieId) { this(profileId,movieId,"FULL"); }
+}
+record PlaybackResponse(UUID id,UUID movieId,UUID assetId,String manifestUrl,Instant expiresAt,UUID writeEpoch,String mode) { }

@@ -1,0 +1,13 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/playback/sessions'
+order: 9000
+headers:
+  Authorization: 'Bearer {{trailer_access}}'
+  X-CSRF-TOKEN: '{{trailer_csrf}}'
+  Cookie: '{{trailer_csrf_cookie}}'
+  Content-Type: 'application/json'
+body:
+  type: json
+  content: |-
+    {"profileId":"{{profile_id}}","movieId":"{{movie_id}}","mode":"INVALID"}

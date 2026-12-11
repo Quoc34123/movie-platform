@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.12.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Free trailers remain upcoming. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
+    "version": "1.13.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Verified Free viewers can play separately classified trailers. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
@@ -567,7 +567,7 @@
   "/api/v1/playback/sessions": {
     "post": {
       "operationId": "startPlayback",
-      "summary": "Start verified Premium playback for an owned profile and published ready movie",
+      "summary": "Start an authorized full film or trailer for an owned profile",
       "security": [
         {
           "BearerAuth": []
@@ -580,7 +580,7 @@
       ],
       "responses": {
         "201": {
-          "description": "Authorized two-minute full-film session; scoped HttpOnly movie-viewer cookie",
+          "description": "Authorized two-minute full-film or trailer session; scoped HttpOnly movie-viewer cookie",
           "headers": {
             "Cache-Control": {
               "schema": {
@@ -603,7 +603,8 @@
                   "assetId",
                   "manifestUrl",
                   "expiresAt",
-                  "writeEpoch"
+                  "writeEpoch",
+                  "mode"
                 ],
                 "properties": {
                   "id": {
@@ -627,8 +628,19 @@
                     "format": "date-time"
                   },
                   "writeEpoch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "Exact FULL start epoch; null for TRAILER."
+                  },
+                  "mode": {
                     "type": "string",
-                    "format": "uuid"
+                    "enum": [
+                      "FULL",
+                      "TRAILER"
+                    ]
                   }
                 }
               }
@@ -654,7 +666,7 @@
           "$ref": "#/components/responses/Problem"
         }
       },
-      "description": "Every successful start returns its exact new progress writeEpoch, including reused session IDs. Bind checkpoints to this response epoch; a later history read must never adopt a replacement writer.",
+      "description": "Missing/null mode means FULL and requires verified Premium access. TRAILER requires a verified live login, owned profile and published ready separately classified trailer, without Premium. No asset-kind fallback. Both use two active login slots/account and 120-second leases. Only FULL publishes a progress start and returns its exact writeEpoch; TRAILER returns null. A mode change replaces the session UUID.",
       "requestBody": {
         "required": true,
         "content": {
@@ -673,6 +685,18 @@
                 "movieId": {
                   "type": "string",
                   "format": "uuid"
+                },
+                "mode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "FULL",
+                    "TRAILER",
+                    null
+                  ],
+                  "default": "FULL"
                 }
               }
             }
@@ -706,7 +730,7 @@
       ],
       "responses": {
         "200": {
-          "description": "Authorized two-minute full-film session; scoped HttpOnly movie-viewer cookie",
+          "description": "Renewed full-film or trailer session with the original server-bound mode",
           "headers": {
             "Cache-Control": {
               "schema": {
@@ -728,7 +752,8 @@
                   "movieId",
                   "assetId",
                   "manifestUrl",
-                  "expiresAt"
+                  "expiresAt",
+                  "mode"
                 ],
                 "properties": {
                   "id": {
@@ -757,6 +782,13 @@
                       "null"
                     ],
                     "format": "uuid"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "FULL",
+                      "TRAILER"
+                    ]
                   }
                 }
               }
@@ -781,7 +813,8 @@
         "503": {
           "$ref": "#/components/responses/Problem"
         }
-      }
+      },
+      "description": "Rechecks the server-bound mode/source, live verified login, profile ownership and publication/readiness. FULL also requires current Premium; TRAILER never gains full-film access or progress rights."
     }
   },
   "/api/v1/playback/sessions/{id}": {
@@ -2001,6 +2034,19 @@
             "enum": [
               "video/mp4"
             ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "FULL",
+              "TRAILER",
+              null
+            ],
+            "default": "FULL",
+            "description": "Admin-classified separate source clip. Missing/null means FULL. Cannot be changed through the API."
           }
         }
       },
@@ -2013,7 +2059,8 @@
           "bytes",
           "contentType",
           "expiresAt",
-          "createdAt"
+          "createdAt",
+          "kind"
         ],
         "properties": {
           "id": {
@@ -2049,6 +2096,13 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "TRAILER"
+            ]
           }
         }
       },

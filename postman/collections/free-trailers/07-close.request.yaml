@@ -1,0 +1,8 @@
+$kind: http-request
+method: DELETE
+url: '{{base_url}}/api/v1/playback/sessions/{{trailer_session}}'
+order: 7000
+headers:
+  Authorization: 'Bearer {{trailer_access}}'
+  X-CSRF-TOKEN: '{{trailer_csrf}}'
+  Cookie: '{{trailer_csrf_cookie}}'
