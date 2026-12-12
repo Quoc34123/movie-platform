@@ -1,5 +1,10 @@
 # Account deletion implementation and operating limits
 
+2026-12-12 update: [Phase 05/06 local acceptance](phase-05-06-local-verification.md)
+adds runtime/backend/browser evidence and supersedes the applicable unverified
+local scenarios below. This record preserves the original slice's historical
+checks and boundaries; actual Stripe and deployed infrastructure remain separate.
+
 Date: 2026-12-11. Branch `feature/identity-account-deletion`, based on merged develop `fc25c46` (PR #21). This slice is local implementation; no provider deletion was performed.
 
 ## Behavior

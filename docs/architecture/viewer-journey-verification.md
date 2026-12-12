@@ -4,6 +4,11 @@ The user explicitly deferred Catalog performance to prioritize functional produc
 completion. This slice adds a repeatable browser acceptance runner and fixes a
 native-browser transport failure found by that runner.
 
+2026-12-12 update: [Phase 05/06 local acceptance](phase-05-06-local-verification.md)
+adds actual Admin uploads/FFmpeg, trailer decoding, timed renewal, periodic saves,
+tab/route departure and deletion acceptance. This original run remains historical
+evidence; its seeded-ready-media and earlier acceptance limits apply to that run.
+
 ## Browser failure and correction
 
 Contract for this correction: JWT authentication remains stateless and every unsafe

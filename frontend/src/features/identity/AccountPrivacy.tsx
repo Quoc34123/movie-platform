@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { startTransition, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError, identity } from '../../services/identity'
 import styles from '../../App.module.css'
@@ -18,8 +18,12 @@ export function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
     setBusy(true); setError(''); setSignIn(false)
     try {
       await identity.deleteAccount(password, confirmation)
-      onDeleted()
-      navigate('/account-deleted', { replace: true, state: { accepted: true } })
+      // BrowserRouter transitions navigation. Clear the account at the same
+      // priority so Settings cannot redirect to Login before the receipt route.
+      startTransition(() => {
+        onDeleted()
+        navigate('/account-deleted', { replace: true, state: { accepted: true } })
+      })
     } catch (failure) {
       if (failure instanceof ApiError) {
         if (failure.status === 400) setError('Check your current password and type DELETE exactly.')

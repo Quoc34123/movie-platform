@@ -6,3 +6,8 @@ headers:
   Authorization: 'Bearer {{trailer_access}}'
   X-CSRF-TOKEN: '{{trailer_csrf}}'
   Cookie: '{{trailer_csrf_cookie}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 200', () => pm.response.to.have.status(200));
+      pm.test('Renewal preserves trailer selection', () => { pm.expect(pm.response.json().mode).to.equal('TRAILER'); pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get('trailer_session')); });

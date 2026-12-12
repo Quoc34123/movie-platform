@@ -4,3 +4,8 @@ url: '{{base_url}}/api/v1/profiles/{{profile_id}}/watch-progress/{{movie_id}}'
 order: 5000
 headers:
   Authorization: 'Bearer {{progress_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 200', () => pm.response.to.have.status(200));
+      pm.test('Start and progress have the same writer', () => { pm.expect(pm.response.json().writeEpoch).to.equal(pm.collectionVariables.get('progress_epoch')); pm.expect(pm.response.json().sessionId).to.equal(pm.collectionVariables.get('progress_session')); });

@@ -1,5 +1,10 @@
 # Admin Upload interface
 
+2026-12-12 update: [Phase 05/06 local acceptance](phase-05-06-local-verification.md)
+adds runtime/backend/browser evidence and supersedes the applicable unverified
+local scenarios below. This record preserves the original slice's historical
+checks and boundaries; actual Stripe and deployed infrastructure remain separate.
+
 Date: 2026-12-10. Branch: `feature/media-admin-upload`, based on Billing commit `5245bef`.
 
 ## Operation

@@ -11,3 +11,7 @@ body:
   type: json
   content: |-
     {"sessionId":"{{progress_session}}","writeEpoch":"{{progress_epoch}}","sequence":1,"positionSeconds":120,"durationSeconds":1000}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 204', () => pm.response.to.have.status(204));

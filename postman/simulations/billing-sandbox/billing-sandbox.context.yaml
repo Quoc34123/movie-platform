@@ -1,16 +1,58 @@
-name: billing-sandbox
-purpose: Exercise the real Java provider HTTP client and durable local Billing state without external credentials.
-sources:
-  - https://docs.stripe.com/api/checkout/sessions/create?api-version=2025-06-30.basil
-  - https://docs.stripe.com/api/subscriptions/object?api-version=2025-06-30.basil
-  - https://docs.stripe.com/billing/subscriptions/cancel
-contract: postman/dependencies/stripe-sandbox.openapi.json
+purpose:
+  stands_in_for: A locally authored Stripe sandbox HTTP contract subset, not a provider-certified mock or complete Stripe implementation.
+  unblocks: Real Java provider adapter, durable Billing workers and local browser acceptance without external credentials or real charges.
 assumptions:
-  - Locally authored subset, not a provider-certified mock or a complete Stripe implementation.
-  - One USD 10 monthly recurring test price, quantity one, no trial.
-  - Checkout completes immediately in the fixture; the real browser/card flow is not simulated.
-  - Price lookup deliberately takes 1.1 seconds; expires_at must still satisfy Stripe's 30-minute-to-24-hour creation window.
-  - Real Java client uses loopback one-port routing under explicit billing-test profile; the adapter uses HttpURLConnection, which does not honor HTTP_PROXY automatically.
-unverified:
-  - Live Stripe sandbox account, configured price, hosted browser/card interaction and real signed event delivery.
-  - Stripe test-clock renewal and provider dashboard configuration.
+  - id: fixed-test-price
+    status: supported
+    claim: This fixture models one USD 10 monthly recurring test price, quantity one, with no trial.
+    reason: Preserves the original fixture scope; this says what the authored stand-in models, not what a Stripe account contains.
+    verification: Handler inspection on 2026-12-12 confirms the existing price and quantity checks. Live price configuration remains unverified.
+    source: postman/mocks/stripe-sandbox/handler.js; postman/dependencies/stripe-sandbox.openapi.json
+    updated_at: '2026-12-12'
+  - id: immediate-simulated-completion
+    status: supported
+    claim: Local checkout completes immediately in the stand-in; the hosted browser/card flow is not simulated.
+    reason: Retains the original explicit limitation. The journey intercepts and labels the provider page simulated.
+    verification: Handler and browser-runner inspection on 2026-12-12; no real hosted page or card interaction was performed.
+    source: postman/mocks/stripe-sandbox/handler.js; frontend/e2e/viewer-journey.mjs
+    updated_at: '2026-12-12'
+  - id: creation-expiry-buffer
+    status: supported
+    claim: The fixture price lookup delays 1.1 seconds and rejects creation expiry outside thirty minutes to twenty-four hours from creation.
+    reason: Preserves the historical clock-boundary regression assumption and its deliberately delayed fixture.
+    verification: Existing BillingSimulationTests and handler retain this behavior; published creation contract is the reference, not proof of live sandbox execution.
+    source: backend/src/test/java/com/movieplatform/billing/internal/BillingSimulationTests.java; postman/mocks/stripe-sandbox/handler.js; https://docs.stripe.com/api/checkout/sessions/create?api-version=2025-06-30.basil
+    updated_at: '2026-12-12'
+  - id: explicit-loopback-routing
+    status: supported
+    claim: The Java HttpURLConnection adapter uses explicit loopback one-port routing under billing-test rather than relying on HTTP_PROXY.
+    reason: Retains the original routing decision. The container worker shares a local proxy namespace without weakening production endpoint validation.
+    verification: Inspected StripeClient endpoint restriction and tests/journey/run.py on 2026-12-12; actual-run evidence is recorded in the linked acceptance report.
+    source: backend/src/main/java/com/movieplatform/billing/internal/StripeClient.java; tests/journey/run.py; docs/architecture/phase-05-06-local-verification.md
+    updated_at: '2026-12-12'
+  - id: deletion-provider-contract
+    status: supported
+    claim: The pinned provider contract allows POST expiration only for open checkout sessions and DELETE for immediate subscription cancellation.
+    reason: Rechecked the provider's primary references before adding the stand-in cleanup operations. Ownership metadata and sandbox fields are retained for the real caller to validate.
+    verification: Read Stripe 2025-06-30.basil expiration/cancellation documentation on 2026-12-12. Local fixture and adapter tests do not establish real provider behavior.
+    source: https://docs.stripe.com/api/checkout/sessions/expire?api-version=2025-06-30.basil; https://docs.stripe.com/api/subscriptions/cancel?api-version=2025-06-30.basil; postman/dependencies/stripe-sandbox.openapi.json
+    updated_at: '2026-12-12'
+  - id: actual-provider-acceptance
+    status: unknown
+    claim: The deployed application completes real Stripe sandbox checkout, receives provider-signed events, renews through test clocks and closes provider services after account deletion.
+    reason: No sandbox credentials were supplied; the user explicitly requested local completion first. Historical unverified dashboard, price, hosted card, signature delivery and test-clock items remain open.
+    verification: No real provider call or dashboard configuration was performed. A configured sandbox account, price, signing secret and actual hosted browser/event/cancellation run are still required.
+    source: docs/roadmap.md; docs/architecture/billing-sandbox-verification.md; https://docs.stripe.com/api/subscriptions/object?api-version=2025-06-30.basil; https://docs.stripe.com/billing/subscriptions/cancel
+    updated_at: '2026-12-12'
+  - id: local-worker-cleanup-and-late-event
+    status: supported
+    claim: In the accepted local journey, the real Java worker immediately closed the simulated subscription after account deletion and consumed a subsequent signed event without changing the deleted account tombstone.
+    reason: The caller ran against this stand-in over HTTP. This establishes the local application's behavior for this modeled complete-checkout path, not actual Stripe behavior or the open-checkout branch.
+    verification: On 2026-12-12, journey 20261212-115334-bc05c0 exited zero. Simulation events contain subscription DELETE 200 and subsequent GET 200; both billing.sync jobs and both deletion jobs succeeded. The browser receipt completed, old bearer/live media grant were denied, and Billing retained deletion_requested/provider_closed_at with no hosted URL. All 27 saved requests and 34 assertions passed. Open-checkout expiry is separately covered by backend adapter tests; no live provider call was made.
+    source: docs/architecture/phase-05-06-local-verification.md; .artifacts/viewer-journey/20261212-115334-bc05c0/simulation.log; .artifacts/viewer-journey/20261212-115334-bc05c0/jobs.txt; .artifacts/viewer-journey/20261212-115334-bc05c0/billing-cleanup.txt
+    updated_at: '2026-12-12'
+fingerprints:
+  - id: phase-05-06-local-acceptance
+    date: '2026-12-12'
+    commit: 8b1b492336a6f3db5289ebb3a5c74b2985d65e83 (dirty working tree with local acceptance changes)
+    cli: Postman CLI 1.75.0

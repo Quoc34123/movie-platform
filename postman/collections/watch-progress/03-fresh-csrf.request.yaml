@@ -5,5 +5,6 @@ order: 3000
 scripts:
   - type: afterResponse
     code: |-
+      pm.test('Contract status 200', () => pm.response.to.have.status(200));
       pm.collectionVariables.set('progress_csrf',pm.response.json().token);
       pm.collectionVariables.set('progress_csrf_cookie',pm.response.headers.get('Set-Cookie').split(';')[0]);

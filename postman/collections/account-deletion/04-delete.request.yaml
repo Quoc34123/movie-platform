@@ -11,3 +11,8 @@ body:
   type: json
   content: |-
     {"password":"{{password}}","confirmation":"{{deletion_confirmation}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 202', () => pm.response.to.have.status(202));
+      pm.test('Acknowledgement distinguishes pending provider work', () => pm.expect(pm.response.json().providerCleanup).to.equal('pending'));

@@ -4,7 +4,7 @@ A full-stack movie streaming platform built with React, TypeScript, Spring Boot,
 
 ## Project Status
 
-Under development: Identity account/profile flows, Catalog discovery/cache, private Media uploads, bounded FFmpeg/HLS processing, private Admin preview, sandbox Billing, My List and authorized Premium playback sessions are implemented locally. Admins can use the [Upload studio](docs/architecture/media-admin-upload-verification.md). The local viewer browser journey passes with simulated Billing; real Stripe sandbox and Admin upload browser acceptance remain open. See the [roadmap checklist](docs/roadmap.md).
+Under development: Identity, Catalog, private Admin uploads/FFmpeg/HLS previews, sandbox Billing, My List, Free trailers, Premium playback, progress/resume and account deletion are implemented locally. The [Phase 05/06 local journey](docs/architecture/phase-05-06-local-verification.md) passes with actual uploads/transcoding, decoded video, periodic progress, session renewal, profile/tab isolation and deletion/provider cleanup using simulated Stripe. Real Stripe hosted sandbox checkout/event delivery remains open. See the [roadmap checklist](docs/roadmap.md).
 
 ## Architecture
 

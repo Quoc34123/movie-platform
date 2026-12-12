@@ -1,5 +1,10 @@
 # Watch progress, resume and Continue Watching
 
+2026-12-12 update: [Phase 05/06 local acceptance](phase-05-06-local-verification.md)
+adds runtime/backend/browser evidence and supersedes the applicable unverified
+local scenarios below. This record preserves the original slice's historical
+checks and boundaries; actual Stripe and deployed infrastructure remain separate.
+
 Date: 2026-12-10. Branch `feature/activity-watch-progress`, based on merged PR #19 (`92ce465`).
 
 ## Implemented flow

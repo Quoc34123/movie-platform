@@ -18,6 +18,8 @@ class StripeClientTests {
     AtomicReference<String> response=new AtomicReference<>();
     AtomicReference<String> key=new AtomicReference<>(),form=new AtomicReference<>();
     AtomicReference<Integer> status=new AtomicReference<>(200);
+    AtomicReference<java.util.function.BiFunction<String,String,String>> handler=new AtomicReference<>();
+    java.util.List<Request> requests=new java.util.concurrent.CopyOnWriteArrayList<>();
     UUID attempt=UUID.randomUUID();
     static final String PRICE="{\"id\":\"price_fixture\",\"livemode\":false,\"currency\":\"usd\",\"unit_amount\":1000,\"recurring\":{\"interval\":\"month\",\"interval_count\":1}}";
     @BeforeEach void start() throws Exception {
@@ -27,7 +29,9 @@ class StripeClientTests {
             assertThat(exchange.getRequestHeaders().getFirst("Authorization")).isEqualTo("Bearer sk_test_public_fixture");
             key.set(exchange.getRequestHeaders().getFirst("Idempotency-Key"));
             form.set(new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));
-            String value=exchange.getRequestURI().getPath().startsWith("/v1/prices/")?PRICE:response.get();
+            String path=exchange.getRequestURI().getPath();
+            requests.add(new Request(exchange.getRequestMethod(),path,key.get(),form.get()));
+            String value=handler.get()!=null?handler.get().apply(exchange.getRequestMethod(),path):path.startsWith("/v1/prices/")?PRICE:response.get();
             byte[] bytes=value.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status.get(),bytes.length);
             try (var out=exchange.getResponseBody()) { out.write(bytes); }
@@ -68,6 +72,40 @@ class StripeClientTests {
         assertThat(form.get()).isNull();
         assertThatThrownBy(()->new StripeClient("sk_test_public_fixture","price_fixture",base,"http://localhost",JsonMapper.builder().build(),new MockEnvironment())).isInstanceOf(IllegalArgumentException.class);
     }
+    @Test void deletionCancelsOwnedUnsupportedPriceImmediatelyAndConfirmsTerminalStateWithoutProration() {
+        var canceled=new java.util.concurrent.atomic.AtomicBoolean();
+        handler.set((method,path)->{
+            if(method.equals("DELETE")) canceled.set(true);
+            return subscription().replace("price_fixture","price_retired").replace("\"status\":\"active\"","\"status\":\""+(canceled.get()?"canceled":"active")+"\"");
+        });
+        client("sk_test_public_fixture").cancelImmediately("sub_fixture",attempt);
+        assertThat(requests).containsExactly(new Request("GET","/v1/subscriptions/sub_fixture",null,""),new Request("DELETE","/v1/subscriptions/sub_fixture",null,""),new Request("GET","/v1/subscriptions/sub_fixture",null,""));
+    }
+    @Test void deletionRejectsForeignOrLiveSubscriptionsBeforeSendingCancellation() {
+        for(String bad:java.util.List.of(subscription().replace(attempt.toString(),UUID.randomUUID().toString()),subscription().replace("\"livemode\":false","\"livemode\":true"))) {
+            response.set(bad); requests.clear();
+            assertThatThrownBy(()->client("sk_test_public_fixture").cancelImmediately("sub_fixture",attempt)).isInstanceOf(BillingProblem.class);
+            assertThat(requests).containsExactly(new Request("GET","/v1/subscriptions/sub_fixture",null,""));
+        }
+    }
+    @Test void cancellationThatIsNotConfirmedTerminalRemainsRetryable() {
+        assertThatThrownBy(()->client("sk_test_public_fixture").cancelImmediately("sub_fixture",attempt)).isInstanceOf(BillingProblem.class);
+        assertThat(requests).extracting(Request::method).containsExactly("GET","DELETE","GET");
+    }
+    @Test void checkoutDeletionRequiresSandboxModeAndOriginalAttemptOwnership() {
+        String checkout="{\"id\":\"cs_test_fixture\",\"livemode\":false,\"client_reference_id\":\""+attempt+"\",\"mode\":\"subscription\",\"status\":\"open\",\"subscription\":null}";
+        response.set(checkout);
+        assertThat(client("sk_test_public_fixture").deletionCheckoutState("cs_test_fixture",attempt).status()).isEqualTo("open");
+        for(String bad:java.util.List.of(checkout.replace(attempt.toString(),UUID.randomUUID().toString()),checkout.replace("\"livemode\":false","\"livemode\":true"),checkout.replace("\"mode\":\"subscription\"","\"mode\":\"payment\""))) {
+            response.set(bad);
+            assertThatThrownBy(()->client("sk_test_public_fixture").deletionCheckoutState("cs_test_fixture",attempt)).isInstanceOf(BillingProblem.class);
+        }
+    }
+    @Test void checkoutExpiryUsesStableDeletionKeyAndNoOtherMutation() {
+        response.set("{}"); client("sk_test_public_fixture").expireCheckout("cs_test_fixture");
+        assertThat(requests).containsExactly(new Request("POST","/v1/checkout/sessions/cs_test_fixture/expire","billing.delete.expire:cs_test_fixture",""));
+    }
+    record Request(String method,String path,String idempotency,String body) { }
     private StripeClient client(String secret) {
         var env=new MockEnvironment(); env.setActiveProfiles("billing-test");
         return new StripeClient(secret,"price_fixture",base,"http://localhost:8080",JsonMapper.builder().build(),env);

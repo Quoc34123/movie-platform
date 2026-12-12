@@ -1,5 +1,10 @@
 # Authorized Premium playback sessions
 
+2026-12-12 update: [Phase 05/06 local acceptance](phase-05-06-local-verification.md)
+adds trailer/progress/deletion runtime tests and browser acceptance with actual
+uploads, timed renewal, periodic saves, profile/tab isolation and active departure.
+Original checks and limits below describe the earlier slice, not the later run.
+
 Date: 2026-12-10. Branch: `feature/playback-authorized-sessions`, based on merged My List commit `14e4508`.
 
 ## Operation and contract

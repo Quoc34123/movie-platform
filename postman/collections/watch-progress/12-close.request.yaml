@@ -6,3 +6,7 @@ headers:
   Authorization: 'Bearer {{progress_access}}'
   X-CSRF-TOKEN: '{{progress_csrf}}'
   Cookie: '{{progress_csrf_cookie}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 204', () => pm.response.to.have.status(204));

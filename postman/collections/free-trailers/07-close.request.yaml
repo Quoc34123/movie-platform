@@ -6,3 +6,7 @@ headers:
   Authorization: 'Bearer {{trailer_access}}'
   X-CSRF-TOKEN: '{{trailer_csrf}}'
   Cookie: '{{trailer_csrf_cookie}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 204', () => pm.response.to.have.status(204));

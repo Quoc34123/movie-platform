@@ -14,5 +14,6 @@ body:
 scripts:
   - type: afterResponse
     code: |-
+      pm.test('Contract status 201', () => pm.response.to.have.status(201));
       pm.collectionVariables.set('progress_session',pm.response.json().id);
       pm.collectionVariables.set('progress_epoch',pm.response.json().writeEpoch);
