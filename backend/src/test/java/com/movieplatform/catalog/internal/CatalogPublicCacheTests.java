@@ -23,6 +23,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.ArrayList;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -114,8 +116,10 @@ class CatalogPublicCacheTests {
         var original = store.createMovie(input("Old", true));
         CountDownLatch read = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger loads = new AtomicInteger();
         try (var executor = Executors.newSingleThreadExecutor()) {
             var old = executor.submit(() -> cache.read("race", CatalogMovie.class, () -> {
+                if (loads.incrementAndGet()>1) return store.movie(original.id(), true);
                 read.countDown();
                 try { if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("timeout"); }
                 catch (InterruptedException interrupted) { throw new RuntimeException(interrupted); }
@@ -125,10 +129,167 @@ class CatalogPublicCacheTests {
                 assertThat(read.await(5, TimeUnit.SECONDS)).isTrue();
                 var changed = store.replaceMovie(original.id(), input("New", true));
                 cache.read("race", CatalogMovie.class, () -> changed);
-                release.countDown(); old.get(5, TimeUnit.SECONDS);
+                release.countDown();
+                assertThat(old.get(5, TimeUnit.SECONDS).title()).isEqualTo("New");
                 assertThat(cache.read("race", CatalogMovie.class, () -> { throw new AssertionError("new cache lost"); }).title()).isEqualTo("New");
             } finally { release.countDown(); }
         }
+    }
+
+    @Test void twoInstancesShareOnePositiveAndOneNegativeColdFill() throws Exception {
+        CatalogPublicCache other = new CatalogPublicCache(jdbc, redis, json);
+        for (boolean missing : List.of(false, true)) {
+            AtomicInteger loads = new AtomicInteger();
+            var start = new CountDownLatch(1);
+            var value = fixture();
+            try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                var results = new ArrayList<Future<Integer>>();
+                for (int i=0; i<32; i++) {
+                    var instance = i%2==0 ? cache : other;
+                    results.add(executor.submit(() -> {
+                        start.await();
+                        try {
+                            instance.read("cold:"+missing, CatalogMovie.class, () -> {
+                                loads.incrementAndGet();
+                                try { Thread.sleep(150); } catch (InterruptedException e) { throw new RuntimeException(e); }
+                                if (missing) throw new CatalogProblem(404);
+                                return value;
+                            });
+                            return 200;
+                        } catch (CatalogProblem failure) { return failure.status(); }
+                    }));
+                }
+                start.countDown();
+                for (var result: results) assertThat(result.get(10, TimeUnit.SECONDS)).isEqualTo(missing ? 404 : 200);
+            }
+            assertThat(loads.get()).isEqualTo(1);
+        }
+    }
+
+    @Test void redisOutageAdmitsAtMostEightConcurrentLoads() throws Exception {
+        StringRedisTemplate unavailable=mock(StringRedisTemplate.class);
+        when(unavailable.opsForValue()).thenThrow(new DataAccessResourceFailureException("offline"));
+        var metrics=new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        var degraded=new CatalogPublicCache(unavailable,json,new CatalogCacheCoordination(jdbc,manager,metrics));
+        var entered=new CountDownLatch(8);
+        var release=new CountDownLatch(1);
+        try (var executor=Executors.newVirtualThreadPerTaskExecutor()) {
+            var running=new ArrayList<Future<CatalogMovie>>();
+            for(int i=0;i<8;i++) running.add(executor.submit(() -> degraded.read("outage", CatalogMovie.class, () -> {
+                entered.countDown();
+                try { release.await(5,TimeUnit.SECONDS); } catch(InterruptedException e) { throw new RuntimeException(e); }
+                return fixture();
+            })));
+            try {
+                assertThat(entered.await(5,TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> degraded.read("overflow", CatalogMovie.class, () -> { throw new AssertionError("admission bypassed"); }))
+                        .isInstanceOfSatisfying(CatalogProblem.class, e -> assertThat(e.status()).isEqualTo(503));
+                assertThat(metrics.find("movie.catalog.cache.failure").tags("stage","payload_admission","cause","capacity").counter()).isNotNull();
+                assertThat(metrics.get("movie.catalog.cache.failure").tags("stage","payload_admission","cause","capacity").counter().count()).isEqualTo(1);
+            } finally { release.countDown(); }
+            for(var result:running) result.get(5,TimeUnit.SECONDS);
+        }
+    }
+
+    @Test void classifiesRedisFailuresWithoutChangingAuthoritativeFallbackOrLegacyCounts() {
+        var metrics=new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        var coordination=new CatalogCacheCoordination(jdbc,manager,metrics);
+        var failures=List.of(
+                new org.springframework.data.redis.RedisSystemException("fixture only",new org.springframework.data.redis.RedisConnectionFailureException("wrapper",new io.lettuce.core.RedisCommandTimeoutException("fixture timeout"))),
+                new org.springframework.data.redis.RedisConnectionFailureException("fixture connection"),
+                new org.springframework.data.redis.RedisSystemException("fixture only",new io.lettuce.core.RedisCommandExecutionException("fixture command")),
+                new DataAccessResourceFailureException("private detail must not become a label"));
+        var causes=List.of("timeout","connection","command","other");
+        var value=fixture();
+        for(int i=0;i<failures.size();i++) {
+            var unavailable=mock(StringRedisTemplate.class);
+            when(unavailable.opsForValue()).thenThrow(failures.get(i));
+            assertThat(new CatalogPublicCache(unavailable,json,coordination).read("fixture:"+i,CatalogMovie.class,() -> value)).isEqualTo(value);
+            var counter=metrics.find("movie.catalog.cache.failure").tags("stage","redis_read","cause",causes.get(i)).counter();
+            assertThat(counter).isNotNull();
+            assertThat(counter.count()).isEqualTo(1);
+        }
+        assertThat(metrics.get("movie.catalog.cache").tag("event","redis_unavailable").counter().count()).isEqualTo(4);
+        assertThat(metrics.getMeters()).allSatisfy(meter -> assertThat(meter.getId().getTags().toString()).doesNotContain("private detail","fixture:"));
+    }
+
+    @Test void recordsPublishAndReleaseFailuresWhileServingTheAuthoritativeValue() {
+        var metrics=new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        var unavailable=mock(StringRedisTemplate.class);
+        when(unavailable.opsForValue()).thenReturn(redis.opsForValue());
+        doThrow(new org.springframework.data.redis.RedisConnectionFailureException("fixture only"))
+                .when(unavailable).execute(any(org.springframework.data.redis.core.script.RedisScript.class),anyList(),any(Object[].class));
+        var value=fixture();
+        var instrumented=new CatalogPublicCache(unavailable,json,new CatalogCacheCoordination(jdbc,manager,metrics));
+        assertThat(instrumented.read("publish-release",CatalogMovie.class,() -> value)).isEqualTo(value);
+        for(String stage:List.of("redis_publish","redis_release")) {
+            assertThat(metrics.find("movie.catalog.cache.failure").tags("stage",stage,"cause","connection").counter()).isNotNull();
+            assertThat(metrics.get("movie.catalog.cache.failure").tags("stage",stage,"cause","connection").counter().count()).isEqualTo(1);
+        }
+        assertThat(metrics.get("movie.catalog.cache").tag("event","redis_unavailable").counter().count()).isEqualTo(1);
+    }
+
+    @Test void expiredAdmissionSeparatesRevisionAndPayloadAndNeverExecutesTheSupplier() {
+        var metrics=new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        var coordination=new CatalogCacheCoordination(jdbc,manager,metrics);
+        long expired=System.nanoTime()-TimeUnit.SECONDS.toNanos(1);
+        assertThatThrownBy(() -> coordination.revision(expired)).isInstanceOf(CatalogProblem.class);
+        assertThatThrownBy(() -> coordination.load(expired,() -> { throw new AssertionError("expired load admitted"); })).isInstanceOf(CatalogProblem.class);
+        for(String stage:List.of("revision_admission","payload_admission")) {
+            assertThat(metrics.find("movie.catalog.cache.failure").tags("stage",stage,"cause","deadline").counter()).isNotNull();
+            assertThat(metrics.get("movie.catalog.cache.failure").tags("stage",stage,"cause","deadline").counter().count()).isEqualTo(1);
+        }
+        assertThat(metrics.get("movie.catalog.cache").tag("event","rejected").counter().count()).isEqualTo(2);
+    }
+
+    @Test void staleLeaseCannotPublishOrReleaseNewOwner() {
+        var leases=new CatalogCacheLease(redis);
+        String key="movie:catalog:lease-test";
+        String old=leases.acquire(key);
+        assertThat(old).isNotNull();
+        redis.delete(key+":fill");
+        String current=leases.acquire(key);
+        assertThat(current).isNotNull();
+        assertThat(leases.publish(key,old,"obsolete",60)).isFalse();
+        leases.release(key,old);
+        assertThat(leases.publish(key,current,"current",60)).isTrue();
+        assertThat(redis.opsForValue().get(key)).isEqualTo("current");
+        leases.release(key,current);
+        assertThat(redis.hasKey(key+":fill")).isFalse();
+    }
+
+    @Test void leaseContentionReturnsSafeNoStore503AtTheHttpBoundary() throws Exception {
+        UUID id=UUID.randomUUID();
+        String request="movie:"+id;
+        cache.read(request,CatalogMovie.class,this::fixture);
+        String key=redis.keys("movie:catalog:v1:*").iterator().next();
+        redis.delete(key);
+        var leases=new CatalogCacheLease(redis);
+        String owner=leases.acquire(key);
+        try {
+            mvc.perform(get("/api/v1/movies/"+id)).andExpect(status().isServiceUnavailable())
+                    .andExpect(header().string("Cache-Control","no-store"))
+                    .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"));
+        } finally { leases.release(key,owner); }
+    }
+
+    @Test void slowSupplierSqlTimesOutWithoutPoisoningTheNextRequest() {
+        assertThatThrownBy(() -> cache.read("slow",CatalogMovie.class,() -> {
+            jdbc.execute("SELECT pg_sleep(2)");
+            return fixture();
+        })).isInstanceOfSatisfying(CatalogProblem.class,e -> assertThat(e.status()).isEqualTo(503));
+        var value=fixture();
+        assertThat(cache.read("after-timeout",CatalogMovie.class,() -> value)).isEqualTo(value);
+    }
+
+    @Test void supplierTransactionSetupFailureReturns503WithoutLoadingOrRetrying() {
+        var unavailable=mock(PlatformTransactionManager.class);
+        when(unavailable.getTransaction(any())).thenThrow(new org.springframework.transaction.CannotCreateTransactionException("fixture connection failure"));
+        var coordination=new CatalogCacheCoordination(jdbc,unavailable,new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+        var failing=new CatalogPublicCache(redis,json,coordination);
+        assertThatThrownBy(() -> failing.read("transaction-failure",CatalogMovie.class,() -> { throw new AssertionError("supplier must not run"); }))
+                .isInstanceOfSatisfying(CatalogProblem.class,e -> assertThat(e.status()).isEqualTo(503));
+        verify(unavailable,times(1)).getTransaction(any());
     }
 
     @Test void corruptOrUnavailableRedisFallsBackToTheDatabase() {

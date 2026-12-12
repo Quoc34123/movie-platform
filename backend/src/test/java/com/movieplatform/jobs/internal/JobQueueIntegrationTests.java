@@ -51,6 +51,21 @@ class JobQueueIntegrationTests {
         return new TransactionTemplate(transactions).execute(status -> queue.enqueue(request(key)));
     }
 
+    @Test void breakerDeferralPreservesFinalAttemptAndRejectsStaleClaim() {
+        UUID id = enqueue("defer-final");
+        jdbc.update("UPDATE platform_jobs SET attempts=max_attempts-1 WHERE id=?", id);
+        ClaimedJob last = store.claim(Duration.ofSeconds(10)).orElseThrow();
+        assertThat(store.defer(last, Duration.ofSeconds(30))).isTrue();
+        assertThat(jdbc.queryForObject("SELECT status FROM platform_jobs WHERE id=?", String.class, id)).isEqualTo("queued");
+        assertThat(jdbc.queryForObject("SELECT attempts=max_attempts-1 FROM platform_jobs WHERE id=?", Boolean.class, id)).isTrue();
+        assertThat(store.defer(last, Duration.ofSeconds(30))).isFalse();
+        jdbc.update("UPDATE platform_jobs SET available_at=clock_timestamp() WHERE id=?", id);
+        ClaimedJob next = store.claim(Duration.ofSeconds(10)).orElseThrow();
+        assertThat(next.attempt()).isEqualTo(last.attempt());
+        assertThat(store.complete(last)).isFalse();
+        assertThat(store.complete(next)).isTrue();
+    }
+
     @Test
     void apiDoesNotCreateAJobPollingWorker() {
         assertThat(context.getBeanNamesForType(JobWorker.class)).isEmpty();

@@ -137,9 +137,11 @@ jobs:
           postman collection lint postman/collections/playback-sessions -f warning
           postman collection lint postman/collections/watch-progress -f warning
           postman collection lint postman/collections/free-trailers -f warning
+          postman collection lint postman/collections/account-deletion -f warning
           postman collection lint postman/collections/catalog-core -f warning
           postman collection lint postman/collections/catalog-lists-tmdb -f warning
           postman collection lint postman/collections/catalog-search-browse -f warning
+          postman collection lint postman/collections/catalog-resilience -f warning
           postman collection lint postman/collections/media-upload -f warning
           postman collection lint postman/collections/media-upload-admin -f warning
           postman collection lint postman/collections/media-processing-admin -f warning

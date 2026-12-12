@@ -10,3 +10,7 @@ body:
   type: json
   content: |-
     {"profileId":"{{profile_id}}","movieId":"{{movie_id}}","mode":"TRAILER"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 401', () => pm.response.to.have.status(401));

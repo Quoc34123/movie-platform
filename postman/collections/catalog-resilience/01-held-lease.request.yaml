@@ -1,0 +1,17 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/movies/40000000-0000-0000-0000-000000000001'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Held cache lease returns a safe private overload response', () => {
+        pm.response.to.have.status(503);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');
+        const problem = pm.response.json();
+        pm.expect(problem.code).to.equal('SERVICE_UNAVAILABLE');
+        pm.expect(problem.status).to.equal(503);
+        pm.expect(problem.requestId).to.be.a('string').and.not.empty;
+        pm.expect(problem.detail).to.equal('The service is temporarily unavailable.');
+      });

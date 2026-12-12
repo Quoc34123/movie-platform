@@ -21,12 +21,12 @@ http.createServer(async (req, res) => {
     const now = Math.floor(Date.now() / 1000);
     if (!Number.isInteger(expires) || expires < now + 1800 || expires > now + 86400) return reply(400, { error: 'expires_at must be 30 minutes to 24 hours after session creation' });
     const attempt = form.get('subscription_data[metadata][checkout_id]');
-    if (form.get('mode') !== 'subscription' || form.get('line_items[0][price]') !== price.id || form.get('line_items[0][quantity]') !== '1' || !/^[0-9a-f-]{36}$/.test(attempt || '') || req.headers['idempotency-key'] !== `billing.checkout:${attempt}`) return reply(400, { error: 'Invalid fixture checkout contract' });
+    if (form.get('mode') !== 'subscription' || form.get('client_reference_id') !== attempt || form.get('line_items[0][price]') !== price.id || form.get('line_items[0][quantity]') !== '1' || !/^[0-9a-f-]{36}$/.test(attempt || '') || req.headers['idempotency-key'] !== `billing.checkout:${attempt}`) return reply(400, { error: 'Invalid fixture checkout contract' });
     if (!sessions.has(attempt)) {
       const suffix = attempt.replaceAll('-', '');
       const id = `cs_test_${suffix}`;
       const sub = `sub_${suffix}`;
-      sessions.set(attempt, { id, object: 'checkout.session', livemode: false, status: 'complete', subscription: sub, url: `https://checkout.stripe.com/c/pay/${id}` });
+      sessions.set(attempt, { id, object: 'checkout.session', livemode: false, mode: 'subscription', client_reference_id: attempt, status: 'complete', subscription: sub, url: `https://checkout.stripe.com/c/pay/${id}` });
       subscriptions.set(sub, { id: sub, object: 'subscription', livemode: false, status: 'active', cancel_at_period_end: false, pause_collection: null, metadata: { checkout_id: attempt }, items: { has_more: false, data: [{ quantity: 1, current_period_end: Math.floor(Date.now() / 1000) + 86400, price }] } });
     }
     // Simulated completion is immediate; real Checkout requires a browser and Stripe sandbox credentials.
@@ -36,10 +36,24 @@ http.createServer(async (req, res) => {
     const session = [...sessions.values()].find(value => path.endsWith('/' + value.id));
     return reply(session ? 200 : 404, session || { error: 'Unknown fixture session' });
   }
+  if (req.method === 'POST' && /^\/v1\/checkout\/sessions\/[^/]+\/expire$/.test(path)) {
+    const id = path.split('/')[4];
+    const session = [...sessions.values()].find(value => value.id === id);
+    if (!session) return reply(404, { error: 'Unknown fixture session' });
+    if (session.status !== 'open') return reply(400, { error: 'Only open sessions can expire' });
+    if (req.headers['idempotency-key'] !== `billing.delete.expire:${id}` || raw) return reply(400, { error: 'Invalid fixture expiry contract' });
+    session.status = 'expired'; session.url = null;
+    return reply(200, session);
+  }
   if (path.startsWith('/v1/subscriptions/')) {
     const sub = subscriptions.get(path.slice('/v1/subscriptions/'.length));
     if (!sub) return reply(404, { error: 'Unknown fixture subscription' });
     if (req.method === 'GET') return reply(200, sub);
+    if (req.method === 'DELETE') {
+      if (raw || req.headers['idempotency-key']) return reply(400, { error: 'Deletion must not request invoicing or proration' });
+      sub.status = 'canceled'; sub.cancel_at_period_end = false;
+      return reply(200, sub);
+    }
     if (req.method === 'POST' && form.get('cancel_at_period_end') === 'true' && req.headers['idempotency-key'] === `billing.cancel:${sub.id}`) {
       sub.cancel_at_period_end = true;
       return reply(200, sub);

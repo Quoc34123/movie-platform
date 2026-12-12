@@ -11,3 +11,7 @@ body:
   type: json
   content: |-
     {"sessionId":"{{trailer_session}}","writeEpoch":"00000000-0000-0000-0000-000000000001","sequence":1,"positionSeconds":30,"durationSeconds":120}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 404', () => pm.response.to.have.status(404));

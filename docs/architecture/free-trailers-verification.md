@@ -1,5 +1,10 @@
 # Free viewer trailer implementation
 
+2026-12-12 update: [Phase 05/06 local acceptance](phase-05-06-local-verification.md)
+adds runtime/backend/browser evidence and supersedes the applicable unverified
+local scenarios below. This record preserves the original slice's historical
+checks and boundaries; actual Stripe and deployed infrastructure remain separate.
+
 Date: 2026-12-11. Branch `feature/playback-free-trailers`, stacked on `521e21f` (`feature/activity-watch-progress`, PR #20 was open with green CI when this slice started). Review this slice against that base, not against develop before PR #20 is integrated. The work does not merge either PR.
 
 ## Operation

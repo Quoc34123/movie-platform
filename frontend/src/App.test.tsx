@@ -84,3 +84,18 @@ it('restores an authenticated viewer on the My List route', async () => {
   expect(await screen.findByText('Your list is empty. Save films from their detail pages.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'My List' })).toHaveAttribute('href', '/my-list')
 })
+
+it('shows the accepted deletion receipt when clearing account state on Settings', async () => {
+  window.history.replaceState(null, '', '/settings')
+  vi.mocked(identity.refresh).mockResolvedValue()
+  vi.spyOn(identity, 'me').mockResolvedValue({ id: 'account', email: 'viewer@example.test', role: 'VIEWER', emailVerified: true, profiles: [{ id: 'main', name: 'Main' }] })
+  vi.spyOn(identity, 'deleteAccount').mockResolvedValue({ message: 'Deleted', providerCleanup: 'pending' })
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: /delete my account/i }))
+  await userEvent.type(screen.getByLabelText('Current password'), 'A-long-test-password-42')
+  await userEvent.type(screen.getByLabelText('Type DELETE to confirm'), 'DELETE')
+  await userEvent.click(screen.getByRole('button', { name: 'Permanently delete account' }))
+  expect(await screen.findByRole('heading', { name: 'Account deleted' })).toBeInTheDocument()
+  expect(window.location.pathname).toBe('/account-deleted')
+  expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
+})

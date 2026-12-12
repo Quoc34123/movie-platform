@@ -2,11 +2,118 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.13.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Verified Free viewers can play separately classified trailers. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
+    "version": "1.15.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Public Catalog reads return safe no-store 503 errors if cache coordination or database admission times out. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Verified Free viewers can play separately classified trailers. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
   },
   "servers": [{"url": "/", "description": "Same-origin API through the local or deployed reverse proxy"}],
   "paths": {
+    "/api/v1/auth/account": {
+      "delete": {
+        "operationId": "deleteViewerAccount",
+        "summary": "Permanently delete the Viewer account and revoke every session",
+        "description": "Irreversible local deletion after current-password reauthentication and exact DELETE confirmation. Clears refresh/CSRF cookies. Provider cleanup is queued, not completed by the response. Admin accounts return 403. No automatic retry: a lost response is ambiguous. IP (60/min) and account (5/min) Redis limits fail closed. Requires same-origin CSRF even with bearer authentication.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Local account/profile/activity/session/email data removed atomically; sandbox provider cleanup durably pending. Cookies cleared. Cache-Control: no-store.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "providerCleanup"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "providerCleanup": {
+                      "type": "string",
+                      "enum": [
+                        "pending"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid password, confirmation or request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, revoked or expired session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF failed or Admin account",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many reauthentication attempts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Rate limiting or local dependencies unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
   "/api/v1/profiles/{profileId}/watch-progress/{movieId}": {
     "get": {
       "operationId": "getWatchProgress",
@@ -1746,7 +1853,7 @@
     }},
     "/api/v1/auth/csrf": {"get": {
       "operationId": "getCsrfToken", "summary": "Get a cookie-backed masked CSRF token", "security": [],
-      "description": "200 sets HttpOnly SameSite=Strict CSRF cookie. Secure deployments use __Host-movie-csrf; local HTTP uses movie-csrf. No servlet session or sticky routing.",
+        "description": "200 sets an HttpOnly SameSite=Strict CSRF cookie when absent. Secure deployments use __Host-movie-csrf; local HTTP uses movie-csrf. Ordinary bearer-authenticated reads and writes retain the cookie; explicit login/logout clear it. Every unsafe request still requires the cookie and masked X-CSRF-TOKEN header. No servlet session or sticky routing.",
       "responses": {"200": {"description": "CSRF token", "headers": {"Cache-Control": {"schema": {"const": "no-store"}}},
         "content": {"application/json": {"schema": {"type": "object", "required": ["token", "headerName"], "properties": {"token": {"type": "string"}, "headerName": {"const": "X-CSRF-TOKEN"}}}}}}, "default": {"$ref": "#/components/responses/Problem"}}
     }},
@@ -1844,7 +1951,7 @@
             "description": "Published movie ID from previous page"
           }
         ],
-        "responses": {
+        "responses": {"503":{"$ref":"#/components/responses/Problem"},
           "200": {
             "description": "Published movie page",
             "headers": {
@@ -1895,7 +2002,7 @@
             }
           }
         ],
-        "responses": {
+        "responses": {"503":{"$ref":"#/components/responses/Problem"},
           "200": {
             "description": "Genre page",
             "content": {
@@ -1922,18 +2029,18 @@
     },
     "/api/v1/movies": {
       "get": {"operationId":"listPublishedMovies","summary":"List published movies in newest-first keyset order","security":[],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"},"description":"Published movie ID from previous page"}, {"name":"genre","in":"query","schema":{"type":"string","format":"uuid"},"description":"Filter by genre ID; unknown genres return an empty page."}],
-        "responses":{"200":{"description":"Published movie page","headers":{"Cache-Control":{"schema":{"type":"string","example":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MoviePage"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+        "responses":{"503":{"$ref":"#/components/responses/Problem"}, "200":{"description":"Published movie page","headers":{"Cache-Control":{"schema":{"type":"string","example":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MoviePage"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
     "/api/v1/movies/{movieId}": {
       "parameters":[{"name":"movieId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
-      "get":{"operationId":"getPublishedMovie","summary":"Read a published movie","security":[],"responses":{"200":{"description":"Published movie","headers":{"Cache-Control":{"schema":{"type":"string","example":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Movie"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+      "get":{"operationId":"getPublishedMovie","summary":"Read a published movie","security":[],"responses":{"503":{"$ref":"#/components/responses/Problem"}, "200":{"description":"Published movie","headers":{"Cache-Control":{"schema":{"type":"string","example":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Movie"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
     "/api/v1/lists": {
-      "get":{"operationId":"listPublishedLists","summary":"List published curated lists","security":[],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Published list page","headers":{"Cache-Control":{"schema":{"const":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PublicListPage"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+      "get":{"operationId":"listPublishedLists","summary":"List published curated lists","security":[],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"}}],"responses":{"503":{"$ref":"#/components/responses/Problem"}, "200":{"description":"Published list page","headers":{"Cache-Control":{"schema":{"const":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PublicListPage"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
     "/api/v1/lists/{slug}": {
       "parameters":[{"name":"slug","in":"path","required":true,"schema":{"type":"string","maxLength":80}}],
-      "get":{"operationId":"getPublishedList","summary":"Read a published curated list and its published movies","security":[],"responses":{"200":{"description":"Published list","headers":{"Cache-Control":{"schema":{"const":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PublicList"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
+      "get":{"operationId":"getPublishedList","summary":"Read a published curated list and its published movies","security":[],"responses":{"503":{"$ref":"#/components/responses/Problem"}, "200":{"description":"Published list","headers":{"Cache-Control":{"schema":{"const":"public, max-age=60"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PublicList"}}}},"default":{"$ref":"#/components/responses/Problem"}}}
     },
     "/api/v1/admin/lists": {
       "get":{"operationId":"listAdminLists","summary":"List all curated lists","security":[{"BearerAuth":[]}],"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}},{"name":"before","in":"query","schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"Admin list page","headers":{"Cache-Control":{"schema":{"const":"no-store"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminListPage"}}}},"default":{"$ref":"#/components/responses/Problem"}}},
@@ -2011,6 +2118,27 @@
       }
     },
     "schemas": {
+      "AccountDeletionInput": {
+        "type": "object",
+        "required": [
+          "password",
+          "confirmation"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 72,
+            "writeOnly": true
+          },
+          "confirmation": {
+            "type": "string",
+            "enum": [
+              "DELETE"
+            ]
+          }
+        }
+      },
       "MediaUploadInput": {
         "type": "object",
         "required": [

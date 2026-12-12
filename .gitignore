@@ -53,3 +53,4 @@ postman/skills/
 .postman/skills.json
 postman/results/
 .artifacts/
+**/__pycache__/

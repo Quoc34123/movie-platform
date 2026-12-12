@@ -1,5 +1,10 @@
 # Sandbox Billing verification
 
+2026-12-12 update: [Phase 05/06 local acceptance](phase-05-06-local-verification.md)
+adds real browser/worker checkout, cancellation and deletion cleanup against the
+local HTTP stand-in, plus saved API assertions. Actual Stripe hosted checkout and
+provider event delivery remain unverified; this original record is historical.
+
 Scope: local Billing implementation and official-contract HTTP simulation. **Real Stripe sandbox checkout and event delivery have not been verified: no account credentials were supplied.** No real payments, viewer player or production payment readiness is claimed.
 
 ## Runtime

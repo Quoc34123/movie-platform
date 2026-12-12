@@ -19,11 +19,13 @@ class CatalogTmdbClientTests {
     private final AtomicReference<String> response = new AtomicReference<>();
     private final AtomicReference<Integer> status = new AtomicReference<>(200);
     private final AtomicReference<String> authorization = new AtomicReference<>();
+    private final AtomicReference<String> retryAfter = new AtomicReference<>();
 
     @BeforeEach void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/3/movie/11", exchange -> {
             authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            if(retryAfter.get()!=null) exchange.getResponseHeaders().set("Retry-After",retryAfter.get());
             byte[] data = response.get().getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status.get(), data.length);
             try (var stream = exchange.getResponseBody()) { stream.write(data); }
@@ -57,6 +59,23 @@ class CatalogTmdbClientTests {
         assertThat(authorization.get()).isNull();
     }
 
+    @Test void classifiesProviderFailuresWithoutRetryingInsideClient() {
+        var client = new CatalogTmdbClient(baseUrl, "test-token");
+        status.set(429);
+        assertThatThrownBy(() -> client.fetch(11)).isInstanceOfSatisfying(CatalogTmdbFailure.class,
+                failure -> assertThat(failure.transientFailure()).isTrue());
+        status.set(401);
+        assertThatThrownBy(() -> client.fetch(11)).isInstanceOfSatisfying(CatalogTmdbFailure.class,
+                failure -> assertThat(failure.transientFailure()).isFalse());
+        status.set(200);
+        response.set("{}");
+        assertThatThrownBy(() -> client.fetch(11)).isInstanceOfSatisfying(CatalogTmdbFailure.class,
+                failure -> assertThat(failure.transientFailure()).isFalse());
+        response.set("not-json");
+        assertThatThrownBy(() -> client.fetch(11)).isInstanceOfSatisfying(CatalogTmdbFailure.class,
+                failure -> assertThat(failure.transientFailure()).isFalse());
+    }
+
     @Test void slowBodyCannotHoldWorkerPastResponseTimeout() throws Exception {
         server.createContext("/3/movie/12", exchange -> {
             exchange.sendResponseHeaders(200, 0);
@@ -78,5 +97,16 @@ class CatalogTmdbClientTests {
         assertThatThrownBy(() -> client.fetch(11)).isInstanceOf(Exception.class);
         response.set("{\"id\":11.5,\"title\":\"Fractional\",\"overview\":\"Text\",\"release_date\":\"2014-11-05\"}");
         assertThatThrownBy(() -> client.fetch(11)).isInstanceOf(Exception.class);
+    }
+
+    @Test void oversizedRateLimitBodyRetainsTransientStatusAndRetryGuidance() {
+        status.set(429);
+        retryAfter.set("60");
+        response.set("x".repeat(140_000));
+        assertThatThrownBy(() -> new CatalogTmdbClient(baseUrl,"test-token").fetch(11))
+                .isInstanceOfSatisfying(CatalogTmdbFailure.class,failure -> {
+                    assertThat(failure.transientFailure()).isTrue();
+                    assertThat(failure.retryAfter()).isEqualTo(Duration.ofSeconds(60));
+                });
     }
 }

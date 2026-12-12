@@ -26,7 +26,10 @@ export class IdentityClient {
   #csrfPending: Promise<CsrfGrant> | null = null
 
   private readonly fetcher: typeof fetch
-  constructor(fetcher: typeof fetch = fetch) { this.fetcher = fetcher }
+  constructor(fetcher: typeof fetch = fetch) {
+    // Browser fetch rejects an IdentityClient receiver ("Illegal invocation").
+    this.fetcher = (...args) => fetcher(...args)
+  }
 
   hasAccess() { return this.#access !== null }
   clear() { this.#access = null; this.#csrf = null }
@@ -95,6 +98,12 @@ export class IdentityClient {
   async logout(all = false) {
     await this.request<void>(all ? '/auth/logout-all' : '/auth/logout', 'POST')
     this.clear()
+  }
+  async deleteAccount(password: string, confirmation: string) {
+    // A lost deletion response is ambiguous. Never refresh-and-retry this destructive request.
+    const receipt = await this.request<{ message: string; providerCleanup: 'pending' }>('/auth/account', 'DELETE', { password, confirmation }, false)
+    this.clear()
+    return receipt
   }
   me() { return this.request<Account>('/auth/me') }
   resendVerification(email: string) { return this.request<void>('/auth/verification/resend', 'POST', { email }) }

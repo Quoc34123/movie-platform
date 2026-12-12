@@ -4,3 +4,8 @@ url: '{{base_url}}/api/v1/profiles/{{profile_id}}/continue-watching'
 order: 7000
 headers:
   Authorization: 'Bearer {{progress_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 200', () => pm.response.to.have.status(200));
+      pm.test('Unfinished film appears in Continue Watching', () => pm.expect(pm.response.json().items.some(item => item.movieId === pm.variables.get('movie_id'))).to.equal(true));

@@ -67,6 +67,18 @@ class JobStore {
                 """, delay.toMillis(), error.substring(0, Math.min(error.length(), 255)), job.id(), job.claimToken()) == 1;
     }
 
+    public boolean defer(ClaimedJob job, Duration delay) {
+        long millis = positiveMillis(delay);
+        if (delay.compareTo(Duration.ofMinutes(15)) > 0) throw new IllegalArgumentException("Deferral exceeds limit");
+        return jdbc.update("""
+                UPDATE platform_jobs SET status='queued', attempts=attempts-1,
+                    available_at=clock_timestamp() + (? * interval '1 millisecond'),
+                    claim_token=NULL, lease_until=NULL, last_error='JobDeferred'
+                WHERE id=? AND claim_token=? AND status='processing'
+                    AND lease_until > clock_timestamp() AND attempts > 0
+                """, millis, job.id(), job.claimToken()) == 1;
+    }
+
     private static long positiveMillis(Duration duration) {
         if (duration.toMillis() <= 0) throw new IllegalArgumentException("Lease must be positive");
         return duration.toMillis();

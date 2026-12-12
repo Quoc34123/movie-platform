@@ -13,4 +13,5 @@ body:
 scripts:
   - type: afterResponse
     code: |-
+      pm.test('Contract status 200', () => pm.response.to.have.status(200));
       pm.collectionVariables.set('progress_access',pm.response.json().accessToken);

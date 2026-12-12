@@ -42,6 +42,8 @@ postman collection run postman/collections/catalog-lists-tmdb -e postman/environ
 
 ## Catalog discovery
 
+`catalog-resilience` checks the safe no-store 503 response while the isolated harness holds the matching fill lease. Run `.\tests\resilience\Test-CatalogDiscovery.ps1 -AdditionalCollection postman/collections/catalog-resilience` after packaging the backend. The harness releases its fixture lease, then checks ordinary Catalog behavior and real Redis outage/recovery. See [the collection guide](collections/catalog-resilience/README.md). Do not run this contention collection against an arbitrary live service.
+
 `catalog-search-browse` saves four public checks: a bounded typo-search page, public genres, safe short-query rejection, and an empty page for an unknown genre. The typo request permits an empty catalog; the isolated smoke test seeds Interstellar and explicitly requires `intersteller` to find it while excluding a draft.
 
 ```powershell

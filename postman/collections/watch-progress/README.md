@@ -1,6 +1,6 @@
 # Watch progress request examples
 
-These saved HTTP examples have not been executed for this implementation and contain no test assertions. Use a disposable local account/movie when deliberately running them: they start playback and replace its progress with example positions.
+These twelve saved requests include status, writer binding, persisted-position and Continue Watching assertions. Use a disposable local account/movie: they start playback and replace its progress with example positions. `python tests/journey/run.py` runs this collection on separately seeded disposable data; see [local acceptance](../../../docs/architecture/phase-05-06-local-verification.md) for results.
 
 Supply `base_url`, `email`, `password`, `profile_id` and `movie_id` in an untracked local Postman environment. Keep credentials out of committed files. The account must be verified and Premium; the profile must be owned; the movie must be published with ready private Media and delivery keys configured. Runtime scripts capture bearer/CSRF/session/epoch values for the subsequent requests.
 

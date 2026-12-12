@@ -10,6 +10,7 @@ import { AdminUploads } from './features/media/AdminUploads'
 import { MyListPage } from './features/activity/MyListPages'
 import { ContinueWatching } from './features/activity/ContinueWatching'
 import { WatchPage } from './features/playback/WatchPage'
+import { AccountDeleted, DeleteAccount, Privacy } from './features/identity/AccountPrivacy'
 
 function errorText(error: unknown) {
   if (error instanceof ApiError) {
@@ -210,6 +211,7 @@ function Settings({ account, onUpdate, onLogout }: { account: Account; onUpdate:
     <div className={styles.setting}><div><strong>Sign out</strong><span>End this browser session.</span></div><button disabled={action.busy} onClick={() => signOut(false)}>Sign out</button></div>
     <div className={styles.setting}><div><strong>Sign out everywhere</strong><span>Revoke every device session.</span></div><button disabled={action.busy} onClick={() => signOut(true)}>Sign out all</button></div>
     <Notice error={action.error} success={action.success} />
+    {account.role === 'VIEWER' ? <DeleteAccount onDeleted={onLogout} /> : <p>Admin account deletion is managed by the deployment operator. <Link to="/privacy">Privacy notice</Link></p>}
   </Page>
 }
 
@@ -257,9 +259,11 @@ function Shell() {
       <Route path="/profiles" element={account ? <Profiles account={account} onUpdate={setAccount} /> : <Navigate to="/login" replace />} />
       <Route path="/settings" element={account ? <Settings account={account} onUpdate={setAccount} onLogout={() => setAccount(null)} /> : <Navigate to="/login" replace />} />
       <Route path="/credits" element={<Credits />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/account-deleted" element={<AccountDeleted />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>}
-    <footer className={styles.footer}><span>© {new Date().getFullYear()} Movie Platform</span><Link to="/credits">Credits</Link></footer>
+    <footer className={styles.footer}><span>© {new Date().getFullYear()} Movie Platform</span><div className={styles.inline}><Link to="/privacy">Privacy</Link><Link to="/credits">Credits</Link></div></footer>
   </div>
 }
 

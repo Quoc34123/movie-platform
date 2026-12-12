@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/auth/me'
+order: 5000
+headers:
+  Authorization: 'Bearer {{deletion_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 401', () => pm.response.to.have.status(401));

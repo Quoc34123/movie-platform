@@ -1,0 +1,626 @@
+{
+  "measurement_complete": true,
+  "stampede_target_passed": false,
+  "run": "20261211-125036-be31e0",
+  "project": "catalog-load-691aa66e29",
+  "jar_sha256": "d9cb157dbcefda372015df0a7ef947cc41c75aaad3721da649f2859d6dc1c32d",
+  "host_java": "java version \"21.0.10\" 2026-01-20 LTS\nJava(TM) SE Runtime Environment (build 21.0.10+8-LTS-217)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.10+8-LTS-217, mixed mode, sharing)",
+  "docker_java": "openjdk version \"21.0.12.1\" 2026-08-18 LTS\nOpenJDK Runtime Environment Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS)\nOpenJDK 64-Bit Server VM Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS, mixed mode, sharing)",
+  "scenarios": [
+    {
+      "name": "host-before",
+      "generator": "host",
+      "cold_at_start": true,
+      "concurrency": 1000,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 192,
+        "statuses": {
+          "503": 324,
+          "200": 192,
+          "0": 484
+        },
+        "invalid_responses": 0,
+        "transport_errors": 484,
+        "status_503_rate": 0.324,
+        "error_rate": 0.808,
+        "upstreams": {
+          "172.22.0.4:8080": 258,
+          "172.22.0.5:8080": 258
+        },
+        "p50_ms": 2215.9405,
+        "p95_ms": 11313.901,
+        "p99_ms": 12054.2038,
+        "success_p95_ms": 11910.8445,
+        "dispatch_p95_ms": 856.0844,
+        "dispatch_max_ms": 880.1067,
+        "wall_seconds": 12.7337272,
+        "rps": 78.5316022790248
+      },
+      "counts": {
+        "total_statement_calls": 1078,
+        "revision_queries": 714,
+        "payload_queries": 226,
+        "movie_page_queries": 116,
+        "genre_hydration_queries": 110,
+        "genre_page_queries": 0,
+        "other_statement_calls": 138,
+        "wait": 13.0,
+        "load": 116.0,
+        "hit": 118.0,
+        "redis_unavailable": 225.0,
+        "rejected": 318.0
+      },
+      "proxy": {
+        "requests": 516,
+        "missing_proxy_requests": 484,
+        "upstreams": {
+          "172.22.0.5:8080": 258,
+          "172.22.0.4:8080": 258
+        },
+        "statuses": {
+          "200": 192,
+          "503": 324
+        },
+        "p95_ms": 10827.0
+      },
+      "transport_failure_details": {
+        "ConnectException/ConnectException Connection refused: getsockopt": 484
+      },
+      "cgroup_deltas": {
+        "api1": {
+          "usage_usec": 12832365,
+          "nr_periods": 216,
+          "nr_throttled": 118,
+          "throttled_usec": 85537145,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "api2": {
+          "usage_usec": 13192525,
+          "nr_periods": 218,
+          "nr_throttled": 124,
+          "throttled_usec": 92166959,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "postgres": {
+          "usage_usec": 3279408,
+          "nr_periods": 157,
+          "nr_throttled": 5,
+          "throttled_usec": 200749,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "redis": {
+          "usage_usec": 376220,
+          "nr_periods": 216,
+          "nr_throttled": 2,
+          "throttled_usec": 99265,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "proxy": {
+          "usage_usec": 1135761,
+          "nr_periods": 127,
+          "nr_throttled": 16,
+          "throttled_usec": 2380369,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "generator": {
+          "usage_usec": 39070,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "oom": 0,
+          "oom_kill": 0
+        }
+      },
+      "memory_peak_bytes": {
+        "api1": 499662848,
+        "api2": 366211072,
+        "postgres": 203886592,
+        "redis": 40910848,
+        "proxy": 29478912,
+        "generator": 19677184
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      }
+    },
+    {
+      "name": "docker-first",
+      "generator": "docker",
+      "cold_at_start": true,
+      "concurrency": 1000,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 46,
+        "statuses": {
+          "503": 954,
+          "200": 46
+        },
+        "invalid_responses": 0,
+        "transport_errors": 0,
+        "status_503_rate": 0.954,
+        "error_rate": 0.954,
+        "upstreams": {
+          "172.22.0.5:8080": 501,
+          "172.22.0.4:8080": 499
+        },
+        "p50_ms": 8331.495595,
+        "p95_ms": 13449.837585,
+        "p99_ms": 16630.67096,
+        "success_p95_ms": 16831.302068,
+        "dispatch_p95_ms": 417.050211,
+        "dispatch_max_ms": 426.702529,
+        "wall_seconds": 17.259264046,
+        "rps": 57.93989809384483
+      },
+      "counts": {
+        "total_statement_calls": 1190,
+        "revision_queries": 747,
+        "payload_queries": 294,
+        "movie_page_queries": 148,
+        "genre_hydration_queries": 146,
+        "genre_page_queries": 0,
+        "other_statement_calls": 149,
+        "wait": 73.0,
+        "load": 148.0,
+        "wait_timeout": 4.0,
+        "hit": 0.0,
+        "redis_unavailable": 436.0,
+        "rejected": 942.0
+      },
+      "proxy": {
+        "requests": 1000,
+        "missing_proxy_requests": 0,
+        "upstreams": {
+          "172.22.0.5:8080": 501,
+          "172.22.0.4:8080": 499
+        },
+        "statuses": {
+          "503": 954,
+          "200": 46
+        },
+        "p95_ms": 12798.0
+      },
+      "transport_failure_details": {},
+      "cgroup_deltas": {
+        "api1": {
+          "usage_usec": 19147498,
+          "nr_periods": 232,
+          "nr_throttled": 186,
+          "throttled_usec": 142479923,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "api2": {
+          "usage_usec": 17568531,
+          "nr_periods": 224,
+          "nr_throttled": 174,
+          "throttled_usec": 138078859,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "postgres": {
+          "usage_usec": 3482595,
+          "nr_periods": 181,
+          "nr_throttled": 3,
+          "throttled_usec": 243451,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "redis": {
+          "usage_usec": 376420,
+          "nr_periods": 221,
+          "nr_throttled": 1,
+          "throttled_usec": 77688,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "proxy": {
+          "usage_usec": 1394972,
+          "nr_periods": 163,
+          "nr_throttled": 21,
+          "throttled_usec": 2632847,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "generator": {
+          "usage_usec": 10393426,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "oom": 0,
+          "oom_kill": 0
+        }
+      },
+      "memory_peak_bytes": {
+        "api1": 536977408,
+        "api2": 398049280,
+        "postgres": 204513280,
+        "redis": 40910848,
+        "proxy": 41009152,
+        "generator": 116776960
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      }
+    },
+    {
+      "name": "docker-repeat",
+      "generator": "docker",
+      "cold_at_start": true,
+      "concurrency": 1000,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 55,
+        "statuses": {
+          "503": 945,
+          "200": 55
+        },
+        "invalid_responses": 0,
+        "transport_errors": 0,
+        "status_503_rate": 0.945,
+        "error_rate": 0.945,
+        "upstreams": {
+          "172.22.0.5:8080": 500,
+          "172.22.0.4:8080": 500
+        },
+        "p50_ms": 7555.141139,
+        "p95_ms": 13469.330763,
+        "p99_ms": 15371.636405,
+        "success_p95_ms": 14524.805944,
+        "dispatch_p95_ms": 568.224555,
+        "dispatch_max_ms": 594.697729,
+        "wall_seconds": 16.203170868,
+        "rps": 61.716315167355425
+      },
+      "counts": {
+        "total_statement_calls": 1192,
+        "revision_queries": 857,
+        "payload_queries": 221,
+        "movie_page_queries": 112,
+        "genre_hydration_queries": 109,
+        "genre_page_queries": 0,
+        "other_statement_calls": 114,
+        "wait": 310.0,
+        "load": 112.0,
+        "wait_timeout": 38.0,
+        "hit": 0.0,
+        "redis_unavailable": 313.0,
+        "rejected": 893.0
+      },
+      "proxy": {
+        "requests": 1000,
+        "missing_proxy_requests": 0,
+        "upstreams": {
+          "172.22.0.4:8080": 500,
+          "172.22.0.5:8080": 500
+        },
+        "statuses": {
+          "503": 945,
+          "200": 55
+        },
+        "p95_ms": 12819.0
+      },
+      "transport_failure_details": {},
+      "cgroup_deltas": {
+        "api1": {
+          "usage_usec": 17049339,
+          "nr_periods": 200,
+          "nr_throttled": 154,
+          "throttled_usec": 113846751,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "api2": {
+          "usage_usec": 13826560,
+          "nr_periods": 194,
+          "nr_throttled": 135,
+          "throttled_usec": 100056179,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "postgres": {
+          "usage_usec": 2372270,
+          "nr_periods": 168,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "redis": {
+          "usage_usec": 382395,
+          "nr_periods": 201,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "proxy": {
+          "usage_usec": 1274209,
+          "nr_periods": 164,
+          "nr_throttled": 18,
+          "throttled_usec": 2328199,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "generator": {
+          "usage_usec": 10818211,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "oom": 0,
+          "oom_kill": 0
+        }
+      },
+      "memory_peak_bytes": {
+        "api1": 557981696,
+        "api2": 412200960,
+        "postgres": 204636160,
+        "redis": 40910848,
+        "proxy": 41275392,
+        "generator": 120672256
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      }
+    },
+    {
+      "name": "host-after",
+      "generator": "host",
+      "cold_at_start": true,
+      "concurrency": 1000,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 32,
+        "statuses": {
+          "200": 32,
+          "503": 429,
+          "0": 539
+        },
+        "invalid_responses": 0,
+        "transport_errors": 539,
+        "status_503_rate": 0.429,
+        "error_rate": 0.968,
+        "upstreams": {
+          "172.22.0.4:8080": 230,
+          "172.22.0.5:8080": 231
+        },
+        "p50_ms": 8.4812,
+        "p95_ms": 8871.7198,
+        "p99_ms": 10289.5813,
+        "success_p95_ms": 8595.3862,
+        "dispatch_p95_ms": 734.8984,
+        "dispatch_max_ms": 773.0178,
+        "wall_seconds": 11.5680371,
+        "rps": 86.4450892883115
+      },
+      "counts": {
+        "total_statement_calls": 996,
+        "revision_queries": 766,
+        "payload_queries": 153,
+        "movie_page_queries": 77,
+        "genre_hydration_queries": 76,
+        "genre_page_queries": 0,
+        "other_statement_calls": 77,
+        "wait": 396.0,
+        "load": 77.0,
+        "wait_timeout": 55.0,
+        "hit": 0.0,
+        "redis_unavailable": 180.0,
+        "rejected": 373.0
+      },
+      "proxy": {
+        "requests": 461,
+        "missing_proxy_requests": 539,
+        "upstreams": {
+          "172.22.0.4:8080": 230,
+          "172.22.0.5:8080": 231
+        },
+        "statuses": {
+          "503": 429,
+          "200": 32
+        },
+        "p95_ms": 8524.0
+      },
+      "transport_failure_details": {
+        "ConnectException/ConnectException Connection refused: getsockopt": 539
+      },
+      "cgroup_deltas": {
+        "api1": {
+          "usage_usec": 11206913,
+          "nr_periods": 226,
+          "nr_throttled": 101,
+          "throttled_usec": 69456050,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "api2": {
+          "usage_usec": 12205869,
+          "nr_periods": 223,
+          "nr_throttled": 115,
+          "throttled_usec": 75632233,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "postgres": {
+          "usage_usec": 2299675,
+          "nr_periods": 162,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "redis": {
+          "usage_usec": 386048,
+          "nr_periods": 244,
+          "nr_throttled": 1,
+          "throttled_usec": 75897,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "proxy": {
+          "usage_usec": 1019116,
+          "nr_periods": 119,
+          "nr_throttled": 27,
+          "throttled_usec": 3646775,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "generator": {
+          "usage_usec": 59863,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "oom": 0,
+          "oom_kill": 0
+        }
+      },
+      "memory_peak_bytes": {
+        "api1": 570355712,
+        "api2": 424366080,
+        "postgres": 204636160,
+        "redis": 40910848,
+        "proxy": 41275392,
+        "generator": 120672256
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      }
+    },
+    {
+      "name": "docker-control",
+      "generator": "docker",
+      "cold_at_start": false,
+      "concurrency": 50,
+      "measurement": {
+        "attempts": 1000,
+        "successes": 972,
+        "statuses": {
+          "503": 28,
+          "200": 972
+        },
+        "invalid_responses": 0,
+        "transport_errors": 0,
+        "status_503_rate": 0.028,
+        "error_rate": 0.028000000000000025,
+        "upstreams": {
+          "172.22.0.5:8080": 501,
+          "172.22.0.4:8080": 499
+        },
+        "p50_ms": 1083.554153,
+        "p95_ms": 2695.615557,
+        "p99_ms": 3292.774097,
+        "success_p95_ms": 2695.615557,
+        "dispatch_p95_ms": 23423.467531,
+        "dispatch_max_ms": 24316.121674,
+        "wall_seconds": 25.005945587,
+        "rps": 39.990489322662384
+      },
+      "counts": {
+        "total_statement_calls": 2635,
+        "revision_queries": 2158,
+        "payload_queries": 317,
+        "movie_page_queries": 159,
+        "genre_hydration_queries": 158,
+        "genre_page_queries": 0,
+        "other_statement_calls": 160,
+        "wait": 0.0,
+        "load": 159.0,
+        "wait_timeout": 0.0,
+        "hit": 814.0,
+        "redis_unavailable": 186.0,
+        "rejected": 27.0
+      },
+      "proxy": {
+        "requests": 1000,
+        "missing_proxy_requests": 0,
+        "upstreams": {
+          "172.22.0.5:8080": 501,
+          "172.22.0.4:8080": 499
+        },
+        "statuses": {
+          "503": 28,
+          "200": 972
+        },
+        "p95_ms": 2693.0
+      },
+      "transport_failure_details": {},
+      "cgroup_deltas": {
+        "api1": {
+          "usage_usec": 25903160,
+          "nr_periods": 298,
+          "nr_throttled": 253,
+          "throttled_usec": 167235237,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "api2": {
+          "usage_usec": 26857144,
+          "nr_periods": 297,
+          "nr_throttled": 258,
+          "throttled_usec": 184755732,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "postgres": {
+          "usage_usec": 5857915,
+          "nr_periods": 260,
+          "nr_throttled": 4,
+          "throttled_usec": 614398,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "redis": {
+          "usage_usec": 755323,
+          "nr_periods": 304,
+          "nr_throttled": 2,
+          "throttled_usec": 122057,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "proxy": {
+          "usage_usec": 1862600,
+          "nr_periods": 241,
+          "nr_throttled": 8,
+          "throttled_usec": 498684,
+          "oom": 0,
+          "oom_kill": 0
+        },
+        "generator": {
+          "usage_usec": 13910847,
+          "nr_periods": 0,
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "oom": 0,
+          "oom_kill": 0
+        }
+      },
+      "memory_peak_bytes": {
+        "api1": 573362176,
+        "api2": 424988672,
+        "postgres": 204636160,
+        "redis": 40910848,
+        "proxy": 41275392,
+        "generator": 120672256
+      },
+      "verdict": {
+        "one_fill_all_success": false,
+        "one_total_sql_query": false,
+        "p95_under_100_ms": false
+      }
+    }
+  ]
+}

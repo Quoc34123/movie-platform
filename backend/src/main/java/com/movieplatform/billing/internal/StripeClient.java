@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/** Small, bounded adapter for three pinned Stripe operations. No customer/card payloads are logged. */
+/** Bounded adapter for pinned Stripe sandbox operations. No customer/card payloads are logged. */
 @Component
 class StripeClient {
     static final String VERSION="2025-06-30.basil";
@@ -71,6 +71,39 @@ class StripeClient {
         if (!id.matches("sub_[A-Za-z0-9]+")) throw new BillingProblem(503);
         request("POST","/v1/subscriptions/"+id,Map.of("cancel_at_period_end","true"),"billing.cancel:"+id);
     }
+    StripeCheckoutState deletionCheckoutState(String id,UUID attempt) {
+        if (!id.matches("cs_test_[A-Za-z0-9_]+")) throw new BillingProblem(503);
+        JsonNode result=request("GET","/v1/checkout/sessions/"+id,null,null);
+        if (!id.equals(result.path("id").asText()) || !isFalse(result,"livemode")
+                || !attempt.toString().equals(result.path("client_reference_id").asText())
+                || !"subscription".equals(result.path("mode").asText())) throw new BillingProblem(503);
+        String status=result.path("status").asText(),sub=result.path("subscription").asText("");
+        if (!java.util.Set.of("open","complete","expired").contains(status)
+                || (status.equals("complete") && !sub.matches("sub_[A-Za-z0-9]+"))) throw new BillingProblem(503);
+        return new StripeCheckoutState(status,sub);
+    }
+    void expireCheckout(String id) {
+        if (!id.matches("cs_test_[A-Za-z0-9_]+")) throw new BillingProblem(503);
+        request("POST","/v1/checkout/sessions/"+id+"/expire",Map.of(),"billing.delete.expire:"+id);
+        // Caller retrieves again. An already completed/expired race is resolved on the next retry.
+    }
+    void cancelImmediately(String id,UUID attempt) {
+        String status=deletionSubscriptionStatus(id,attempt);
+        if (terminal(status)) return;
+        // DELETE is idempotent; no idempotency header. Do not request a final invoice or proration.
+        request("DELETE","/v1/subscriptions/"+id,null,null);
+        if (!terminal(deletionSubscriptionStatus(id,attempt))) throw new BillingProblem(503);
+    }
+    private String deletionSubscriptionStatus(String id,UUID attempt) {
+        if (!id.matches("sub_[A-Za-z0-9]+")) throw new BillingProblem(503);
+        JsonNode result=request("GET","/v1/subscriptions/"+id,null,null);
+        if (!id.equals(result.path("id").asText()) || !isFalse(result,"livemode")
+                || !attempt.toString().equals(result.path("metadata").path("checkout_id").asText())) throw new BillingProblem(503);
+        String status=result.path("status").asText();
+        if (!java.util.Set.of("active","trialing","past_due","unpaid","canceled","incomplete","incomplete_expired","paused").contains(status)) throw new BillingProblem(503);
+        return status;
+    }
+    private boolean terminal(String status) { return status.equals("canceled") || status.equals("incomplete_expired"); }
     private void validatePrice(JsonNode node) {
         if (!price.equals(node.path("id").asText()) || !isFalse(node,"livemode")
                 || !node.path("currency").asText().equals("usd") || node.path("unit_amount").asInt()!=1000

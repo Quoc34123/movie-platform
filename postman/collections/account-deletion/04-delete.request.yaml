@@ -1,0 +1,18 @@
+$kind: http-request
+method: DELETE
+url: '{{base_url}}/api/v1/auth/account'
+order: 4000
+headers:
+  Authorization: 'Bearer {{deletion_access}}'
+  X-CSRF-TOKEN: '{{deletion_csrf}}'
+  Cookie: '{{deletion_csrf_cookie}}'
+  Content-Type: 'application/json'
+body:
+  type: json
+  content: |-
+    {"password":"{{password}}","confirmation":"{{deletion_confirmation}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 202', () => pm.response.to.have.status(202));
+      pm.test('Acknowledgement distinguishes pending provider work', () => pm.expect(pm.response.json().providerCleanup).to.equal('pending'));

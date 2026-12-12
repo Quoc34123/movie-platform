@@ -4,3 +4,8 @@ url: '{{base_url}}/api/v1/profiles/{{profile_id}}/watch-progress/{{movie_id}}'
 order: 8000
 headers:
   Authorization: 'Bearer {{progress_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 200', () => pm.response.to.have.status(200));
+      pm.test('Acknowledged checkpoint persists', () => { pm.expect(pm.response.json().positionSeconds).to.equal(120); pm.expect(pm.response.json().completed).to.equal(false); });

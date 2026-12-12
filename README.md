@@ -4,7 +4,7 @@ A full-stack movie streaming platform built with React, TypeScript, Spring Boot,
 
 ## Project Status
 
-Under development: Identity account/profile flows, Catalog discovery/cache, private Media uploads, bounded FFmpeg/HLS processing, private Admin preview, sandbox Billing, My List and authorized Premium playback sessions are implemented locally. Admins can use the [Upload studio](docs/architecture/media-admin-upload-verification.md). Real Stripe sandbox and browser upload/playback acceptance remain open. See the [roadmap checklist](docs/roadmap.md).
+Under development: Identity, Catalog, private Admin uploads/FFmpeg/HLS previews, sandbox Billing, My List, Free trailers, Premium playback, progress/resume and account deletion are implemented locally. The [Phase 05/06 local journey](docs/architecture/phase-05-06-local-verification.md) passes with actual uploads/transcoding, decoded video, periodic progress, session renewal, profile/tab isolation and deletion/provider cleanup using simulated Stripe. Real Stripe hosted sandbox checkout/event delivery remains open. See the [roadmap checklist](docs/roadmap.md).
 
 ## Architecture
 
@@ -99,7 +99,11 @@ Build the backend package, then run from the repository root:
 
 The command prompts for a hidden password (at least 12 Unicode characters, at most 72 UTF-8 bytes), starts a dedicated non-web process, and creates an unverified ADMIN with one `Admin` profile. It refuses existing email addresses; it never promotes a viewer or resets credentials. It uses the explicit `admin` profile with local database defaults (`POSTGRES_*`/`MOVIE_POSTGRES_PORT`), overridable through `SPRING_DATASOURCE_*`. Extra profiles activated by inherited includes/groups are rejected before beans start; configure the database through those environment variables instead. The launcher temporarily supplies the password through the child environment and restores the parent environment; passwords never belong in command arguments or `.env.example`. Local defaults are not production provisioning instructions.
 
-Account/profile persistence and owned profile operations are available internally. Public registration/login, JWT/refresh sessions, email verification and profile pages remain upcoming; this command does not provide a working login yet. See [Identity verification](docs/architecture/identity-foundation-verification.md).
+Account/profile persistence, public registration/login, JWT/refresh sessions,
+queued email verification and profile pages are implemented locally. The CLI
+command creates an administrator; sign in through the normal Login page afterward.
+See [Identity authentication evidence](docs/architecture/identity-auth-verification.md)
+and [frontend verification](docs/architecture/identity-frontend-verification.md).
 
 ### Local Services
 
@@ -121,9 +125,9 @@ Verified Premium viewers can open **Watch with Premium** from a movie detail pag
 
 Verified Free accounts can choose **Watch trailer (Free)** for published films with a ready trailer clip. Admin Upload now classifies each separate source as Full film or Trailer; existing sources default to Full film. Server-bound source types keep full films behind Premium, and trailer playback does not write full-film progress. This implementation has compilation/lint and read-only review evidence; runtime/browser security acceptance remains open. See [trailer operation, rollout and limits](docs/architecture/free-trailers-verification.md).
 
-Progress checkpoints, resume and profile-specific **Continue Watching** at `/continue-watching` are now implemented. The latest started full-film playback owns the progress writer; old devices/tabs cannot reuse an older writer epoch. Checkpoints write directly to PostgreSQL nominally every ten seconds, with best-effort final checkpoints on Stop/navigation. Failed saves display a warning. This slice has compilation/lint and read-only review evidence; runtime/browser/concurrency tests were not run. See [progress behavior and verification limits](docs/architecture/watch-progress-verification.md). Redis progress write-behind remains upcoming.
+Progress checkpoints, resume and profile-specific **Continue Watching** at `/continue-watching` are now implemented. The latest started full-film playback owns the progress writer; old devices/tabs cannot reuse an older writer epoch. Checkpoints write directly to PostgreSQL nominally every ten seconds, with best-effort final checkpoints on Stop/navigation. Failed saves display a warning. The [local viewer journey](docs/architecture/viewer-journey-verification.md) now verifies decoded private video, pause/seek checkpoints, Stop/resume, profile isolation and completed-film removal. Concurrency, outages, periodic timing and abrupt departure remain open. See [progress behavior and verification limits](docs/architecture/watch-progress-verification.md). Redis progress write-behind remains upcoming.
 
-Architecture decisions and policies are in `docs/`. The [OpenAPI contract](backend/src/main/resources/static/api/v1/openapi.json) is served at `/api/v1/openapi.json`; [saved Postman checks](postman/README.md) exercise the real proxy. The contract covers implemented foundation, Identity, Catalog and Media operations. Private HLS authorization is verified locally for Admin preview. ERD, the full ADR set, remaining business contracts, Viewer entitlements, cloud edge deployment, operational alerts, backups and production/load evidence remain acceptance work in the [roadmap](docs/roadmap.md).
+Architecture decisions and policies are in `docs/`. The [OpenAPI contract](backend/src/main/resources/static/api/v1/openapi.json) is served at `/api/v1/openapi.json`; [saved Postman checks](postman/README.md) exercise the real proxy. The contract covers implemented foundation, Identity, Catalog and Media operations. Private HLS authorization is verified locally for Admin preview. ERD, the full ADR set, remaining business contracts, remaining Viewer security scenarios, cloud edge deployment, operational alerts, backups and production/load evidence remain acceptance work in the [roadmap](docs/roadmap.md).
 
 API errors use English RFC 9457 JSON with `code` and `requestId`. A valid `X-Request-ID` (1–64 ASCII letters/digits/dot/underscore/hyphen) is returned; absent/invalid IDs are replaced. Error bodies omit query parameters, rejected values and exception messages. JSON request logs correlate that ID with method, normalized route, status and duration; request bodies and authentication headers are not logged. Identity authenticates bearer tokens against live PostgreSQL sessions; the fallback user remains disabled.
 
@@ -204,6 +208,16 @@ Pricing (`/pricing`) and account Subscription (`/subscription`) support Stripe t
 
 Configure optional `MOVIE_STRIPE_SECRET_KEY`, `MOVIE_STRIPE_PRICE` and `MOVIE_STRIPE_WEBHOOK_SECRET` in an untracked environment. Live keys are rejected; the supported price is recurring USD 10.00/month, quantity one, no trial. Missing configuration leaves checkout unavailable. [Reproduction, setup and verification limits](docs/architecture/billing-sandbox-verification.md) distinguish local HTTP simulation from the remaining real Stripe sandbox acceptance. Premium playback reads the resulting live entitlement.
 
+## Local viewer acceptance
+
+The [browser journey runner](tests/journey/README.md) builds the app and creates
+disposable services for register, email verification, simulated upgrade, private
+video playback, saved progress, Continue Watching/resume and cancellation. See
+[evidence and boundaries](docs/architecture/viewer-journey-verification.md).
+Real Stripe, Admin upload/transcoding and production gateway acceptance are
+separate. Further Catalog performance tuning is deferred at the user's request;
+the recorded failed measurements remain open.
+
 ## Content and Credits
 
 The development fixture is the unmodified [Sintel official trailer](https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4): **© copyright Blender Foundation | durian.blender.org**, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), under the project's [sharing terms](https://durian.blender.org/sharing/). Source bytes and trailer credits are preserved. The [fixture manifest](infrastructure/docker/sample-seed/sintel-trailer.json) travels with the video; retain its attribution/license/source links in future public presentation. No trademark rights or endorsement are implied. The frontend [Credits page](frontend/src/App.tsx) includes TMDB's required notice and logo.
@@ -212,6 +226,22 @@ Payments will operate in sandbox mode only.
 
 
 ## Public Catalog discovery
+
+Catalog resilience now coordinates same-key fills through Redis owner leases, bounds database fallback and returns safe 503 errors on coordination/admission timeout. TMDB jobs use a worker-local circuit breaker and durable jittered retry scheduling. See [verification and operating limits](docs/architecture/catalog-resilience-verification.md); two-process/1,000-request performance acceptance remains open.
+
+The [two-API load report](docs/performance/catalog-load-2026-12-11.md) records failed burst/latency targets and separates connection failures, 503s, cache fills and revision SQL. Reproduce with `python tests/performance/catalog_load.py`; the runner uses disposable local services and retains raw evidence.
+
+The [generator placement diagnosis](docs/performance/catalog-transport-2026-12-11.md) compares paired Windows-host and Docker-network bursts with unchanged services. Reproduce with `python tests/performance/catalog_load.py --skip-build --compare-generators`; transport delivery and API acceptance remain separate measurements.
+
+The [API CPU quota diagnosis](docs/performance/catalog-api-cpu-2026-12-11.md) varies only the live API quota with Docker generation. Two CPUs improved observed latency and the concurrency-50 control, but burst acceptance still failed. Reproduce with `python tests/performance/catalog_load.py --skip-build --compare-api-cpu`.
+
+The [failure classification report](docs/performance/catalog-failure-2026-12-11.md) identifies revision admission as the dominant observed 503 source and Redis access failures as client timeouts. Bounded stage/cause counters and Redis server snapshots now support further diagnosis; performance acceptance remains open.
+
+The [revision batching experiment](docs/performance/catalog-revision-2026-12-11.md) preserves authoritative observations while reducing revision SQL from 4,333 to 870 in the measured workloads. HTTP 503s increased and the control regressed; this is not an accepted performance fix. Profile revision/connection and JVM scheduling waits before further concurrency changes.
+
+The [JFR wait diagnosis](docs/performance/catalog-jfr-2026-12-11.md) captures seconds-long revision monitor-entry waits before the admission clock starts. PostgreSQL revision execution is much shorter; GC pauses and CPU throttling also overlap.
+
+The [admission deadline fix](docs/performance/catalog-admission-2026-12-11.md) now uses timed registration and per-call completion; full backend verification passed with 220 successful tests and ten opt-in skips, including new held-gate regressions. Its unprofiled workload still failed acceptance: 503s increased from 2,690 to 3,141. Separate gate and query-start waiting before another concurrency-policy change.
 
 Home links to recent films and curated collections; `/browse` supports genres and Load more, `/search` supports typo-tolerant title/synopsis search, and film/collection detail is public. Film detail links to authenticated Premium playback. Catalog search vectors and cache revisions update transactionally; public cache successes may remain in clients for 60 seconds. See [verification and limitations](docs/architecture/catalog-search-browse-verification.md).
 

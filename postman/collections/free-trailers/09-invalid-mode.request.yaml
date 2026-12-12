@@ -11,3 +11,7 @@ body:
   type: json
   content: |-
     {"profileId":"{{profile_id}}","movieId":"{{movie_id}}","mode":"INVALID"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contract status 400', () => pm.response.to.have.status(400));
