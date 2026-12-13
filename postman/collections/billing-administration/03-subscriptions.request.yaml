@@ -1,0 +1,17 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/billing/subscriptions?limit=1'
+order: 3000
+headers:
+  Authorization: 'Bearer {{admin_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Current subscriptions are safe and bounded', () => {
+        pm.response.to.have.status(200); const body = pm.response.json();
+        pm.expect(body.items.length).to.be.at.most(1);
+        for (const item of body.items) {
+          pm.expect(item).not.to.have.property('checkoutUrl'); pm.expect(item).not.to.have.property('passwordHash');
+          pm.expect(item.premium).to.be.a('boolean'); pm.collectionVariables.set('billing_subscription_account',item.accountId);
+        }
+      });

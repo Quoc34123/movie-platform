@@ -1,9 +1,40 @@
 # Sandbox Billing verification
 
-2026-12-12 update: [Phase 05/06 local acceptance](phase-05-06-local-verification.md)
-adds real browser/worker checkout, cancellation and deletion cleanup against the
-local HTTP stand-in, plus saved API assertions. Actual Stripe hosted checkout and
-provider event delivery remain unverified; this original record is historical.
+## Real Stripe test-mode acceptance — 2026-12-12
+
+A verified viewer completed hosted Checkout with a Stripe test card through the
+local app and an HTTPS ngrok tunnel. Stripe delivered
+`customer.subscription.created` to the configured webhook (HTTP 204); the
+durable `billing.sync` job succeeded on its first attempt and projected an
+active Premium subscription. The viewer then requested period-end cancellation
+(HTTP 202). Stripe delivered a second subscription event (HTTP 204), and both
+the `billing.cancel` and follow-up `billing.sync` jobs succeeded on their first
+attempt. The local account is active with `cancel_at_period_end=true`,
+`cancellation_pending=false` and a future period end. A read-only Stripe API
+lookup confirmed test mode, active status and `cancel_at_period_end=true`.
+
+The Checkout redirect initially failed in the browser because Stripe returned
+`/g/pay/cs_test_…` while the frontend accepted only `/c/pay/…`. The redirect
+allowlist now accepts those two Stripe test Checkout paths. Its regression test
+failed before the fix and passed afterward; frontend lint and build passed, and
+the rebuilt web container served the updated bundle. A second regression
+removed the stale "activation waits" message once the provider projection
+reports Premium; it also failed before the fix and passed afterward. The final
+targeted frontend run passed five tests across the Billing page and redirect
+suites, with lint and build passing, and the web container serving the final
+bundle.
+
+This confirms the real-provider checkout, signed delivery, worker projection and
+period-end cancellation path. Failed-payment behavior, duplicate/out-of-order
+real delivery, test-clock expiry and actual provider closure on account deletion
+still need provider acceptance evidence. Phase 05 remains open until those gates
+are resolved.
+
+The earlier [Phase 05/06 local acceptance](phase-05-06-local-verification.md)
+adds browser/worker checkout, cancellation and deletion cleanup against the
+local HTTP stand-in, plus saved API assertions. The real-provider check above
+supersedes its checkout and event-delivery limitations; the original record below
+is historical.
 
 Scope: local Billing implementation and official-contract HTTP simulation. **Real Stripe sandbox checkout and event delivery have not been verified: no account credentials were supplied.** No real payments, viewer player or production payment readiness is claimed.
 

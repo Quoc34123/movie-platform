@@ -1,0 +1,14 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/genres?limit=1'
+order: 6000
+headers:
+  Authorization: 'Bearer {{admin_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Catalog genre page is authorized', () => {
+        pm.response.to.have.status(200);
+        const first = pm.response.json().items[0];
+        if (first) pm.collectionVariables.set('directory_genre_id', first.id);
+      });

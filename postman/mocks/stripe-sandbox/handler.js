@@ -26,7 +26,7 @@ http.createServer(async (req, res) => {
       const suffix = attempt.replaceAll('-', '');
       const id = `cs_test_${suffix}`;
       const sub = `sub_${suffix}`;
-      sessions.set(attempt, { id, object: 'checkout.session', livemode: false, mode: 'subscription', client_reference_id: attempt, status: 'complete', subscription: sub, url: `https://checkout.stripe.com/c/pay/${id}` });
+      sessions.set(attempt, { id, object: 'checkout.session', livemode: false, mode: 'subscription', client_reference_id: attempt, status: 'complete', payment_status: 'paid', currency: 'usd', amount_subtotal: 1000, amount_total: 1000, total_details: { amount_discount: 0, amount_tax: 0 }, subscription: sub, url: `https://checkout.stripe.com/c/pay/${id}` });
       subscriptions.set(sub, { id: sub, object: 'subscription', livemode: false, status: 'active', cancel_at_period_end: false, pause_collection: null, metadata: { checkout_id: attempt }, items: { has_more: false, data: [{ quantity: 1, current_period_end: Math.floor(Date.now() / 1000) + 86400, price }] } });
     }
     // Simulated completion is immediate; real Checkout requires a browser and Stripe sandbox credentials.

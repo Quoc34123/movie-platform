@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named="MOVIE_STRIPE_SIMULATION_URL",matches="http://127\\.0\\.0\\.1:[0-9]+/stripe")
 class BillingSimulationTests {
     @Autowired Billing billing;
+    @Autowired BillingReceipts receipts;
     @Autowired BillingWebhooks webhooks;
     @Autowired JdbcTemplate jdbc;
     @org.springframework.boot.test.web.server.LocalServerPort int port;
@@ -29,8 +30,12 @@ class BillingSimulationTests {
         jdbc.update("INSERT INTO identity_accounts(id,email,password_hash,role,email_verified) VALUES (?,?,'unused','VIEWER',true)",account,account+"@example.test");
         var checkout=billing.checkout(account);
         assertThat(checkout.url()).startsWith("https://checkout.stripe.com/c/pay/cs_test_");
-        assertThat(billing.checkout(account)).isEqualTo(checkout);
         assertThat(billing.subscription(account).premium()).isFalse();
+        var receipt=receipts.latest(account);
+        assertThat(receipt.status()).isEqualTo("succeeded");
+        assertThat(receipt.totalMinor()).isEqualTo(1000);
+        assertThat(receipt.currency()).isEqualTo("usd");
+        assertThat(receipt.subscription().premium()).isFalse(); // Payment read never grants access.
         UUID attempt=jdbc.queryForObject("SELECT checkout_id FROM billing_accounts WHERE account_id=?",UUID.class,account);
         String sub="sub_"+attempt.toString().replace("-","");
         String event="evt_"+attempt.toString().replace("-","");

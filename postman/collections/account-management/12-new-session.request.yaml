@@ -1,0 +1,12 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/auth/me'
+order: 12000
+headers:
+  Authorization: 'Bearer {{activity_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected status 200', () => pm.response.to.have.status(200));
+      pm.test('Private responses are not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));
+      pm.test('Account remains available', () => pm.expect(pm.response.json().email).to.equal(pm.collectionVariables.get('activity_email')));

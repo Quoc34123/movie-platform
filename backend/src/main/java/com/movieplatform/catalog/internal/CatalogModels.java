@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 record CatalogGenre(UUID id, String name) { }
+record AdminGenreUsage(UUID id, String name, long associatedContentCount) { }
 record GenrePage(List<CatalogGenre> items, UUID nextCursor) { }
 record GenreInput(String name) { }
 record MovieInput(String title, String synopsis, Integer releaseYear, Boolean published, List<UUID> genreIds) { }

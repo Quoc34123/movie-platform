@@ -1,0 +1,15 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/billing/plans'
+order: 2000
+headers:
+  Authorization: 'Bearer {{admin_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Fixed backend plan policy and actual counts', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');
+        const body = pm.response.json(); pm.expect(body.sandbox).to.equal(true);
+        for (const plan of body.plans) { pm.expect(plan.amountMinor).to.be.a('number'); pm.expect(plan.features).to.be.an('array'); if (plan.id === 'free') pm.expect(plan.activeSubscribers).to.equal(null); }
+      });

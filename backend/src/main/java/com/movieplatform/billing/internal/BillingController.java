@@ -25,7 +25,8 @@ class BillingController {
     private final Billing billing;
     private final BillingWebhooks webhooks;
     private final StripeClient stripe;
-    BillingController(Billing billing,BillingWebhooks webhooks,StripeClient stripe) { this.billing=billing; this.webhooks=webhooks; this.stripe=stripe; }
+    private final BillingReceipts receipts;
+    BillingController(Billing billing,BillingWebhooks webhooks,StripeClient stripe,BillingReceipts receipts) { this.billing=billing; this.webhooks=webhooks; this.stripe=stripe; this.receipts=receipts; }
     @Bean HttpSecurityPolicy billingPublicPolicy() {
         return http->http.authorizeHttpRequests(auth->auth.requestMatchers(HttpMethod.GET,"/api/v1/billing/plans").permitAll());
     }
@@ -36,9 +37,10 @@ class BillingController {
                 .requestCache(c->c.disable()).authorizeHttpRequests(a->a.anyRequest().permitAll()).build();
     }
     @GetMapping("/api/v1/billing/plans") ResponseEntity<?> plans() {
-        return response(Map.of("sandbox",true,"notice","SANDBOX ONLY - No real charges. Use Stripe test cards only.","available",stripe.configured(),"plan","Premium - USD 10.00 / month (test)"));
+        return response(Map.of("sandbox",true,"notice","SANDBOX ONLY - No real charges. Use Stripe test cards only.","available",stripe.configured(),"plan","Premium - USD 10.00 / month (test)","plans",BillingCatalog.plans()));
     }
     @PostMapping("/api/v1/billing/checkout") ResponseEntity<?> checkout(@AuthenticationPrincipal Jwt jwt) { return response(billing.checkout(account(jwt))); }
+    @GetMapping("/api/v1/billing/checkout/status") ResponseEntity<?> paymentStatus(@AuthenticationPrincipal Jwt jwt) { return response(receipts.latest(account(jwt))); }
     @GetMapping("/api/v1/billing/subscription") ResponseEntity<?> subscription(@AuthenticationPrincipal Jwt jwt) { return response(billing.subscription(account(jwt))); }
     @PostMapping("/api/v1/billing/subscription/cancel") ResponseEntity<?> cancel(@AuthenticationPrincipal Jwt jwt) {
         billing.cancel(account(jwt)); return ResponseEntity.accepted().header("Cache-Control","no-store").body(Map.of("message","Cancellation requested. Refresh to see provider confirmation."));

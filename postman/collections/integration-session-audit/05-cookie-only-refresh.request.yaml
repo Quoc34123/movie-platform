@@ -1,0 +1,11 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/auth/refresh'
+order: 5000
+headers:
+  X-CSRF-TOKEN: '{{audit_csrf}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Cookie-only refresh succeeds with valid CSRF and session', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().tokenType).to.equal('Bearer'); pm.expect(pm.response.json()).not.to.have.property('refreshToken'); });
+      pm.collectionVariables.set('audit_access', pm.response.json().accessToken);

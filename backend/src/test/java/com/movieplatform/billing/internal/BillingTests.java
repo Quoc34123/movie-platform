@@ -30,6 +30,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @ActiveProfiles("api") @AutoConfigureMockMvc @Import(TestcontainersConfiguration.class)
 class BillingTests {
     @Autowired Billing billing;
+    @Autowired BillingReceipts receipts;
     @Autowired BillingWebhooks webhooks;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
@@ -42,6 +43,68 @@ class BillingTests {
         jdbc.update("INSERT INTO identity_accounts(id,email,password_hash,role,email_verified) VALUES (?,?,'unused','VIEWER',true)",account,account+"@example.test");
         when(stripe.configured()).thenReturn(true);
         doReturn(new StripeCheckout("cs_test_fixture","https://checkout.stripe.com/c/pay/cs_test_fixture")).when(stripe).checkout(any(),anyLong());
+        when(stripe.checkoutState("cs_test_fixture")).thenReturn(new StripeCheckoutState("open",""));
+    }
+    @Test void checkoutStatusIsPrivateAndHasNoMadeUpReceiptForANewAccount() throws Exception {
+        mvc.perform(get("/api/v1/billing/checkout/status")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/billing/checkout/status").with(jwt().jwt(j->j.subject(account.toString()))))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+            .andExpect(jsonPath("$.status").value("none"))
+            .andExpect(jsonPath("$.reference").isEmpty())
+            .andExpect(jsonPath("$.totalMinor").isEmpty());
+        verify(stripe,never()).checkout(any(),anyLong());
+    }
+    @Test void paymentReceiptUsesOnlyOwnedProviderAmountsAndNeverActivatesPremium() throws Exception {
+        billing.checkout(account);
+        when(stripe.payment("cs_test_fixture",attempt())).thenReturn(new StripePayment("complete","unpaid","usd",1000L,0L,0L,1000L));
+        assertThat(receipts.latest(account).status()).isEqualTo("pending");
+        when(stripe.payment("cs_test_fixture",attempt())).thenReturn(new StripePayment("complete","paid","vnd",271300L,0L,0L,271300L));
+        var paid=receipts.latest(account);
+        assertThat(paid.status()).isEqualTo("succeeded");
+        assertThat(paid.totalMinor()).isEqualTo(271300L);
+        assertThat(paid.currency()).isEqualTo("vnd");
+        assertThat(paid.reference()).isEqualTo("cs_test_fixture");
+        assertThat(paid.subscription().premium()).isFalse();
+        UUID stranger=UUID.randomUUID();
+        mvc.perform(get("/api/v1/billing/checkout/status?session=cs_test_fixture").with(jwt().jwt(j->j.subject(stranger.toString()))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("none"))
+            .andExpect(jsonPath("$.reference").isEmpty());
+        verify(stripe,times(2)).payment(anyString(),any());
+        when(stripe.payment("cs_test_fixture",attempt())).thenReturn(new StripePayment("expired","unpaid","usd",1000L,0L,0L,1000L));
+        assertThat(receipts.latest(account).status()).isEqualTo("expired");
+    }
+    @Test void paymentReadFailsClosedForProviderErrorsAndChangedReservation() {
+        billing.checkout(account);
+        when(stripe.payment("cs_test_fixture",attempt())).thenThrow(new BillingProblem(503));
+        assertThatThrownBy(()->receipts.latest(account)).isInstanceOfSatisfying(BillingProblem.class,e->assertThat(e.status()).isEqualTo(503));
+        doAnswer(invocation->{
+            jdbc.update("UPDATE billing_accounts SET checkout_id=? WHERE account_id=?",UUID.randomUUID(),account);
+            return new StripePayment("complete","paid","usd",1000L,0L,0L,1000L);
+        }).when(stripe).payment(eq("cs_test_fixture"),eq(attempt()));
+        assertThatThrownBy(()->receipts.latest(account)).isInstanceOfSatisfying(BillingProblem.class,e->assertThat(e.status()).isEqualTo(409));
+        assertThat(billing.subscription(account).premium()).isFalse();
+    }
+    @Test void incompleteReservationAndDeletionDoNotMakeUpACompletedPayment() {
+        billing.checkout(account);
+        jdbc.update("UPDATE billing_accounts SET checkout_session_id=NULL WHERE account_id=?",account);
+        assertThat(receipts.latest(account).status()).isEqualTo("pending");
+        verify(stripe,never()).payment(anyString(),any());
+        jdbc.update("UPDATE billing_accounts SET deletion_requested=true WHERE account_id=?",account);
+        assertThatThrownBy(()->receipts.latest(account)).isInstanceOfSatisfying(BillingProblem.class,e->assertThat(e.status()).isEqualTo(409));
+    }
+    @Test void publicCatalogDescribesOnlyTheEnforcedSandboxPolicy() throws Exception {
+        mvc.perform(get("/api/v1/billing/plans"))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+            .andExpect(jsonPath("$.sandbox").value(true))
+            .andExpect(jsonPath("$.plan").value("Premium - USD 10.00 / month (test)"))
+            .andExpect(jsonPath("$.plans.length()").value(2))
+            .andExpect(jsonPath("$.plans[0].id").value("free"))
+            .andExpect(jsonPath("$.plans[0].fullFilmPlayback").value(false))
+            .andExpect(jsonPath("$.plans[1].amountMinor").value(BillingCatalog.PREMIUM_AMOUNT))
+            .andExpect(jsonPath("$.plans[1].currency").value(BillingCatalog.CURRENCY))
+            .andExpect(jsonPath("$.plans[1].interval").value(BillingCatalog.INTERVAL))
+            .andExpect(jsonPath("$.plans[1].simultaneousStreams").value(2))
+            .andExpect(jsonPath("$.plans[1].fullFilmPlayback").value(true));
     }
     @Test void checkoutReusesDurableAttemptAndUnverifiedAccountsCannotCheckout() {
         var first=billing.checkout(account);
@@ -130,6 +193,13 @@ class BillingTests {
         when(stripe.subscription("sub_fixture")).thenReturn(remote("canceled",Instant.now().plusSeconds(1000),false));
         billing.sync("evt_terminal"); billing.checkout(account);
         assertThat(attempt()).isNotEqualTo(previous);
+    }
+    @Test void providerExpiredCheckoutBecomesFreshBeforeLocalReservationDeadline() {
+        billing.checkout(account); UUID original=attempt();
+        when(stripe.checkoutState("cs_test_fixture")).thenReturn(new StripeCheckoutState("expired",""));
+        billing.checkout(account);
+        assertThat(attempt()).isNotEqualTo(original);
+        verify(stripe,times(2)).checkout(any(),anyLong());
     }
     @Test void supersededWorkerCannotPublishAnOlderSubscriptionSnapshot() throws Exception {
         billing.checkout(account); insertEvent("evt_race");

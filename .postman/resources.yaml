@@ -1,0 +1,24 @@
+localResources:
+  collections:
+    - ../postman/collections/account-deletion
+    - ../postman/collections/activity-my-list
+    - ../postman/collections/billing-sandbox
+    - ../postman/collections/billing-sandbox-account
+    - ../postman/collections/catalog-core
+    - ../postman/collections/catalog-lists-tmdb
+    - ../postman/collections/catalog-resilience
+    - ../postman/collections/catalog-search-browse
+    - ../postman/collections/foundation
+    - ../postman/collections/free-trailers
+    - ../postman/collections/identity-auth
+    - ../postman/collections/identity-auth-outage
+    - ../postman/collections/identity-email
+    - ../postman/collections/identity-profiles
+    - ../postman/collections/media-delivery-admin
+    - ../postman/collections/media-processing-admin
+    - ../postman/collections/media-upload
+    - ../postman/collections/media-upload-admin
+    - ../postman/collections/playback-sessions
+    - ../postman/collections/watch-progress
+workspace:
+  id: ''

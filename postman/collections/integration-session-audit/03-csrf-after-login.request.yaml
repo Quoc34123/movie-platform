@@ -1,0 +1,9 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/auth/csrf'
+order: 3000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Reacquire CSRF after authentication cookie rotation', () => pm.response.to.have.status(200));
+      pm.collectionVariables.set('audit_csrf', pm.response.json().token);

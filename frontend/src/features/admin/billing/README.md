@@ -1,0 +1,13 @@
+# Subscription administration and analytics
+
+These pages are read only and sandbox-only, backed by administrator endpoints in the billing module. No provider writes, plan editing, refund or transaction export endpoints exist. Prices/features come from the existing fixed backend plan policy; the frontend never hardcodes a price or derives revenue by multiplying price and subscribers.
+
+Subscription records are current locally synchronized provider statuses, not a payment ledger. Premium eligibility follows the existing backend rule: active status, future period end, not pending deletion. Trialing is not silently treated as Premium. Counts for Free are unknown rather than inferred from the absence of billing rows. Scheduling cancellation differs from completed cancellation and from an unconfirmed request.
+
+The Transactions page presents latest retained checkout reservations, explicitly labeled as unverified checkout records. The backend does not retain transaction amounts, currencies, methods, payment status or transaction dates in this dataset. Null is never formatted as zero or Free. A provider checkout reference and reservation expiry never imply paid/failed/refunded. The drawer refreshes safe local metadata; it never reads another account's self-service receipt endpoint or requests provider secrets/redirect URLs. Customer names are primary viewing profile names supplied through an identity public reporting contract.
+
+Analytics includes exact backend daily counts for retained accounts' registration dates and current subscription aggregates. Deleting an account can restate historical registration counts. Date filters apply only to registration dates; subscriber/cancellation cards and distribution remain current snapshots. No historical revenue, subscription growth, viewing duration, popularity or retention metric is synthesized from resume positions or current flags. Charts have text values and an expandable data table for daily dates; scroll regions are keyboard focusable and charts do not require animation.
+
+Search is debounced, URL filters/cursors use server pagination and obsolete reads are aborted/ignored by the shared admin resource hook. Date forms validate ordered inclusive UTC ranges of at most 366 days and don't request each intermediate keystroke. Loading, empty, error and retry states use the design system.
+
+Tests in AdminBilling.test.tsx exercise price provenance, filters/cursor, fresh subscription details, missing payment values and analytics semantics. Browser fixtures and saved live read-only Postman checks are distinct evidence; no demonstration records are shipped in production.

@@ -1,9 +1,12 @@
-import { startTransition, useState, type FormEvent } from 'react'
+import { startTransition, useLayoutEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError, identity } from '../../services/identity'
 import styles from '../../App.module.css'
+import supportStyles from '../support/Support.module.css'
+import accountStyles from '../account/Account.module.css'
+import { Button, Input } from '../../ui'
 
-export function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
+export function DeleteAccount({ onDeleted, onDirtyChange }: { onDeleted: () => void; onDirtyChange?: (value: boolean) => void }) {
   const [expanded, setExpanded] = useState(false)
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -11,6 +14,8 @@ export function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
   const [error, setError] = useState('')
   const [signIn, setSignIn] = useState(false)
   const navigate = useNavigate()
+
+  useLayoutEffect(() => { onDirtyChange?.(!!(password || confirmation)); return () => onDirtyChange?.(false) }, [password, confirmation, onDirtyChange])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -20,6 +25,7 @@ export function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
       await identity.deleteAccount(password, confirmation)
       // BrowserRouter transitions navigation. Clear the account at the same
       // priority so Settings cannot redirect to Login before the receipt route.
+      onDirtyChange?.(false)
       startTransition(() => {
         onDeleted()
         navigate('/account-deleted', { replace: true, state: { accepted: true } })
@@ -35,21 +41,21 @@ export function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
     } finally { setPassword(''); setBusy(false) }
   }
 
-  return <section className={styles.deletion} aria-labelledby="delete-account-title">
-    <h2 id="delete-account-title">Delete account</h2>
+  return <section className={accountStyles.form} aria-labelledby="delete-account-title">
+    <h3 id="delete-account-title">Delete account</h3>
     <p>Permanently remove your account, every profile, My List and watch history. All devices lose access immediately. This cannot be undone.</p>
     <p>Closing open checkouts and canceling sandbox subscriptions happens afterward. Provider outages can delay this work. Minimal recovery records remain. Read our <Link to="/privacy">Privacy notice</Link>.</p>
-    {!expanded ? <button type="button" className={styles.danger} onClick={() => setExpanded(true)}>Delete my account…</button> :
-      <form className={styles.form} onSubmit={event => void submit(event)}>
-        <fieldset className={styles.deletionFields} disabled={busy}>
+    {!expanded ? <Button variant="danger" type="button" onClick={() => setExpanded(true)}>Delete my account…</Button> :
+      <form className={accountStyles.form} onSubmit={event => void submit(event)}>
+        <fieldset className={accountStyles.form} style={{ border: 0, padding: 0 }} disabled={busy}>
           <legend>Confirm permanent deletion</legend>
-          <label className={styles.field}>Current password<input type="password" autoComplete="current-password" required maxLength={72} value={password} onChange={event => setPassword(event.target.value)} /></label>
-          <label className={styles.field}>Type DELETE to confirm<input autoComplete="off" spellCheck={false} required pattern="DELETE" maxLength={6} value={confirmation} onChange={event => setConfirmation(event.target.value)} /></label>
-          <div className={styles.inline}><button className={styles.danger} disabled={confirmation !== 'DELETE' || !password}>{busy ? 'Deleting…' : 'Permanently delete account'}</button>
-            <button type="button" onClick={() => { setExpanded(false); setPassword(''); setConfirmation(''); setError('') }}>Keep my account</button></div>
+          <Input label="Current password" type="password" autoComplete="current-password" required maxLength={72} value={password} onChange={event => setPassword(event.target.value)} />
+          <Input label="Type DELETE to confirm" autoComplete="off" spellCheck={false} required pattern="DELETE" maxLength={6} value={confirmation} onChange={event => setConfirmation(event.target.value)} />
+          <div className={accountStyles.actions}><Button variant="danger" type="submit" disabled={confirmation !== 'DELETE' || !password}>{busy ? 'Deleting…' : 'Permanently delete account'}</Button>
+            <Button type="button" onClick={() => { setExpanded(false); setPassword(''); setConfirmation(''); setError('') }}>Keep my account</Button></div>
         </fieldset>
-        {error && <p className={styles.error} role="alert">{error}</p>}
-        {signIn && <button type="button" onClick={() => { identity.clear(); onDeleted(); navigate('/login') }}>Return to sign in</button>}
+        {error && <p className={accountStyles.error} role="alert">{error}</p>}
+        {signIn && <Button type="button" onClick={() => { identity.clear(); onDeleted(); navigate('/login') }}>Return to sign in</Button>}
         {busy && <p role="status">Submitting your deletion request…</p>}
       </form>}
   </section>
@@ -68,8 +74,8 @@ export function AccountDeleted() {
 }
 
 export function Privacy() {
-  return <main className={styles.page}><div className={styles.intro}><span className={styles.tag}>PRIVACY</span><h1>Your data</h1><p>How this portfolio demo uses account information. Updated December 11, 2026.</p></div>
-    <article className={styles.card}>
+  return <main tabIndex={-1} className={supportStyles.page}><div className={supportStyles.hero}><span className={supportStyles.eyebrow}>PRIVACY IMPLEMENTATION NOTICE</span><h1>Your data</h1><p>How this portfolio demo uses account information. Updated December 11, 2026.</p></div>
+    <article className={supportStyles.document}><p><strong>Draft / not approved as a commercial Privacy Policy.</strong> This notice describes the current demo implementation. Approved legal content and a dedicated privacy contact have not been supplied.</p>
       <h2>What we store</h2>
       <p>Your email, password hash, verification state and profile names support sign-in and profiles. We store session identifiers, hashed refresh and email tokens, and temporarily encrypted email delivery tokens. My List and playback progress are linked to your profiles.</p>
       <h2>Services and operations</h2>
@@ -81,7 +87,7 @@ export function Privacy() {
       <h2>What can remain</h2>
       <p>Minimal UUID deletion receipts, job routing records, checkout/subscription/event identifiers and cancellation status remain for recovery and deduplication. Provider customer, invoice and sandbox payment records are not erased by this workflow. Providers apply their own retention policies.</p>
       <p>Operational logs, delivered email and backups can retain earlier information. Automated retention deadlines and backup erasure are not implemented. This demo makes no promise of immediate removal from every system. Admin account removal is managed by the deployment operator because shared content needs separate handling.</p>
-      <h2>Questions</h2>
+      <h2>Cookies and browser storage</h2><p>Read the <Link to="/cookies">Cookies &amp; browser storage notice</Link> for session security cookies, search history and playback preferences.</p><h2>Questions</h2>
       <p>Contact the operator of the deployment you are using for pending cleanup or data questions. This portfolio repository does not currently provide a dedicated privacy contact address.</p>
     </article></main>
 }

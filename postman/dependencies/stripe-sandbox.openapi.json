@@ -67,7 +67,15 @@
                   "id": "cs_test_fixture",
                   "object": "checkout.session",
                   "livemode": false,
-                  "url": "https://checkout.stripe.com/c/pay/cs_test_fixture"
+                  "url": "https://checkout.stripe.com/c/pay/cs_test_fixture",
+                  "payment_status": "unpaid",
+                  "currency": "usd",
+                  "amount_subtotal": 1000,
+                  "amount_total": 1000,
+                  "total_details": {
+                    "amount_discount": 0,
+                    "amount_tax": 0
+                  }
                 }
               }
             }

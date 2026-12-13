@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/billing/analytics?from=2026-12-13&to=2026-01-01'
+order: 7000
+headers:
+  Authorization: 'Bearer {{admin_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Invalid date range is rejected', () => pm.response.to.have.status(400));

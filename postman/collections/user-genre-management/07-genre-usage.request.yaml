@@ -1,0 +1,19 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/genres/{{directory_genre_id}}/usage'
+order: 7000
+headers:
+  Authorization: 'Bearer {{admin_access}}'
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.collectionVariables.get('directory_genre_id')) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('Exact genre dependency count is available without caching', () => {
+        pm.response.to.have.status(200);
+        const genre = pm.response.json();
+        pm.expect(genre.id).to.equal(pm.collectionVariables.get('directory_genre_id'));
+        pm.expect(genre.associatedContentCount).to.be.a('number').and.at.least(0);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');
+      });

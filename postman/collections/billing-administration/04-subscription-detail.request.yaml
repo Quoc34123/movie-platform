@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/billing/subscriptions/{{billing_subscription_account}}'
+order: 4000
+headers:
+  Authorization: 'Bearer {{admin_access}}'
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.collectionVariables.get('billing_subscription_account')) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('Subscription detail is fresh private metadata', () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); pm.expect(pm.response.json().accountId).to.equal(pm.collectionVariables.get('billing_subscription_account')); });

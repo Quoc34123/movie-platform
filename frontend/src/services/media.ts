@@ -1,8 +1,10 @@
 export type MediaKind = 'FULL' | 'TRAILER'
 export type MediaAsset = {
   id: string; movieId: string; state: string; bytes: number; contentType: string
-  expiresAt: string; createdAt: string; kind?: MediaKind
+  expiresAt: string; createdAt: string; kind?: MediaKind; fileName?: string | null; uploadedAt?: string | null
 }
+export type MediaQuery = { limit?: number; before?: string; q?: string; kind?: string; state?: string; movieId?: string }
+export type MediaPage = { items: MediaAsset[]; nextCursor: string | null }
 export type UploadGrant = { asset: MediaAsset; uploadUrl: string; headers: Record<string, string> }
 export type MediaPreviewGrant = { manifestUrl: string; expiresAt: string }
 export const MAX_SOURCE_BYTES = 1_073_741_824

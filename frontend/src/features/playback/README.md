@@ -1,0 +1,19 @@
+# Screening room and HLS controls
+
+WatchPage retains the existing server-authorized FULL/TRAILER session flow, profile selection, renewal, serialized close/start ordering and progress recorder. The screening-room layout removes public navigation and surrounds the video with only title/profile and account recovery links. FULL playback restores the server position and saves on the existing ten-second interval, pause, seek and completion; visibility/pagehide add best-effort checkpoints. TRAILER sessions do not read/write full-film progress.
+
+MediaPlayer still validates short-lived same-origin HLS grant paths, uses native HLS when available and dynamically imports the installed hls.js otherwise. Expiry stops media requests. Renewing only the expiry does not recreate the engine or reset currentTime. Fatal media errors return WatchPage to an explicit fresh-session start; preview callers retain their explicit grant-renewal flow. Playback authorization errors expose safe account/subscription recovery links rather than provider details.
+
+PlayerControls implements actual HTMLVideoElement play/pause, seek, disjoint buffered ranges, current/duration time, mute/volume, ±10 second skips, playback rate, fullscreen and conditional Picture-in-Picture. Quality comes only from hls.js levels; audio and subtitles come from the active engine/native track lists. Native HLS quality is browser-managed and manual selection stays disabled. Missing audio/subtitle alternatives are disabled with explanations. No fabricated quality/language/episode choices are shown.
+
+Controls hide after three seconds of playback inactivity. Pointer movement, pauses, buffering and settings reveal them; keyboard focus protects active controls. Hidden controls are inert, not invisible tab stops. Scoped shortcuts: Space/K play, J/L ±10s, arrows ±5s/volume, M mute, F fullscreen, I PiP, Home/End seek. Form controls retain their native keyboard behavior. Double-clicking the video surface toggles fullscreen without two accidental play/pause actions. Settings use labelled native selects, Escape closes settings, and touch targets remain at least 44px. CSS motion durations use shared reduced-motion tokens. Automatically positioned WebVTT cues move above the visible overlay and are restored when it hides; authored cue placement is preserved.
+
+The current catalog has no episodes or successor links, so episode selection, next-episode actions and autoplay countdown are explicitly unavailable. No DASH adapter is needed: the actual architecture serves HLS. PiP/fullscreen depend on browser permissions; rejected requests report a status message. Mobile OS volume limitations remain controlled by the browser/device.
+
+## Verification
+
+Run `npm --prefix frontend test -- src/features/playback src/features/media/MediaPreview.test.tsx --maxWorkers=1`, lint and production build.
+
+For actual HLS browser playback, run `frontend/tests/prepare-player-fixture.ps1` from PowerShell with the local worker running, then `node frontend/tests/player.mjs` with Vite on port 5173. The helper uses the worker's existing ffmpeg to create isolated synthetic colour bars/sine audio at 540p and 270p in `.artifacts/player-hls`; it never uploads to the application's media store. The browser script adds an actual WebVTT rendition, intercepts only test API/media requests and exercises the real hls.js/MSE engine. It forces the fallback in the test only because recent Edge versions also support native HLS; production keeps native detection. Native HLS, renewal and expiry are additionally covered by the existing engine tests. Test fixtures are not production assets or simulated player state.
+
+Browser screenshots are written to `.artifacts/player`. The test disables GPU acceleration for reliable capture of real decoded video in this Windows headless environment. PiP support is conditional; a headless window may reject entry even when the API exists.

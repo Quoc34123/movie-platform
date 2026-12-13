@@ -1,0 +1,15 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/media/assets?kind=TRAILER&state=ready&q=does-not-exist-media-fixture'
+order: 5000
+headers:
+  Authorization: 'Bearer {{media_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Search and filters return a valid page', () => {
+        pm.response.to.have.status(200);
+        const body = pm.response.json();
+        pm.expect(body.items).to.be.an('array');
+        for (const item of body.items) { pm.expect(item.kind).to.equal('TRAILER'); pm.expect(item.state).to.equal('ready'); }
+      });

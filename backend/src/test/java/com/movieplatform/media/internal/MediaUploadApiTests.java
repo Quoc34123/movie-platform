@@ -76,6 +76,43 @@ class MediaUploadApiTests {
                 .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.detail").value("The service is temporarily unavailable."));
     }
 
+    @Test void libraryRequiresAdminValidatesFiltersAndReturnsOnlyPrivateMetadata() throws Exception {
+        mvc.perform(get("/api/v1/admin/media/assets")).andExpect(status().isUnauthorized())
+                .andExpect(header().string("Cache-Control","no-store"));
+        mvc.perform(get("/api/v1/admin/media/assets").header("Authorization","Bearer "+viewer)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/media/uploads").with(csrf()).header("Authorization","Bearer "+admin)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("movieId",movie,"bytes",4,"contentType","video/mp4","fileName","\u6620\u753b \uD83C\uDFAC.mp4"))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.asset.fileName").value("\u6620\u753b \uD83C\uDFAC.mp4"))
+                .andReturn();
+        clearInvocations(objects);
+        mvc.perform(get("/api/v1/admin/media/assets").param("movieId",movie.toString()).param("q"," \u6620\u753b ").header("Authorization","Bearer "+admin))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].fileName").value("\u6620\u753b \uD83C\uDFAC.mp4"))
+                .andExpect(jsonPath("$.items[0].objectKey").doesNotExist()).andExpect(jsonPath("$.items[0].uploadUrl").doesNotExist())
+                .andExpect(jsonPath("$.items[0].manifest").doesNotExist()).andExpect(jsonPath("$.items[0].token").doesNotExist())
+                .andExpect(jsonPath("$.nextCursor").isEmpty());
+        verifyNoInteractions(objects);
+        for(var entry: Map.of("limit","51","before","invalid","movieId","invalid","kind","IMAGE","state","unknown","q","a".repeat(101)).entrySet())
+            mvc.perform(get("/api/v1/admin/media/assets").param(entry.getKey(),entry.getValue()).header("Authorization","Bearer "+admin))
+                    .andExpect(status().isBadRequest()).andExpect(header().string("Cache-Control","no-store"));
+        mvc.perform(get("/api/v1/admin/media/assets").param("before",UUID.randomUUID().toString()).header("Authorization","Bearer "+admin))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void libraryDefaultAndCursorPagesAreBounded() throws Exception {
+        for(int n=0;n<21;n++) jdbc.update("INSERT INTO media_assets(id,movie_id,created_by,expected_bytes,content_type,object_key) VALUES (?,?,?,4,'video/mp4',?)",
+                UUID.randomUUID(),movie,UUID.randomUUID(),"fixture/"+UUID.randomUUID());
+        var response=mvc.perform(get("/api/v1/admin/media/assets").param("movieId",movie.toString()).header("Authorization","Bearer "+admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(20))
+                .andReturn().getResponse().getContentAsString();
+        String cursor=json.readTree(response).get("nextCursor").asText();
+        mvc.perform(get("/api/v1/admin/media/assets").param("movieId",movie.toString()).param("before",cursor).header("Authorization","Bearer "+admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.nextCursor").isEmpty());
+        mvc.perform(get("/api/v1/admin/media/assets").param("movieId",movie.toString()).param("limit","50").header("Authorization","Bearer "+admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(21)).andExpect(jsonPath("$.nextCursor").isEmpty());
+        verify(objects,never()).head(anyString());
+    }
+
     private String input() throws Exception { return json.writeValueAsString(Map.of("movieId", movie, "bytes", 4, "contentType", "video/mp4")); }
     private String account(String role) throws Exception {
         UUID id = UUID.randomUUID(); String email = id + "@example.com";

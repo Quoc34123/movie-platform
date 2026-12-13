@@ -16,12 +16,13 @@ Current priority (2026-12-11, explicit user instruction): defer further Catalog
 performance tuning and finish functional product acceptance. Existing failed
 measurements remain recorded; deferral does not satisfy Phase 07 targets.
 
-Local Phase 05/06 acceptance update (2026-12-12): the user confirmed no Stripe
-sandbox credentials and requested local completion first. The [new acceptance
+Local Phase 05/06 acceptance update (2026-12-12): the [acceptance
 record](architecture/phase-05-06-local-verification.md) covers actual Admin uploads,
 FFmpeg outputs, browser playback/renewal/progress/deletion and saved API assertions.
-Real Stripe hosted checkout, provider-delivered events and actual provider cleanup
-remain external gates; simulation never satisfies those requirements.
+The later [real Stripe test-mode check](architecture/billing-sandbox-verification.md)
+confirmed hosted checkout, provider-delivered events, Premium projection and
+period-end cancellation. Remaining provider scenarios and actual provider cleanup
+keep Phase 05 open; simulation never satisfies those requirements.
 
 ## Phase 01 — Research and system design
 
@@ -72,10 +73,10 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 - [x] Non-root FFmpeg worker with time/memory bounds, adaptive HLS through 1080p, cleanup/idempotent retries; ready/playable publication in one transaction. See [HLS verification and operating limits](architecture/media-hls-verification.md).
 - [x] Local private delivery: Admin preview playlists/segments require authorization before every cache hit; originals have no delivery route and anonymous direct origin is denied. Two-API/MinIO/Nginx outage and warm-cache evidence: [verification record](architecture/media-private-delivery-verification.md). Viewer entitlement grants remain Phase 06; Cloudflare/R2 deployment remains Phase 08.
 - [ ] Sandbox hosted checkout, conspicuous test banner, signed webhook, durable event/job deduplication, subscriptions and cancel-at-period-end.
-  - Local implementation and acceptance complete: Pricing/Subscription UI, test-only Stripe client, signed inbox/jobs, deduplicated replay, fenced membership, period-end cancellation and account-deletion closure. The real worker's HTTP calls and stored results passed against the local stand-in. Actual Stripe sandbox credentials/hosted checkout/event delivery remain unverified; see [local acceptance](architecture/phase-05-06-local-verification.md) and [Billing evidence](architecture/billing-sandbox-verification.md). Keep this item open until real-provider evidence exists.
+  - Local implementation and acceptance complete: Pricing/Subscription UI, test-only Stripe client, signed inbox/jobs, deduplicated replay, fenced membership, period-end cancellation and account-deletion closure. Real Stripe test-mode hosted checkout, signed event delivery, Premium projection and period-end cancellation now have [provider evidence](architecture/billing-sandbox-verification.md). Failed payment, duplicate/out-of-order real delivery, test-clock expiry and actual provider cleanup remain open.
 - [x] Admin Upload, Pricing and Subscription UI implemented. Admin upload/recovery, asset lookup and expiring private HLS preview: [verification record](architecture/media-admin-upload-verification.md).
-- [ ] Browser acceptance for upload through ready HLS preview and real sandbox checkout/cancellation.
-  - **Upload acceptance passed locally:** separate FULL/TRAILER MP4s uploaded through Admin studio, actual non-root FFmpeg worker processing, reload/asset recovery and decoded private previews. Invalid state/expired upload/forged webhook/cancellation backend evidence remains in the linked records. Only the actual Stripe hosted checkout/cancellation part keeps this combined item open; see [current evidence](architecture/phase-05-06-local-verification.md).
+- [x] Browser acceptance for upload through ready HLS preview and real sandbox checkout/cancellation.
+  - Separate FULL/TRAILER MP4s were uploaded through Admin studio, processed by the actual non-root FFmpeg worker, recovered after reload and decoded in private previews. Actual Stripe hosted test checkout and cancellation also passed; remaining provider scenarios in [Billing evidence](architecture/billing-sandbox-verification.md) keep overall Phase 05 acceptance open.
 
 ## Phase 06 — Playback and activity
 

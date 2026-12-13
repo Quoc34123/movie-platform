@@ -1,0 +1,12 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/profiles/{{activity_first}}/watch-history'
+order: 6000
+headers:
+  Authorization: 'Bearer {{activity_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected status 200', () => pm.response.to.have.status(200));
+      pm.test('Private response', () => pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store'));
+      pm.test('Fresh profile page is empty', () => pm.expect(pm.response.json().items).to.eql([]));

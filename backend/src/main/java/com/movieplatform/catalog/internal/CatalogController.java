@@ -48,6 +48,11 @@ class CatalogController {
         return ResponseEntity.ok().header("Cache-Control", "no-store").body(store.genres(limit, after));
     }
 
+    @GetMapping("/api/v1/admin/genres/{id}/usage")
+    ResponseEntity<AdminGenreUsage> genreUsage(@PathVariable UUID id) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(store.genreUsage(id));
+    }
+
     @PostMapping("/api/v1/admin/genres")
     ResponseEntity<CatalogGenre> createGenre(@RequestBody GenreInput input) {
         CatalogGenre genre = store.createGenre(input);

@@ -13,3 +13,7 @@
 .preview { border-top: 1px solid #ffffff30; margin-top: 28px; padding-top: 20px; }
 .preview video { width: 100%; background: #080a0c; border-radius: 6px; max-height: 540px; }
 @media (max-width: 760px) { .columns { grid-template-columns: 1fr; } }
+.columns p, .asset p { color: var(--text-secondary); }
+.fields button, .actions button { background: var(--surface-elevated); border-color: #52525b; border-radius: 8px; color: var(--text); }
+.notice, .asset code { color: #d4d4d8; }
+.preview { border-color: var(--border); }

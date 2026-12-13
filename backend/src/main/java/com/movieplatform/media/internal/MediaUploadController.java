@@ -22,6 +22,14 @@ class MediaUploadController {
                 .header("Cache-Control", "no-store").body(grant);
     }
 
+    @GetMapping("/api/v1/admin/media/assets")
+    ResponseEntity<MediaAssetPage> list(@RequestParam(defaultValue="20") int limit,
+            @RequestParam(required=false) UUID before, @RequestParam(required=false) String kind,
+            @RequestParam(required=false) String state, @RequestParam(required=false) UUID movieId,
+            @RequestParam(required=false) String q) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(uploads.list(limit,before,kind,state,movieId,q));
+    }
+
     @GetMapping("/api/v1/admin/media/assets/{id}")
     ResponseEntity<MediaAsset> asset(@PathVariable UUID id) {
         return ResponseEntity.ok().header("Cache-Control", "no-store").body(uploads.asset(id));

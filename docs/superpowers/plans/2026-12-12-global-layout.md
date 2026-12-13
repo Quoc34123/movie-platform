@@ -1,0 +1,9 @@
+# Global application layout
+
+PublicLayout owns sticky cinematic navigation, genre disclosure populated from the catalog API, account disclosure, global search dialog, mobile drawer/bottom navigation and the shared footer. AuthLayout provides reduced chrome for identity flows. PlayerLayout avoids full navigation/footer around video. AdminLayout gates child rendering by the existing account role and provides administration navigation; backend authorization remains authoritative.
+
+App's existing BrowserRouter and business route elements are retained. New aliases `/movies` and `/genres` reuse existing catalog filtering. Missing TV/notification APIs are explicitly described in real destination pages; no content or unread counts are fabricated. Help/FAQ, demonstration terms, social configuration status, admin landing and 404 destinations make layout links functional. Production legal terms and official social accounts require owner configuration.
+
+Verification: lint, TypeScript/build, existing App tests, new layout tests, and `node frontend/tests/layout.mjs` from the frontend directory. Browser checks mock read-only catalog/auth boundaries to isolate navigation; real backend/payment behavior is not claimed by them. Screenshots are retained in `.artifacts/layout`.
+
+Results: ten layout/App tests passed; lint and production build passed after correcting React 19 input ref types and a test query option. Browser checks passed for sticky/scroll background, search route submission, TV and terms destinations, mobile drawer closure, mobile search/Escape, and no overflow at 1024/820/768/390px. Desktop/mobile screenshots were inspected. Admin content is held behind session restoration and role checks. Existing video chunk-size warning remains. Footer social destination explains that official accounts are not configured and links to the actual project repository; no social handles were invented.

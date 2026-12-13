@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { identity, type Account } from '../../services/identity'
 import { uploadSource, validateSource, UUID_PATTERN, type MediaAsset, type MediaPreviewGrant } from '../../services/media'
 import { MediaPreview } from './MediaPreview'
@@ -18,6 +18,9 @@ const states: Record<string, string> = {
 }
 
 function UploadWorkspace() {
+  const [params] = useSearchParams()
+  const moviePrefill = UUID_PATTERN.test(params.get('movieId') || '') ? params.get('movieId')! : ''
+  const kindPrefill = params.get('kind') === 'TRAILER' ? 'TRAILER' : 'FULL'
   const [asset, setAsset] = useState<MediaAsset | null>(null)
   const [preview, setPreview] = useState<MediaPreviewGrant | null>(null)
   const [busy, setBusy] = useState('')
@@ -95,8 +98,8 @@ function UploadWorkspace() {
     <div className={media.columns}><section className={styles.card} aria-labelledby="new-upload"><h2 id="new-upload">New source</h2>
       <p>MP4 only · Up to 1 GiB · Upload grant lasts ten minutes.</p>
       <form onSubmit={event => void upload(event)}><fieldset disabled={!!busy} className={media.fields}>
-        <label className={styles.field}>Movie ID<input required name="movieId" placeholder="Existing movie UUID" /></label>
-        <label className={styles.field}>Source type<select name="kind" defaultValue="FULL"><option value="FULL">Full film (Premium)</option><option value="TRAILER">Trailer (Free)</option></select></label>
+        <label className={styles.field}>Movie ID<input defaultValue={moviePrefill} required name="movieId" placeholder="Existing movie UUID" /></label>
+        <label className={styles.field}>Source type<select name="kind" defaultValue={kindPrefill}><option value="FULL">Full film (Premium)</option><option value="TRAILER">Trailer (Free)</option></select></label>
         <label className={styles.field}>MP4 source<input required name="source" type="file" accept="video/mp4,.mp4" /></label>
         <p>Use only content you have permission to host. For a trailer, upload a separate clip; do not select the full film. Source type cannot be changed after creating the upload. Processing does not publish a draft movie.</p>
         <button className={styles.primary} type="submit">Upload source</button>
@@ -107,7 +110,7 @@ function UploadWorkspace() {
         <fieldset disabled={!!busy} className={media.fields}><label className={styles.field}>Asset ID<input name="assetId" required placeholder="Asset UUID" /></label><button type="submit">Load asset</button></fieldset>
       </form>
     </section></div>
-    {busy && <p className={media.notice} role="status">{busy}</p>}
+    {busy && <div className={media.notice} role="status"><p>{busy}</p><progress aria-label={busy.startsWith('Uploading') ? 'Source upload in progress' : 'Upload operation in progress'} /><p>Source creation, transfer and server confirmation are separate steps. Transfer percentage is not available through this transport; processing continues after confirmation.</p></div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
     {asset && <section className={`${styles.card} ${media.asset}`} aria-labelledby="asset-state">
       <h2 id="asset-state">{states[asset.state] ?? 'Unknown asset state'}</h2>

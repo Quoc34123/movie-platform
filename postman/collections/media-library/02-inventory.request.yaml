@@ -1,0 +1,23 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/media/assets?limit=1'
+order: 2000
+headers:
+  Authorization: 'Bearer {{media_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Administrator can read private metadata', () => pm.response.to.have.status(200));
+      pm.test('Inventory is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));
+      pm.test('Bounded page, no credentials or delivery URLs', () => {
+        const body = pm.response.json();
+        pm.expect(body.items).to.be.an('array');
+        pm.expect(body.items.length).to.be.at.most(1);
+        for (const item of body.items) {
+          pm.expect(item.id).to.be.a('string');
+          pm.expect(item).not.to.have.property('objectKey');
+          pm.expect(item).not.to.have.property('uploadUrl');
+          pm.expect(item).not.to.have.property('manifestUrl');
+          pm.expect(item).not.to.have.property('headers');
+        }
+      });
