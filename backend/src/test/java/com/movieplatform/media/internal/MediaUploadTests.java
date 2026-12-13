@@ -185,6 +185,41 @@ class MediaUploadTests {
         }
     }
 
+    @Test void libraryPaginatesFiltersAndNeverCallsStorage() {
+        var a = uploads.create(admin, new UploadInput(movie, 4L, "video/mp4", "FULL", "Episode_100%.mp4")).asset();
+        var b = uploads.create(admin, new UploadInput(movie, 4L, "video/mp4", "TRAILER", "Trailer.mp4")).asset();
+        jdbc.update("UPDATE media_assets SET created_at='2026-01-01T00:00:00Z'");
+        clearInvocations(objects);
+        var first = uploads.list(1, null, null, null, movie, null);
+        var second = uploads.list(1, first.nextCursor(), null, null, movie, null);
+        assertThat(first.items()).hasSize(1);
+        assertThat(second.items()).hasSize(1);
+        assertThat(second.nextCursor()).isNull();
+        assertThat(first.items().getFirst().id()).isNotEqualTo(second.items().getFirst().id());
+        assertThat(uploads.list(20,null,"TRAILER","pending_upload",movie,null).items()).extracting(MediaAsset::id).containsExactly(b.id());
+        assertThat(uploads.list(20,null,null,null,movie,"  100%  ").items()).extracting(MediaAsset::id).containsExactly(a.id());
+        assertThat(uploads.list(20,null,null,null,movie,a.id().toString().substring(0,12)).items()).hasSize(1);
+        assertThat(uploads.list(20,null,null,null,movie,"missing").items()).isEmpty();
+        verifyNoInteractions(objects);
+        for(int limit : new int[]{0,51}) assertProblem(400,()->uploads.list(limit,null,null,null,null,null));
+        assertProblem(400,()->uploads.list(20,UUID.randomUUID(),null,null,null,null));
+        assertProblem(400,()->uploads.list(20,null,"IMAGE",null,null,null));
+        assertProblem(400,()->uploads.list(20,null,null,"invalid",null,null));
+        assertProblem(400,()->uploads.list(20,null,null,null,null,"x".repeat(101)));
+    }
+
+    @Test void originalNamesAreOptionalValidatedAndNeverUsedAsKeys() {
+        var legacy = create().asset();
+        assertThat(legacy.fileName()).isNull();
+        assertThat(legacy.uploadedAt()).isNull();
+        var named = uploads.create(admin,new UploadInput(movie,4L,"video/mp4","FULL","\uD83C\uDFAC".repeat(255))).asset();
+        assertThat(named.fileName()).isEqualTo("\uD83C\uDFAC".repeat(255));
+        assertThat(key(named.id())).isEqualTo("originals/"+movie+"/"+named.id()+".mp4");
+        assertThat(uploads.complete(named.id()).uploadedAt()).isNotNull();
+        for(String name : List.of(" ","a/b.mp4","a\\b.mp4","bad\n.mp4","x".repeat(256),String.valueOf((char)0xD800)))
+            assertProblem(400,()->uploads.create(admin,new UploadInput(movie,4L,"video/mp4","FULL",name)));
+    }
+
     private UploadGrant create() { return uploads.create(admin, new UploadInput(movie, 4L, "video/mp4")); }
     private String key(UUID id) { return jdbc.queryForObject("SELECT object_key FROM media_assets WHERE id=?", String.class, id); }
     private void assertProblem(int status, Runnable action) {

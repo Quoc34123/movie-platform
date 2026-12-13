@@ -1,0 +1,45 @@
+import { chromium } from '@playwright/test'
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+
+const browser = await chromium.launch({ channel: 'msedge', headless: true })
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+  const errors = []; page.on('pageerror', error => errors.push(error.message))
+  await page.goto(process.env.DESIGN_SYSTEM_URL || 'http://localhost:5173/dev/design-system')
+  await page.getByRole('heading', { name: 'Cinematic foundations.' }).waitFor()
+  const trigger = page.getByRole('button', { name: 'Open dialog', exact: true })
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'Create a viewing profile' })
+  await dialog.waitFor()
+  await page.keyboard.press('Shift+Tab')
+  assert(await dialog.evaluate(node => node.contains(document.activeElement)), 'Focus stays inside native modal')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  assert(await trigger.evaluate(node => node === document.activeElement), 'Modal restores trigger focus')
+  await page.getByRole('button', { name: 'Open drawer' }).click()
+  await page.getByRole('dialog', { name: 'Viewing preferences' }).waitFor()
+  await page.keyboard.press('Escape')
+  const menu = page.getByRole('button', { name: 'Movie actions' }); await menu.focus()
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('End')
+  assert.equal(await page.locator(':focus').textContent(), 'Copy page address')
+  await page.keyboard.press('Escape')
+  assert(await menu.evaluate(node => node === document.activeElement))
+  const info = page.getByRole('button', { name: 'About profiles' }); await info.focus()
+  await page.getByRole('tooltip').waitFor({ state: 'visible' })
+  await page.keyboard.press('Escape')
+  await page.getByRole('tooltip').waitFor({ state: 'hidden' })
+  await page.getByRole('button', { name: 'Show toast' }).click()
+  await page.getByRole('button', { name: 'Dismiss Action completed' }).click()
+  await mkdir('../.artifacts/design-system', { recursive: true })
+  await page.screenshot({ path: '../.artifacts/design-system/desktop.png', fullPage: true })
+  for (const width of [768, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `No horizontal overflow at ${width}px`)
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await page.locator('[role="status"] svg').first().evaluate(node => getComputedStyle(node).animationName), 'none')
+  await page.screenshot({ path: '../.artifacts/design-system/mobile.png', fullPage: true })
+  assert.deepEqual(errors, [])
+  console.log('Design system browser checks passed: modal focus/Escape/return, drawer, menu, tooltip, toast, responsive widths and reduced motion.')
+} finally { await browser.close() }

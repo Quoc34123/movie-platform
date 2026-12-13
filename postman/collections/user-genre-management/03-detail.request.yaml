@@ -1,0 +1,18 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/users/{{directory_user_id}}'
+order: 3000
+headers:
+  Authorization: 'Bearer {{admin_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Safe identity details and bounded audit', () => {
+        pm.response.to.have.status(200);
+        const user = pm.response.json();
+        pm.expect(user.id).to.equal(pm.collectionVariables.get('directory_user_id'));
+        pm.expect(user.profiles).to.be.an('array');
+        pm.expect(user.recentActivity.length).to.be.at.most(10);
+        pm.expect(Object.keys(user).sort()).to.deep.equal(['id','email','role','emailVerified','createdAt','name','profiles','recentActivity'].sort());
+        pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');
+      });

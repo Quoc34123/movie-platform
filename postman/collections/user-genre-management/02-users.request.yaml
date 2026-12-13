@@ -1,0 +1,19 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/users?limit=1'
+order: 2000
+headers:
+  Authorization: 'Bearer {{admin_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Administrator reads bounded private directory', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');
+        const body = pm.response.json();
+        pm.expect(body.items.length).to.be.at.most(1);
+        for (const user of body.items) {
+          pm.expect(Object.keys(user).sort()).to.deep.equal(['id','email','role','emailVerified','createdAt','name'].sort());
+          pm.collectionVariables.set('directory_user_id', user.id);
+        }
+      });

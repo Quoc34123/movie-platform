@@ -16,3 +16,10 @@
 .save { margin-top: 24px; padding-top: 12px; border-top: 1px solid #ffffff28; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
 @media (max-width: 520px) { .profile { align-items: flex-start; flex-direction: column; gap: 10px; }.page h1 { font-size: 40px; } }
+.page h1 { font-family: Inter, system-ui, sans-serif; font-weight: 800; letter-spacing: -.04em; }
+.page p, .movie span { color: var(--text-secondary); }
+.tag, .page a, .save > a { color: #f87179; }
+.movie { background: var(--surface); border-color: var(--border); border-radius: 12px; }
+.movie a { color: var(--text); }
+.profile select { background: var(--surface-elevated); color: var(--text); border-color: #52525b; border-radius: 8px; }
+.page button, .save button { background: var(--accent); color: white; border-radius: 8px; }

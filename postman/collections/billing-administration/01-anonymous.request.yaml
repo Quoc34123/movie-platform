@@ -1,0 +1,8 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/billing/plans'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Administrator billing requires authentication', () => pm.response.to.have.status(401));

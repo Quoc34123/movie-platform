@@ -68,15 +68,34 @@ class WatchProgressStore {
                         && rs.getObject("session_id",UUID.class).equals(input.sessionId()) && rs.getObject("write_epoch",UUID.class).equals(input.writeEpoch()),profile,movie);
         if(binding.isEmpty() || !binding.getFirst()) throw new WatchProgressProblem(409);
         jdbc.update("""
-            UPDATE activity_watch_progress SET position_seconds=?,duration_seconds=?,completed=?,last_sequence=?,updated_at=clock_timestamp()
+            UPDATE activity_watch_progress SET position_seconds=?,duration_seconds=?,completed=?,last_sequence=?,updated_at=clock_timestamp(),continue_hidden=false
             WHERE profile_id=? AND movie_id=? AND write_epoch=? AND last_sequence<?
             """,input.positionSeconds(),input.durationSeconds(),input.positionSeconds()>=input.durationSeconds()*0.95,sequence,profile,movie,input.writeEpoch(),sequence);
     }
     ContinuePage page(UUID account,UUID profile,int limit,String before) {
+        return page(account,profile,limit,before,false);
+    }
+    ContinuePage history(UUID account,UUID profile,int limit,String before) {
+        return page(account,profile,limit,before,true);
+    }
+    void hide(UUID account,UUID profile,UUID movie) {
+        profiles.lockOwned(account,profile);
+        jdbc.update("UPDATE activity_watch_progress SET continue_hidden=true WHERE profile_id=? AND movie_id=?",profile,movie);
+    }
+    void removeHistory(UUID account,UUID profile,UUID movie) {
+        profiles.lockOwned(account,profile);
+        jdbc.update("DELETE FROM activity_watch_progress WHERE profile_id=? AND movie_id=?",profile,movie);
+    }
+    void clearHistory(UUID account,UUID profile) {
+        profiles.lockOwned(account,profile);
+        jdbc.update("DELETE FROM activity_watch_progress WHERE profile_id=?",profile);
+    }
+    private ContinuePage page(UUID account,UUID profile,int limit,String before,boolean history) {
         profiles.lockOwned(account,profile);
         if(limit<1 || limit>50) throw new WatchProgressProblem(400);
         var cursor=decode(before);
-        String base="SELECT * FROM activity_watch_progress WHERE profile_id=? AND NOT completed AND position_seconds>0";
+        String base="SELECT * FROM activity_watch_progress WHERE profile_id=? AND position_seconds>0"
+                +(history?"":" AND NOT completed AND NOT continue_hidden");
         List<WatchProgress> rows=cursor==null
                 ?jdbc.query(base+" ORDER BY updated_at DESC,movie_id DESC LIMIT ?",WatchProgressStore::row,profile,limit+1)
                 :jdbc.query(base+" AND (updated_at,movie_id)<(?,?) ORDER BY updated_at DESC,movie_id DESC LIMIT ?",WatchProgressStore::row,profile,Timestamp.from(cursor.at()),cursor.movie(),limit+1);

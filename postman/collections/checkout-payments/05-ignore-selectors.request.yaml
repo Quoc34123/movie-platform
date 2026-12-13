@@ -1,0 +1,15 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/billing/checkout/status?session=cs_test_forged&status=paid&accountId=forged'
+order: 5000
+headers:
+  Authorization: 'Bearer {{activity_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Caller URL parameters never select another checkout or grant payment success', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().status).to.equal('none');
+        pm.expect(pm.response.json().reference).to.equal(null);
+        pm.expect(pm.response.json().subscription.premium).to.equal(false);
+      });

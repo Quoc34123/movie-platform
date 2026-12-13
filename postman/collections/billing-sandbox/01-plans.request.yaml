@@ -11,3 +11,16 @@ scripts:
         pm.expect(pm.response.json().notice).to.include('SANDBOX ONLY');
         pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
       });
+      pm.test('Structured plans match the enforced monthly sandbox policy', () => {
+        const plans = pm.response.json().plans;
+        pm.expect(plans.map(p => p.id)).to.deep.equal(['free', 'premium']);
+        pm.expect(plans[0].amountMinor).to.equal(0);
+        pm.expect(plans[0].fullFilmPlayback).to.equal(false);
+        pm.expect(plans[1].amountMinor).to.equal(1000);
+        pm.expect(plans[1].currency).to.equal('usd');
+        pm.expect(plans[1].interval).to.equal('month');
+        pm.expect(plans[1].simultaneousStreams).to.equal(2);
+        pm.expect(plans[1].fullFilmPlayback).to.equal(true);
+        pm.expect(plans[1].quality).to.equal('Available source quality');
+        pm.expect(plans.every(p => !p.recommended)).to.equal(true);
+      });

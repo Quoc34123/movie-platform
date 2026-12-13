@@ -1,0 +1,16 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/billing/checkouts?limit=1'
+order: 5000
+headers:
+  Authorization: 'Bearer {{admin_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Checkout records are never fabricated payments', () => {
+        pm.response.to.have.status(200); const body = pm.response.json(); pm.expect(body.items.length).to.be.at.most(1);
+        for (const item of body.items) {
+          for (const field of ['amountMinor','currency','paymentMethod','paymentStatus']) pm.expect(item[field]).to.equal(null);
+          pm.expect(item).not.to.have.property('checkoutUrl'); pm.expect(item).not.to.have.property('uploadUrl');
+        }
+      });

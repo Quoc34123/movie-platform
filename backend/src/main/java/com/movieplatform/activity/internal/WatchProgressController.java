@@ -30,6 +30,20 @@ class WatchProgressController {
     }
     @GetMapping("/continue-watching")
     ContinuePage page(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID profileId,@RequestParam(defaultValue="20") int limit,@RequestParam(required=false) String before) { return progress.page(account(jwt),profileId,limit,before); }
+    @GetMapping("/watch-history")
+    ContinuePage history(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID profileId,@RequestParam(defaultValue="20") int limit,@RequestParam(required=false) String before) { return progress.history(account(jwt),profileId,limit,before); }
+    @DeleteMapping("/continue-watching/{movieId}")
+    ResponseEntity<Void> hide(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID profileId,@PathVariable UUID movieId) {
+        progress.hide(account(jwt),profileId,movieId); return ResponseEntity.noContent().build();
+    }
+    @DeleteMapping("/watch-history/{movieId}")
+    ResponseEntity<Void> remove(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID profileId,@PathVariable UUID movieId) {
+        progress.removeHistory(account(jwt),profileId,movieId); return ResponseEntity.noContent().build();
+    }
+    @DeleteMapping("/watch-history")
+    ResponseEntity<Void> clear(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID profileId) {
+        progress.clearHistory(account(jwt),profileId); return ResponseEntity.noContent().build();
+    }
     @ExceptionHandler(WatchProgressProblem.class)
     void invalid(WatchProgressProblem failure,HttpServletRequest request,HttpServletResponse response) throws IOException { errors.write(request,response,failure.status); }
     @ExceptionHandler(PlaybackProgressDenied.class)

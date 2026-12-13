@@ -29,14 +29,19 @@ class Billing implements BillingEntitlements {
         if (!accounts.isVerified(account)) throw new BillingProblem(403);
         if (!stripe.configured()) throw new BillingProblem(503);
         // A lost webhook must not let an already completed checkout create a second subscription.
-        var expired=jdbc.query("SELECT checkout_session_id FROM billing_accounts WHERE account_id=? AND status='free' AND checkout_expires_at<CURRENT_TIMESTAMP AND checkout_session_id IS NOT NULL",
-                (rs,n)->rs.getString(1),account);
-        if (!expired.isEmpty()) {
-            var state=stripe.checkoutState(expired.getFirst());
+        var existing=jdbc.query("SELECT checkout_session_id,checkout_expires_at FROM billing_accounts WHERE account_id=? AND status='free' AND NOT deletion_requested AND checkout_session_id IS NOT NULL",
+                (rs,n)->new ExistingCheckout(rs.getString(1),rs.getTimestamp(2).toInstant()),account);
+        if (!existing.isEmpty()) {
+            ExistingCheckout previous=existing.getFirst();
+            var state=stripe.checkoutState(previous.id());
             if (state.status().equals("complete")) {
                 refresh(state.subscriptionId());
                 if (subscription(account).status().equals("free")) throw new BillingProblem(503);
-            } else if (!state.status().equals("expired")) throw new BillingProblem(503);
+            } else if (state.status().equals("expired")) {
+                // Provider expiry precedes the local reservation buffer. Never send users back to an expired URL.
+                int changed=jdbc.update("UPDATE billing_accounts SET checkout_expires_at=LEAST(checkout_expires_at,clock_timestamp()-INTERVAL '1 second') WHERE account_id=? AND checkout_session_id=? AND status='free' AND NOT deletion_requested",account,previous.id());
+                if (changed!=1) throw new BillingProblem(409);
+            } else if (previous.expires().isBefore(Instant.now())) throw new BillingProblem(503);
         }
         var attempt=tx.execute(s->{
             // Same lock order as deletion: Identity first, then Billing. No remote calls here.
@@ -119,6 +124,7 @@ class Billing implements BillingEntitlements {
         if (updated!=1) throw new BillingProblem(503); // Retry superseded work, never publish an older response.
     }
     private record Attempt(UUID id,Instant expires,String url) { }
+    private record ExistingCheckout(String id,Instant expires) { }
     private record Fence(UUID account,long generation) { }
     private boolean deleting(UUID account) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM billing_accounts WHERE account_id=? AND deletion_requested)",Boolean.class,account));

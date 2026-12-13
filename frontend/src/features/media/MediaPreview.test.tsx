@@ -40,6 +40,21 @@ it('stops an active native player on navigation', () => {
   expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
 })
 
+it('restarts an expired preview when a fresh grant uses the same manifest', () => {
+  vi.useFakeTimers()
+  const { rerender } = render(<MediaPreview grant={{ manifestUrl: path, expiresAt: new Date(Date.now() + 2000).toISOString() }} />)
+  const expired = screen.getByLabelText('Private Admin preview')
+  act(() => { vi.advanceTimersByTime(2001) })
+  expect(expired).not.toHaveAttribute('src')
+  expect(screen.getByRole('alert')).toHaveTextContent('Preview expired')
+  rerender(<MediaPreview grant={{ manifestUrl: path, expiresAt: new Date(Date.now() + 5000).toISOString() }} />)
+  expect(screen.getByLabelText('Private Admin preview')).toHaveAttribute('src', path)
+  expect(screen.getByLabelText('Private Admin preview')).not.toBe(expired)
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  act(() => { vi.advanceTimersByTime(5001) })
+  expect(screen.getByLabelText('Private Admin preview')).not.toHaveAttribute('src')
+})
+
 it('extends expiry without recreating the player or resetting its current position', () => {
   vi.useFakeTimers()
   const first = { manifestUrl: path, expiresAt: new Date(Date.now() + 2000).toISOString() }
@@ -80,4 +95,17 @@ it('stops HLS requests on fatal player failure and offers explicit grant renewal
   act(() => { hls.on.mock.calls[0][1]('error', { fatal: true }) })
   expect(hls.destroy).toHaveBeenCalledTimes(1)
   expect(screen.getByRole('alert')).toHaveTextContent('Preview unavailable. Open preview again')
+})
+
+it('restarts HLS after a fatal error when preview access is reissued', async () => {
+  vi.mocked(HTMLMediaElement.prototype.canPlayType).mockReturnValue('')
+  const first = { manifestUrl: path, expiresAt: new Date(Date.now() + 60_000).toISOString() }
+  const { rerender } = render(<MediaPreview grant={first} />)
+  await waitFor(() => expect(hls.attachMedia).toHaveBeenCalledTimes(1))
+  act(() => { hls.on.mock.calls[0][1]('error', { fatal: true }) })
+  expect(screen.getByRole('alert')).toHaveTextContent('Preview unavailable')
+  rerender(<MediaPreview grant={{ ...first, expiresAt: new Date(Date.now() + 120_000).toISOString() }} />)
+  await waitFor(() => expect(hls.attachMedia).toHaveBeenCalledTimes(2))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(hls.loadSource).toHaveBeenLastCalledWith(path)
 })

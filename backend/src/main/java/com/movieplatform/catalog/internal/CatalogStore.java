@@ -59,6 +59,17 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
         return new GenrePage(rows, more ? rows.getLast().id() : null);
     }
 
+    AdminGenreUsage genreUsage(UUID id) {
+        var rows = jdbc.query("""
+                SELECT g.id,g.name,count(mg.movie_id) AS associated_content_count
+                FROM catalog_genres g LEFT JOIN catalog_movie_genres mg ON mg.genre_id=g.id
+                WHERE g.id=? GROUP BY g.id,g.name
+                """, (rs,n) -> new AdminGenreUsage(rs.getObject("id",UUID.class),rs.getString("name"),
+                        rs.getLong("associated_content_count")), id);
+        if (rows.isEmpty()) throw new CatalogProblem(404);
+        return rows.getFirst();
+    }
+
     CatalogGenre createGenre(GenreInput input) {
         String name = validGenre(input);
         UUID id = UUID.randomUUID();

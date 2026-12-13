@@ -1,0 +1,17 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/billing/analytics?from=2026-12-01&to=2026-12-13'
+order: 6000
+headers:
+  Authorization: 'Bearer {{admin_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Exact UTC registrations and separate current subscription snapshots', () => {
+        pm.response.to.have.status(200); const body = pm.response.json();
+        pm.expect(body.sandbox).to.equal(true); pm.expect(body.from).to.equal('2026-12-01'); pm.expect(body.to).to.equal('2026-12-13');
+        pm.expect(body.registrations.daily.reduce((sum,point) => sum + point.count,0)).to.equal(body.registrations.total);
+        pm.expect(body.subscriptions.activeSubscribers).to.be.a('number');
+        pm.expect(body).not.to.have.property('revenue');
+        pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');
+      });

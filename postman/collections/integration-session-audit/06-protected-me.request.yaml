@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/auth/me'
+order: 6000
+headers:
+  Authorization: 'Bearer {{audit_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Refreshed bearer authorizes only the current account read', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().email).to.equal(pm.variables.get('audit_email')); pm.expect(pm.response.json()).not.to.have.property('password'); });

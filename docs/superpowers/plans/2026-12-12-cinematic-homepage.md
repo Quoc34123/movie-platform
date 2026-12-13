@@ -1,0 +1,18 @@
+# Cinematic homepage
+
+Preserve React Router, existing typed catalog/identity clients, profile ownership and server playback gates. Build `features/home` with a typed presentation model, independent loading/error boundaries for catalog, genres and collections, a manual accessible hero carousel and reusable horizontal rails. Autoplay is opt-in and pauses on focus, hover, hidden tabs and reduced motion. Responsive artwork reserves its aspect ratio; nonhero images lazy-load and fade in.
+
+Live catalog provides movies/genres/collections, not images, duration, rating, popularity ranks, series or recommendations. Hero selects first available published films (not a claim of popularity); latest sorts by release year within fetched items and says so. Unknown metadata is omitted. Missing feeds show honest empty states with working browse links; they do not silently relabel catalog order as a Top 10 ranking. Continue Watching uses the selected owned profile and includes progress/resume; watchlist writes use that same profile with feedback.
+
+Explicit `?preview=cinema` is development-only and dynamically imports a separately labeled fictional fixture module. Preview actions open a demo information dialog and never send demo IDs to services. Preview contains all ten requested sections, ratings, runtime and visual treatments; production cannot load the fixture module. Use original generated background artwork for fictional titles and genre illustrations, never represent that art as posters of real films. Keep assets local. No backend changes or new runtime dependency.
+
+Tests cover live/preview separation, independent resource failure, release filtering, carousel navigation, save/profile ownership, continue-watching timing and resume URLs. Browser checks exercise responsive widths, rail controls, hover/focus actions, reduced motion and console errors; lint, TypeScript/build and existing App tests protect integration. Replace App's old Home function with the new page, retain CatalogHome for existing standalone tests and public API compatibility.
+
+## Results
+
+- Implemented all ten sections, shared landscape/poster rails, hero indicators/navigation with opt-in autoplay, profile-aware progress and watchlist actions, and explicitly development-only fictional content. Default root uses real services; preview is `/?preview=cinema`.
+- Fifteen homepage/model/hero/App tests passed with one worker. Initial parallel run hit an existing App timeout; isolated execution passed. Lint and TypeScript/production build passed after removing unused imports and moving the URL helper into the model module.
+- Edge browser checks passed all section/navigation/action/rail cases, isolated preview IDs from services and verified selected-profile live request paths. No overflow at 1024/768/390px, reduced motion respected and no uncaught page errors. Desktop/mobile screenshots inspected.
+- Browser verification caught a real document-overflow bug caused by an absolutely positioned progress label with no card containing block. Positioning the Continue Watching card relatively fixed the original 390px repro; the same check passed afterward.
+- Production output contains no HomeDemo module or fictional identifiers. Hero JPEG payload is 118 KB rather than the previous 2 MB PNG. Two more original scene JPEGs (203/285 KB) are only referenced by the preview fixtures.
+- Existing hls.js chunk warning remains. Popularity, TV and recommendation APIs plus artwork/rating/runtime metadata remain backend dependencies rather than fabricated live data. Browser API assertions use a local fixture contract and do not claim real playback/provider acceptance.

@@ -1,0 +1,8 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/users'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('User directory requires authentication', () => pm.response.to.have.status(401));

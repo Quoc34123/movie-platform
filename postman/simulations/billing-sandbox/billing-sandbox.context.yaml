@@ -2,6 +2,13 @@ purpose:
   stands_in_for: A locally authored Stripe sandbox HTTP contract subset, not a provider-certified mock or complete Stripe implementation.
   unblocks: Real Java provider adapter, durable Billing workers and local browser acceptance without external credentials or real charges.
 assumptions:
+  - id: verified-checkout-receipt
+    status: supported
+    claim: The real Java receipt adapter retrieves a stored owned Checkout Session over HTTP, reads modeled paid USD amounts and does not itself activate Premium.
+    reason: Checkout receipt fields were added to the authored fixture from official Stripe Session documentation; this fixture remains a local subset, not provider certification.
+    verification: BillingSimulationTests verifies succeeded receipt with total 1000 minor units while the local subscription is still Free, before normal webhook processing.
+    source: backend/src/test/java/com/movieplatform/billing/internal/BillingSimulationTests.java; https://docs.stripe.com/api/checkout/sessions/object
+    updated_at: '2026-12-13'
   - id: fixed-test-price
     status: supported
     claim: This fixture models one USD 10 monthly recurring test price, quantity one, with no trial.

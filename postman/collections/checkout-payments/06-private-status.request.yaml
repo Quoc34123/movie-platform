@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/billing/checkout/status'
+order: 6000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Receipt requires bearer authentication', () => {
+        pm.response.to.have.status(401);
+      });

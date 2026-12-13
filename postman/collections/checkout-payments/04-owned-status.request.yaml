@@ -1,0 +1,22 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/billing/checkout/status'
+order: 4000
+headers:
+  Authorization: 'Bearer {{activity_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('New account has no fabricated payment receipt', () => {
+        pm.response.to.have.status(200);
+        const receipt = pm.response.json();
+        pm.expect(receipt.status).to.equal('none');
+        pm.expect(receipt.sandbox).to.equal(true);
+        pm.expect(receipt.reference).to.equal(null);
+        pm.expect(receipt.plan).to.equal(null);
+        pm.expect(receipt.totalMinor).to.equal(null);
+        pm.expect(receipt.subscription.premium).to.equal(false);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(receipt).not.to.have.property('url');
+        pm.expect(receipt).not.to.have.property('customer_details');
+      });

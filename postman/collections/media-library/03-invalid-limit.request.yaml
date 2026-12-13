@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/media/assets?limit=51'
+order: 3000
+headers:
+  Authorization: 'Bearer {{media_access}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Invalid limit is rejected', () => pm.response.to.have.status(400));

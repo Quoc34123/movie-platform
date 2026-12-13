@@ -33,7 +33,7 @@ class StripeClient {
         JsonNode result=request("POST","/v1/checkout/sessions",Map.of(
                 "mode","subscription","line_items[0][price]",price,"line_items[0][quantity]","1",
                 "subscription_data[metadata][checkout_id]",attempt.toString(),"client_reference_id",attempt.toString(),
-                "success_url",publicUrl+"/subscription?checkout=returned","cancel_url",publicUrl+"/pricing?checkout=canceled",
+                "success_url",publicUrl+"/payment/pending","cancel_url",publicUrl+"/payment/cancelled",
                 "expires_at",Long.toString(expires),"custom_text[submit][message]","SANDBOX ONLY - No real payment. Use Stripe test cards."),"billing.checkout:"+attempt);
         String id=result.path("id").asText(),url=result.path("url").asText();
         if (!id.startsWith("cs_test_") || !isFalse(result,"livemode") || !url.startsWith("https://checkout.stripe.com/")) throw new BillingProblem(503);
@@ -66,6 +66,31 @@ class StripeClient {
         String status=result.path("status").asText(),sub=result.path("subscription").asText("");
         if (!java.util.Set.of("open","complete","expired").contains(status) || (status.equals("complete") && !sub.matches("sub_[A-Za-z0-9]+"))) throw new BillingProblem(503);
         return new StripeCheckoutState(status,sub);
+    }
+    StripePayment payment(String id,UUID attempt) {
+        if (!id.matches("cs_test_[A-Za-z0-9_]+")) throw new BillingProblem(503);
+        JsonNode result=request("GET","/v1/checkout/sessions/"+id,null,null);
+        if (!id.equals(result.path("id").asText()) || !isFalse(result,"livemode")
+                || !"subscription".equals(result.path("mode").asText())
+                || !attempt.toString().equals(result.path("client_reference_id").asText())) throw new BillingProblem(503);
+        String status=result.path("status").asText(),payment=result.path("payment_status").asText();
+        if (!java.util.Set.of("open","complete","expired").contains(status)
+                || !java.util.Set.of("paid","unpaid","no_payment_required").contains(payment)
+                || status.equals("complete") && !result.path("subscription").asText().matches("sub_[A-Za-z0-9]+")) throw new BillingProblem(503);
+        String currency=result.path("currency").isNull() || result.path("currency").isMissingNode()?null:result.path("currency").asText();
+        if (currency!=null && !currency.matches("[a-z]{3}")) throw new BillingProblem(503);
+        Long subtotal=amount(result.path("amount_subtotal")),total=amount(result.path("amount_total"));
+        Long discount=amount(result.path("total_details").path("amount_discount")),tax=amount(result.path("total_details").path("amount_tax"));
+        if (status.equals("complete") && (currency==null || subtotal==null || total==null)
+                || payment.equals("paid") && !status.equals("complete")
+                || status.equals("complete") && payment.equals("no_payment_required") && !Long.valueOf(0).equals(total)) throw new BillingProblem(503);
+        return new StripePayment(status,payment,currency,subtotal,discount,tax,total);
+    }
+    private Long amount(JsonNode node) {
+        if (node.isMissingNode() || node.isNull()) return null;
+        long value=node.asLong(-1);
+        if (!node.isIntegralNumber() || !node.canConvertToLong() || value<0 || value>9_007_199_254_740_991L) throw new BillingProblem(503);
+        return value;
     }
     void cancel(String id) {
         if (!id.matches("sub_[A-Za-z0-9]+")) throw new BillingProblem(503);
@@ -106,8 +131,8 @@ class StripeClient {
     private boolean terminal(String status) { return status.equals("canceled") || status.equals("incomplete_expired"); }
     private void validatePrice(JsonNode node) {
         if (!price.equals(node.path("id").asText()) || !isFalse(node,"livemode")
-                || !node.path("currency").asText().equals("usd") || node.path("unit_amount").asInt()!=1000
-                || !node.path("recurring").path("interval").asText().equals("month")
+                || !node.path("currency").asText().equals(BillingCatalog.CURRENCY) || node.path("unit_amount").asInt()!=BillingCatalog.PREMIUM_AMOUNT
+                || !node.path("recurring").path("interval").asText().equals(BillingCatalog.INTERVAL)
                 || node.path("recurring").path("interval_count").asInt()!=1) throw new BillingProblem(503);
     }
     private boolean isFalse(JsonNode node,String name) { return node.path(name).isBoolean() && !node.path(name).asBoolean(); }
@@ -143,5 +168,6 @@ class StripeClient {
     private String encode(String value) { return URLEncoder.encode(value,StandardCharsets.UTF_8); }
 }
 record StripeCheckout(String id,String url) { }
+record StripePayment(String status,String paymentStatus,String currency,Long subtotal,Long discount,Long tax,Long total) { }
 record StripeCheckoutState(String status,String subscriptionId) { }
 record StripeSubscription(String id,UUID checkoutId,String status,Instant periodEnd,boolean cancelAtPeriodEnd) { }

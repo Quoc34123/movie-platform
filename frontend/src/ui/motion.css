@@ -1,0 +1,5 @@
+/* Content enters without retaining old routes, delaying navigation or remounting media. */
+@media (prefers-reduced-motion: no-preference) {
+  main:not(:has(video)) { animation: page-enter var(--duration-normal) var(--ease-out); }
+}
+@keyframes page-enter { from { opacity: .7; } to { opacity: 1; } }

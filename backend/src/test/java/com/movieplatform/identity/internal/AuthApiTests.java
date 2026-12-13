@@ -190,8 +190,8 @@ class AuthApiTests {
         mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + access)).andExpect(status().isUnauthorized());
     }
 
-    private String registration() { return "{\"email\":\"viewer@example.com\",\"password\":\"A-long-test-password-42\",\"name\":\"Viewer\"}"; }
-    private RequestPostProcessor realCsrf() throws Exception {
+    String registration() { return "{\"email\":\"viewer@example.com\",\"password\":\"A-long-test-password-42\",\"name\":\"Viewer\"}"; }
+    RequestPostProcessor realCsrf() throws Exception {
         var result = mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk()).andReturn();
         Cookie cookie = result.getResponse().getCookie("movie-csrf");
         assertThat(cookie).isNotNull();
@@ -205,8 +205,8 @@ class AuthApiTests {
             return request;
         };
     }
-    private String credentials() { return "{\"email\":\"viewer@example.com\",\"password\":\"A-long-test-password-42\"}"; }
+    String credentials() { return "{\"email\":\"viewer@example.com\",\"password\":\"A-long-test-password-42\"}"; }
     private void register() throws Exception { mvc.perform(post("/api/v1/auth/register").with(realCsrf()).contentType(MediaType.APPLICATION_JSON).content(registration())).andExpect(status().isAccepted()); }
     private MvcResult login() throws Exception { return mvc.perform(post("/api/v1/auth/login").with(realCsrf()).contentType(MediaType.APPLICATION_JSON).content(credentials())).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store")).andReturn(); }
-    private Map<?, ?> body(MvcResult result) throws Exception { return json.readValue(result.getResponse().getContentAsString(), Map.class); }
+    Map<?, ?> body(MvcResult result) throws Exception { return json.readValue(result.getResponse().getContentAsString(), Map.class); }
 }

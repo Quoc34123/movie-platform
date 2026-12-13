@@ -49,7 +49,7 @@ class PlaybackSessions implements MediaAccessPolicy, PlaybackProgressAccess {
         var previous=jdbc.query("SELECT *,NOT closed AND expires_at>clock_timestamp() AS active FROM playback_sessions WHERE account_id=? AND identity_session_id=?",PlaybackSessions::row,account,login);
         UUID id=previous.stream().filter(p->p.active() && p.profile().equals(profile) && p.movie().equals(movie) && p.asset().equals(asset.assetId()) && p.mode().equals(mode)).map(SessionRow::id).findFirst().orElseGet(UUID::randomUUID);
         jdbc.update("DELETE FROM playback_sessions WHERE account_id=? AND (identity_session_id=? OR closed OR expires_at<=clock_timestamp())",account,login);
-        if(jdbc.queryForObject("SELECT count(*) FROM playback_sessions WHERE account_id=? AND NOT closed AND expires_at>clock_timestamp()",Integer.class,account)>=2) throw new PlaybackProblem(409);
+        if(jdbc.queryForObject("SELECT count(*) FROM playback_sessions WHERE account_id=? AND NOT closed AND expires_at>clock_timestamp()",Integer.class,account)>=com.movieplatform.shared.PlaybackLimits.SIMULTANEOUS_SESSIONS) throw new PlaybackProblem(409);
         Instant expiry=nextExpiry();
         jdbc.update("INSERT INTO playback_sessions(id,account_id,identity_session_id,profile_id,movie_id,asset_id,expires_at,mode) VALUES (?,?,?,?,?,?,?,?)",id,account,login,profile,movie,asset.assetId(),Timestamp.from(expiry),mode);
         var access=access(id,movie,asset.assetId(),expiry,mode);

@@ -1,16 +1,54 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
-import { ArrowRight, Clapperboard, Film, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { LoginRedirect } from './features/auth/AuthRedirect'
+import { lazy, Suspense, useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useSearchParams, useLocation, createRoutesFromElements, matchRoutes } from 'react-router-dom'
+import { Plus, Trash2 } from 'lucide-react'
 import { ApiError, identity, type Account, type Profile } from './services/identity'
 import styles from './App.module.css'
 import tmdbLogo from './assets/tmdb-logo.svg'
-import { Browse, CatalogHome, ListDetail, MovieDetail, SearchPage } from './features/catalog/CatalogPages'
-import { Pricing, SubscriptionPage } from './features/billing/BillingPages'
-import { AdminUploads } from './features/media/AdminUploads'
-import { MyListPage } from './features/activity/MyListPages'
-import { ContinueWatching } from './features/activity/ContinueWatching'
-import { WatchPage } from './features/playback/WatchPage'
-import { AccountDeleted, DeleteAccount, Privacy } from './features/identity/AccountPrivacy'
+import { Spinner } from './ui'
+import { ApplicationLayout } from './layouts/Layouts'
+import { SystemBoundary, SystemPage, OfflineNotice } from './features/support/SystemPage'
+import { HomePage } from './features/home/HomePage'
+
+const AccountPage = lazy(() => import('./features/account/AccountPage').then(module => ({ default: module.AccountPage })))
+const Login = lazy(() => import('./features/auth/AuthPages').then(module => ({ default: module.Login })))
+const Register = lazy(() => import('./features/auth/AuthPages').then(module => ({ default: module.Register })))
+const EmailRequest = lazy(() => import('./features/auth/AuthPages').then(module => ({ default: module.EmailRequest })))
+const Reset = lazy(() => import('./features/auth/AuthPages').then(module => ({ default: module.Reset })))
+const Verify = lazy(() => import('./features/auth/AuthPages').then(module => ({ default: module.Verify })))
+const MovieDetailPage = lazy(() => import('./features/movie-detail/MovieDetailPage').then(module => ({ default: module.MovieDetailPage })))
+const SearchPage = lazy(() => import('./features/search/SearchPage').then(module => ({ default: module.SearchPage })))
+const DiscoveryPage = lazy(() => import('./features/discovery/DiscoveryPage').then(module => ({ default: module.DiscoveryPage })))
+const ListDetail = lazy(() => import('./features/catalog/CatalogPages').then(module => ({ default: module.ListDetail })))
+const Pricing = lazy(() => import('./features/billing/BillingPages').then(module => ({ default: module.Pricing })))
+const CheckoutPage = lazy(() => import('./features/billing/CheckoutPage').then(module => ({ default: module.CheckoutPage })))
+const PaymentResultPage = lazy(() => import('./features/billing/PaymentResultPage').then(module => ({ default: module.PaymentResultPage })))
+const AdminUploads = lazy(() => import('./features/media/AdminUploads').then(module => ({ default: module.AdminUploads })))
+const MyListPage = lazy(() => import('./features/activity/MyListPages').then(module => ({ default: module.MyListPage })))
+const ContinueWatching = lazy(() => import('./features/activity/ContinueWatching').then(module => ({ default: module.ContinueWatching })))
+const LibraryPage = lazy(() => import('./features/activity/LibraryPage').then(module => ({ default: module.LibraryPage })))
+const WatchPage = lazy(() => import('./features/playback/WatchPage').then(module => ({ default: module.WatchPage })))
+const AccountDeleted = lazy(() => import('./features/identity/AccountPrivacy').then(module => ({ default: module.AccountDeleted })))
+const Privacy = lazy(() => import('./features/identity/AccountPrivacy').then(module => ({ default: module.Privacy })))
+const SupportPage = lazy(() => import('./layouts/SupportPages').then(module => ({ default: module.SupportPage })))
+const AdminDashboard = lazy(() => import('./features/admin/AdminPages').then(module => ({ default: module.AdminDashboard })))
+const AdminCapabilityPage = lazy(() => import('./features/admin/AdminPages').then(module => ({ default: module.AdminCapabilityPage })))
+const SettingsPage = lazy(() => import('./features/admin/SettingsPage').then(module => ({ default: module.SettingsPage })))
+const SubscriptionManagement = lazy(() => import('./features/admin/billing/SubscriptionManagement').then(module => ({ default: module.SubscriptionManagement })))
+const TransactionManagement = lazy(() => import('./features/admin/billing/TransactionManagement').then(module => ({ default: module.TransactionManagement })))
+const AnalyticsPage = lazy(() => import('./features/admin/billing/AnalyticsPage').then(module => ({ default: module.AnalyticsPage })))
+const GenreManager = lazy(() => import('./features/admin/management/GenreManager').then(module => ({ default: module.GenreManager })))
+const UserManager = lazy(() => import('./features/admin/management/UserManager').then(module => ({ default: module.UserManager })))
+const MediaLibraryPage = lazy(() => import('./features/media/library/MediaLibraryPage').then(module => ({ default: module.MediaLibraryPage })))
+const MovieManager = lazy(() => import('./features/admin/content/MovieManager').then(module => ({ default: module.MovieManager })))
+const MovieForm = lazy(() => import('./features/admin/content/MovieForm').then(module => ({ default: module.MovieForm })))
+const MovieDetail = lazy(() => import('./features/admin/content/MovieDetail').then(module => ({ default: module.MovieDetail })))
+const HelpPage = lazy(() => import('./features/support/HelpPage').then(module => ({ default: module.HelpPage })))
+const NotificationCenter = lazy(() => import('./features/support/NotificationCenter').then(module => ({ default: module.NotificationCenter })))
+const LegalPage = lazy(() => import('./features/support/LegalPage').then(module => ({ default: module.LegalPage })))
+
+const NotificationPreview = import.meta.env.DEV ? lazy(() => import('./features/support/NotificationPreview')) : null
+const DesignSystemShowcase = import.meta.env.DEV ? lazy(() => import('./ui/Showcase')) : null
 
 function errorText(error: unknown) {
   if (error instanceof ApiError) {
@@ -51,113 +89,6 @@ function Credits() {
   </Page>
 }
 
-function Input({ label, name, type = 'text', autoComplete, minLength }: { label: string; name: string; type?: string; autoComplete?: string; minLength?: number }) {
-  return <label className={styles.field}>{label}<input name={name} type={type} required autoComplete={autoComplete} minLength={minLength} maxLength={type === 'password' ? 72 : type === 'email' ? 300 : 200} /></label>
-}
-
-function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
-  return <button className={styles.primary} disabled={busy} type="submit">{children}<ArrowRight size={18} /></button>
-}
-
-function Login({ onLogin }: { onLogin: (account: Account) => void }) {
-  const navigate = useNavigate()
-  const action = useAction()
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    void action.run(async () => {
-      await identity.login(String(data.get('email')), String(data.get('password')))
-      onLogin(await identity.me()); navigate('/profiles')
-    })
-  }
-  return <Page tag="WELCOME BACK" title="Sign in" subtitle="Your profiles are one step away."><form className={styles.form} onSubmit={submit}>
-    <Input label="Email address" name="email" type="email" autoComplete="email" />
-    <Input label="Password" name="password" type="password" autoComplete="current-password" />
-    <Notice error={action.error} /><Submit busy={action.busy}>Sign in</Submit></form>
-    <div className={styles.links}><Link to="/forgot-password">Forgot password?</Link><Link to="/register">Create an account</Link></div></Page>
-}
-
-function Register() {
-  const action = useAction()
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    void action.run(async () => {
-      await identity.register(String(data.get('email')), String(data.get('password')), String(data.get('name')))
-      action.setSuccess('If this address can be registered, a verification link is on its way. Check your inbox.')
-    })
-  }
-  return <Page tag="START WATCHING" title="Create your account" subtitle="Set up your first viewing profile. Verify your email before Premium playback.">
-    <form className={styles.form} onSubmit={submit}>
-      <Input label="Profile name" name="name" autoComplete="nickname" />
-      <Input label="Email address" name="email" type="email" autoComplete="email" />
-      <Input label="Password (at least 12 characters)" name="password" type="password" autoComplete="new-password" minLength={12} />
-      <Notice error={action.error} success={action.success} /><Submit busy={action.busy}>Create account</Submit>
-    </form><div className={styles.links}><Link to="/login">Already have an account?</Link><Link to="/resend-verification">Resend verification</Link></div></Page>
-}
-
-function EmailRequest({ kind }: { kind: 'verify' | 'forgot' }) {
-  const action = useAction()
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const email = String(new FormData(event.currentTarget).get('email'))
-    void action.run(async () => {
-      if (kind === 'verify') await identity.resendVerification(email)
-      else await identity.forgotPassword(email)
-      action.setSuccess('If the address is eligible, an email is on its way. Please check your inbox.')
-    })
-  }
-  return <Page tag="ACCOUNT HELP" title={kind === 'verify' ? 'Request a verification link' : 'Reset your password'} subtitle="Enter your email address and check your inbox.">
-    <form className={styles.form} onSubmit={submit}><Input label="Email address" name="email" type="email" autoComplete="email" />
-      <Notice error={action.error} success={action.success} /><Submit busy={action.busy}>Send link</Submit></form>
-    <div className={styles.links}><Link to="/login">Back to sign in</Link></div></Page>
-}
-
-function useEmailToken() {
-  const [token] = useState(() => {
-    const value = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
-    if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search)
-    return value
-  })
-  return token
-}
-
-function Verify() {
-  const token = useEmailToken()
-  const [status, setStatus] = useState<'checking' | 'done' | 'invalid'>(token ? 'checking' : 'invalid')
-  useEffect(() => {
-    if (!token) return
-    let active = true
-    identity.confirmEmail(token).then(() => { if (active) setStatus('done') }).catch(() => { if (active) setStatus('invalid') })
-    return () => { active = false }
-  }, [token])
-  return <Page tag="EMAIL VERIFICATION" title={status === 'done' ? 'Email verified' : 'Verify your email'} subtitle="Email verification keeps your account secure.">
-    {status === 'checking' && <p role="status">Checking your link…</p>}
-    {status === 'done' && <><Notice success="Your email is verified. You can sign in." /><Link to="/login">Sign in</Link></>}
-    {status === 'invalid' && <><Notice error="This link is missing, expired, or already used." /><Link to="/resend-verification">Request a new link</Link></>}
-  </Page>
-}
-
-function Reset({ onReset }: { onReset: () => void }) {
-  const token = useEmailToken()
-  const action = useAction()
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const password = String(new FormData(event.currentTarget).get('password'))
-    void action.run(async () => {
-      await identity.resetPassword(token, password); onReset()
-      action.setSuccess('Password changed. All sessions were signed out. Sign in again.')
-    })
-  }
-  return <Page tag="ACCOUNT RECOVERY" title="Choose a new password" subtitle="This link can be used once and expires after 30 minutes.">
-    {!token ? <><Notice error="This reset link is missing." /><Link to="/forgot-password">Request a new link</Link></> :
-      <form className={styles.form} onSubmit={submit}><Input label="New password (at least 12 characters)" name="password" type="password" autoComplete="new-password" minLength={12} />
-        <Notice error={action.error} success={action.success} />
-        {!action.success && <Submit busy={action.busy}>Change password</Submit>}
-        {(action.error || action.success) && <div className={styles.links}><Link to={action.success ? '/login' : '/forgot-password'}>{action.success ? 'Sign in' : 'Request a new link'}</Link></div>}
-      </form>}</Page>
-}
-
 function Profiles({ account, onUpdate }: { account: Account; onUpdate: (value: Account) => void }) {
   const [name, setName] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
@@ -193,38 +124,23 @@ function Profiles({ account, onUpdate }: { account: Account; onUpdate: (value: A
   </Page>
 }
 
-function Settings({ account, onUpdate, onLogout }: { account: Account; onUpdate: (value: Account) => void; onLogout: () => void }) {
-  const navigate = useNavigate()
-  const action = useAction()
-  function signOut(all: boolean) {
-    void action.run(async () => { await identity.logout(all); onLogout(); navigate('/login') })
-  }
-  function resend() {
-    void action.run(async () => { await identity.resendVerification(account.email); action.setSuccess('If eligible, a verification email is on its way.') })
-  }
-  return <Page tag="ACCOUNT" title="Settings" subtitle="Manage your sign-in and email verification.">
-    <div className={styles.setting}><div><strong>Email address</strong><span>{account.email}</span></div></div>
-    <div className={styles.setting}><div><strong>Email verification</strong><span>{account.emailVerified ? 'Verified' : 'Pending'}</span></div>
-      {!account.emailVerified && <button disabled={action.busy} onClick={resend}>Resend link</button>}</div>
-    <div className={styles.setting}><div><strong>Account role</strong><span>{account.role === 'ADMIN' ? 'Admin' : 'Viewer'}</span></div>
-      <button disabled={action.busy} onClick={() => void action.run(async () => { onUpdate(await identity.me()); action.setSuccess('Status updated.') })}>Refresh</button></div>
-    <div className={styles.setting}><div><strong>Sign out</strong><span>End this browser session.</span></div><button disabled={action.busy} onClick={() => signOut(false)}>Sign out</button></div>
-    <div className={styles.setting}><div><strong>Sign out everywhere</strong><span>Revoke every device session.</span></div><button disabled={action.busy} onClick={() => signOut(true)}>Sign out all</button></div>
-    <Notice error={action.error} success={action.success} />
-    {account.role === 'VIEWER' ? <DeleteAccount onDeleted={onLogout} /> : <p>Admin account deletion is managed by the deployment operator. <Link to="/privacy">Privacy notice</Link></p>}
-  </Page>
+function SubscriptionDestination(props: ComponentProps<typeof AccountPage>) {
+  const [params] = useSearchParams()
+  return params.get('checkout') === 'returned' ? <Navigate replace to="/payment/pending" /> : <AccountPage {...props} section="subscription" />
 }
-
-function Home({ account }: { account: Account | null }) {
-  return <><main className={styles.home}><div className={styles.heroCopy}><span className={styles.tag}><Film size={16} /> MOVIE STREAMING PLATFORM</span>
-    <h1>Stories worth <em>staying in</em> for.</h1><p>A home for memorable films and the people who love them. Set up your account and make movie night yours.</p>
-    <div className={styles.heroLinks}><Link className={styles.primaryLink} to={account ? '/profiles' : '/register'}>{account ? 'Choose a profile' : 'Get started'} <ArrowRight size={18} /></Link>
-      {!account && <Link to="/login">Sign in</Link>}</div>
-    <div className={styles.note}><ShieldCheck size={18} /> Discover films and curated collections. Make your next movie night yours.</div></div>
-    <div className={styles.poster} aria-hidden="true"><span>01 / 03</span><Clapperboard size={90} strokeWidth={1} /><strong>THE NEXT<br />SCENE</strong><small>YOUR STORY STARTS HERE</small></div></main><CatalogHome /></>
-}
-
 function Shell() {
+  const location = useLocation()
+  const supportRoute = /^\/(help|faq|terms|privacy|cookies|notifications|403|404|500|offline|503|service-unavailable)(\/|$)/.test(location.pathname)
+  useEffect(() => {
+    if (!supportRoute) return
+    const previous = document.title
+    document.title = `${location.pathname.slice(1).replaceAll('-', ' ')} | Movie Platform`
+    const target = location.hash === '#contact' ? document.getElementById('contact') : document.querySelector<HTMLElement>('main')
+    target?.focus({ preventScroll: true })
+    if (location.hash === '#contact') target?.scrollIntoView({ block: 'start' })
+    else window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    return () => { document.title = previous }
+  }, [location.pathname, location.hash, supportRoute])
   const [account, setAccount] = useState<Account | null>(null)
   const [loading, setLoading] = useState(true)
   const [startupError, setStartupError] = useState('')
@@ -235,36 +151,81 @@ function Shell() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
-  return <div className={styles.app}><header className={styles.header}><Link className={styles.brand} to="/"><span><Clapperboard size={20} /></span>MOVIE<b>PLATFORM</b></Link>
-    <nav aria-label="Main navigation"><Link to="/">Home</Link><Link to="/browse">Browse</Link><Link to="/search">Search</Link><Link to="/pricing">Plans</Link>{account ? <><Link to="/profiles">Profiles</Link><Link to="/my-list">My List</Link><Link to="/continue-watching">Continue Watching</Link><Link to="/subscription">Subscription</Link><Link to="/settings">Settings</Link>{account.role === 'ADMIN' && <Link to="/admin/uploads">Upload studio</Link>}</> : <><Link to="/login">Sign in</Link><Link className={styles.navCta} to="/register">Join now</Link></>}</nav></header>
-    {startupError && <div className={styles.banner} role="alert">{startupError}</div>}
-    {loading ? <main className={styles.loading} role="status">Restoring your session…</main> : <Routes>
-      <Route path="/" element={<Home account={account} />} />
-      <Route path="/browse" element={<Browse />} />
-      <Route path="/search" element={<SearchPage />} />
-      <Route path="/pricing" element={<Pricing account={account} />} />
+  const routeElements = <>
+      <Route path="/" element={<HomePage account={account} restoring={loading} />} />
+      <Route path="/browse" element={<DiscoveryPage mode="discover" account={account} restoring={loading} />} />
+      <Route path="/movies" element={<DiscoveryPage mode="movies" account={account} restoring={loading} />} />
+      <Route path="/genres" element={<DiscoveryPage mode="genres" account={account} restoring={loading} />} />
+      <Route path="/tv" element={<DiscoveryPage mode="tv" account={account} restoring={loading} />} />
+      <Route path="/discover" element={<DiscoveryPage mode="discover" account={account} restoring={loading} />} />
+      <Route path="/notifications" element={<NotificationCenter />} />
+      <Route path="/help" element={<HelpPage />} />
+      <Route path="/faq" element={<HelpPage faq />} />
+      <Route path="/terms" element={<LegalPage kind="terms" />} />
+      <Route path="/cookies" element={<LegalPage kind="cookies" />} />
+      <Route path="/403" element={<SystemPage kind="403" />} />
+      <Route path="/404" element={<SystemPage kind="404" />} />
+      <Route path="/500" element={<SystemPage kind="500" />} />
+      <Route path="/offline" element={<SystemPage kind="offline" />} />
+      <Route path="/503" element={<SystemPage kind="503" />} />
+      <Route path="/service-unavailable" element={<SystemPage kind="503" />} />
+      {NotificationPreview && <Route path="/dev/notifications" element={<Suspense fallback={<Spinner />}><NotificationPreview /></Suspense>} />}
+      <Route path="/social" element={<SupportPage kind="social" />} />
+      <Route path="/admin" element={<AdminDashboard />} />
+      <Route path="/admin/movies" element={<MovieManager />} />
+      <Route path="/admin/movies/new" element={<MovieForm />} />
+      <Route path="/admin/movies/:id" element={<MovieDetail />} />
+      <Route path="/admin/movies/:id/edit" element={<MovieForm />} />
+      <Route path="/admin/genres" element={<GenreManager />} />
+      <Route path="/admin/users" element={<UserManager />} />
+      <Route path="/admin/media" element={<MediaLibraryPage />} />
+      <Route path="/admin/analytics" element={<AnalyticsPage />} />
+      <Route path="/admin/subscriptions" element={<SubscriptionManagement />} />
+      <Route path="/admin/transactions" element={<TransactionManagement />} />
+      <Route path="/admin/settings" element={<SettingsPage />} />
+      {['tv', 'episodes'].map(section => <Route key={section} path={`/admin/${section}`} element={<AdminCapabilityPage section={section} />} />)}
+      <Route path="/search" element={<SearchPage key={account?.id || 'guest'} scope={account?.id || 'guest'} />} />
+      <Route path="/pricing" element={<Pricing account={account} onSessionExpired={() => setAccount(null)} />} />
+      <Route path="/checkout" element={<CheckoutPage account={account} onSessionExpired={() => setAccount(null)} />} />
+      <Route path="/payment" element={<PaymentResultPage account={account} onSessionExpired={() => setAccount(null)} />} />
+      <Route path="/payment/:result" element={<PaymentResultPage account={account} onSessionExpired={() => setAccount(null)} />} />
       <Route path="/admin/uploads" element={<AdminUploads account={account} />} />
-      <Route path="/subscription" element={account ? <SubscriptionPage /> : <Navigate to="/login" replace />} />
+      <Route path="/subscription" element={<SubscriptionDestination account={account} onUpdate={setAccount} onLogout={() => setAccount(null)} />} />
       <Route path="/my-list" element={<MyListPage account={account} />} />
       <Route path="/continue-watching" element={<ContinueWatching account={account} />} />
+      <Route path="/watch-history" element={<LibraryPage account={account} kind="history" />} />
+      <Route path="/watchlist" element={<MyListPage account={account} />} />
       <Route path="/watch/:movieId" element={<WatchPage account={account} />} />
-      <Route path="/movies/:id" element={<MovieDetail account={account} />} />
+      <Route path="/movies/:id" element={<MovieDetailPage account={account} />} />
       <Route path="/lists/:slug" element={<ListDetail />} />
-      <Route path="/login" element={account ? <Navigate to="/profiles" replace /> : <Login onLogin={setAccount} />} />
+      <Route path="/login" element={<Login account={account} onLogin={setAccount} />} />
       <Route path="/register" element={<Register />} />
-      <Route path="/verify" element={<Verify />} />
+      <Route path="/verify" element={<Verify onVerified={() => { if (account) void identity.me().then(setAccount).catch(failure => setStartupError(errorText(failure))) }} />} />
       <Route path="/resend-verification" element={<EmailRequest kind="verify" />} />
       <Route path="/forgot-password" element={<EmailRequest kind="forgot" />} />
       <Route path="/reset" element={<Reset onReset={() => setAccount(null)} />} />
-      <Route path="/profiles" element={account ? <Profiles account={account} onUpdate={setAccount} /> : <Navigate to="/login" replace />} />
-      <Route path="/settings" element={account ? <Settings account={account} onUpdate={setAccount} onLogout={() => setAccount(null)} /> : <Navigate to="/login" replace />} />
+      <Route path="/profiles" element={account ? <Profiles account={account} onUpdate={setAccount} /> : <LoginRedirect />} />
+      <Route path="/settings" element={<AccountPage account={account} onUpdate={setAccount} onLogout={() => setAccount(null)} section="profile" />} />
+      <Route path="/account" element={<AccountPage account={account} onUpdate={setAccount} onLogout={() => setAccount(null)} section="profile" />} />
+      <Route path="/account/:section" element={<AccountPage account={account} onUpdate={setAccount} onLogout={() => setAccount(null)} />} />
       <Route path="/credits" element={<Credits />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/account-deleted" element={<AccountDeleted />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>}
-    <footer className={styles.footer}><span>© {new Date().getFullYear()} Movie Platform</span><div className={styles.inline}><Link to="/privacy">Privacy</Link><Link to="/credits">Credits</Link></div></footer>
-  </div>
+      <Route path="*" element={<SystemPage kind="404" />} />
+  </>
+  const missingRoute = matchRoutes(createRoutesFromElements(routeElements), location)?.at(-1)?.route.path === '*'
+  const publicCatalogRoute = ['/', '/browse', '/discover', '/movies', '/genres', '/tv', '/search'].includes(location.pathname)
+  return <ApplicationLayout account={account} restoring={loading} onSessionExpired={() => setAccount(null)}>
+    {startupError && <div className={styles.banner} role="alert">{startupError}</div>}
+    {loading && !supportRoute && !missingRoute && !publicCatalogRoute ? <main className={styles.routeLoading} role="status">Restoring your session…</main> : <Suspense fallback={<main className={styles.routeLoading}><Spinner label="Loading page" /></main>}><Routes>{routeElements}</Routes></Suspense>}
+  </ApplicationLayout>
 }
 
-export default function App() { return <BrowserRouter><Shell /></BrowserRouter> }
+function RoutedApplication() {
+  const location = useLocation()
+  return <SystemBoundary resetKey={location.pathname}><OfflineNotice /><Shell /></SystemBoundary>
+}
+export default function App() {
+  if (DesignSystemShowcase && window.location.pathname === '/dev/design-system') return <Suspense fallback={<Spinner label="Loading design system" />}><DesignSystemShowcase /></Suspense>
+  return <BrowserRouter><RoutedApplication /></BrowserRouter>
+}

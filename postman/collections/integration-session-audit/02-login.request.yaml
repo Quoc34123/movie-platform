@@ -1,0 +1,15 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/auth/login'
+order: 2000
+headers:
+  X-CSRF-TOKEN: '{{audit_csrf}}'
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"email":"{{audit_email}}","password":"{{audit_password}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Existing audit account signs in without creating users', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).not.to.have.property('refreshToken'); });

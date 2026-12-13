@@ -31,12 +31,14 @@ class AuthController {
     private final JdbcTemplate jdbc;
     private final IdentityProfiles profiles;
     private final IdentityDeletion deletion;
+    private final IdentityPasswordChange passwordChange;
 
     AuthController(IdentityAccounts accounts, AuthSessions sessions, AuthTokens tokens, AuthCookies cookies,
-                   AuthRateLimiter limits, ApiErrorWriter errors, JdbcTemplate jdbc, IdentityProfiles profiles, IdentityDeletion deletion) {
+                   AuthRateLimiter limits, ApiErrorWriter errors, JdbcTemplate jdbc, IdentityProfiles profiles, IdentityDeletion deletion, IdentityPasswordChange passwordChange) {
         this.accounts = accounts; this.sessions = sessions; this.tokens = tokens; this.cookies = cookies;
         this.limits = limits; this.errors = errors; this.jdbc = jdbc; this.profiles = profiles;
         this.deletion = deletion;
+        this.passwordChange = passwordChange;
     }
 
     @GetMapping("/csrf")
@@ -93,6 +95,16 @@ class AuthController {
                 "emailVerified", account.get("email_verified"), "profiles", profiles.list(id));
     }
 
+    @PostMapping("/password/change")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PasswordChange input,
+                        HttpServletRequest request, HttpServletResponse response) {
+        limits.ip(request.getRemoteAddr());
+        limits.account(jwt.getSubject());
+        passwordChange.change(UUID.fromString(jwt.getSubject()), UUID.fromString(jwt.getClaimAsString("sid")), input.currentPassword(), input.newPassword());
+        cookies.clear(request, response);
+    }
+
     @DeleteMapping("/account")
     @ResponseStatus(HttpStatus.ACCEPTED)
     Map<String, String> deleteAccount(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Deletion input,
@@ -117,6 +129,9 @@ class AuthController {
 
     record Credentials(@Size(max = 300) String email, @Size(max = 72) String password) {
         @Override public String toString() { return "Credentials[redacted]"; }
+    }
+    record PasswordChange(@Size(min = 1, max = 72) String currentPassword, @Size(min = 12, max = 72) String newPassword) {
+        @Override public String toString() { return "PasswordChange[redacted]"; }
     }
     record Registration(@Size(max = 300) String email, @Size(max = 72) String password, @Size(max = 200) String name) {
         @Override public String toString() { return "Registration[redacted]"; }
