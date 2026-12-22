@@ -1,0 +1,14 @@
+$kind: http-request
+method: DELETE
+url: '{{base_url}}/api/v1/admin/media/assets/{{multipart_asset_id}}'
+order: 8000
+headers:
+  Authorization: 'Bearer {{admin_access_token}}'
+  X-CSRF-TOKEN: '{{media_csrf}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Unfinished session can be revoked for background cleanup', () => {
+        pm.response.to.have.status(202);
+        pm.expect(pm.response.json().state).to.equal('deleting');
+      });

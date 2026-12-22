@@ -8,7 +8,7 @@ try {
     const path = new URL(route.request().url()).pathname
     return route.fulfill({ status: path.endsWith('/refresh') ? 401 : 200, contentType: 'application/json', body: JSON.stringify(path.endsWith('/csrf') ? { token: 'fixture', headerName: 'X-CSRF-TOKEN' } : { items: [], nextCursor: null }) })
   })
-  await page.goto('http://localhost:8080/')
+  await page.goto(`${process.env.MOTION_APP_URL || 'http://localhost:8080'}/`)
   const search = page.getByRole('button', { name: 'Open search', exact: true })
   await expect(search).toBeVisible()
   assert.match(await search.evaluate(el => getComputedStyle(el).transitionDuration), /0\.18s/)

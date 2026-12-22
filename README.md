@@ -4,7 +4,9 @@ A full-stack movie streaming platform built with React, TypeScript, Spring Boot,
 
 ## Project Status
 
-Under development: Identity, Catalog, private Admin uploads/FFmpeg/HLS previews, sandbox Billing, My List, Free trailers, Premium playback, progress/resume and account deletion are implemented locally. The [Phase 05/06 local journey](docs/architecture/phase-05-06-local-verification.md) passes with actual uploads/transcoding, decoded video, periodic progress, session renewal, profile/tab isolation and deletion/provider cleanup using simulated Stripe. Real Stripe hosted sandbox checkout/event delivery remains open. See the [roadmap checklist](docs/roadmap.md).
+Under development: Identity, Catalog, private Admin uploads/FFmpeg/HLS previews, sandbox Billing, My List, Free trailers, Premium playback, progress/resume and account deletion are implemented locally. The [Phase 05/06 local journey](docs/architecture/phase-05-06-local-verification.md) passes with actual uploads/transcoding, decoded video, periodic progress, session renewal, profile/tab isolation and deletion/provider cleanup using simulated Stripe. Hosted Stripe test-mode checkout and core provider event delivery have also been exercised; remaining provider scenarios are tracked in the [billing verification](docs/architecture/billing-sandbox-verification.md). See the [roadmap checklist](docs/roadmap.md).
+
+Phase 08 deployment preparation is documented in the [production handover](docs/production/handover.md): HTTPS Compose overlay, secret/route preflight, off-host backup and restore drill tools, alert rules, CI configuration checks, and an external k6 smoke scenario. DuckDNS points to the local Windows machine, but public routing is blocked; see the [Windows deployment status](docs/production/windows-duckdns.md). An isolated [ngrok preview](docs/production/windows-ngrok-preview.md) can avoid router changes after provider configuration is complete. Intermittent API 503 and Phase 07 load failures are launch blockers; no production deployment or off-host restore has been claimed.
 
 ## Architecture
 
@@ -54,7 +56,7 @@ docker compose up -d --build --wait
 
 Open http://localhost:8080. Nginx serves the frontend and balances `/api/` across two backend containers. Actuator routes are internal and blocked at the public proxy. All published local service ports bind to loopback. These files are a local stack, not a production deployment with TLS or production credentials.
 
-Prometheus at http://localhost:9090 scrapes both APIs on the unpublished management port 9091. Grafana at http://localhost:3000 loads the **Movie Platform Foundation** dashboard; use the local monitoring credentials configured in `.env`. Host development with the explicit `local` profile binds management to `127.0.0.1`. Monitoring has bounded memory and three-day/512 MB Prometheus retention. The worker remains non-web. Provisioned metrics cover API availability, request rate, latency and JVM heap; business/queue metrics and alerts remain later work.
+Prometheus at http://localhost:9090 scrapes both APIs on the unpublished management port 9091. Grafana at http://localhost:3000 loads the **Movie Platform Foundation** dashboard; use the local monitoring credentials configured in `.env`. Host development with the explicit `local` profile binds management to `127.0.0.1`. Monitoring has bounded memory and three-day/512 MB Prometheus retention. The worker remains non-web. Provisioned metrics cover API availability, request rate, latency and JVM heap. Phase 08 adds alert rules and a backup success metric; notification delivery and business/queue alerts still require production setup.
 
 Seed the private legal sample and process a repeatable sample job:
 

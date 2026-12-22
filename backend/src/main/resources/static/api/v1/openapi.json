@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.22.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Public Catalog reads return safe no-store 503 errors if cache coordination or database admission times out. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Verified Free viewers can play separately classified trailers. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only."
+    "version": "1.23.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Public Catalog reads return safe no-store 503 errors if cache coordination or database admission times out. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Verified Free viewers can play separately classified trailers. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only. Admin TMDB title search, metadata preview and unique draft imports are supported; TMDB credentials stay on the server."
   },
   "servers": [
     {
@@ -1817,7 +1817,7 @@
     "/api/v1/admin/media/uploads": {
       "post": {
         "operationId": "createMediaUpload",
-        "summary": "Create a ten-minute, create-only upload grant",
+        "summary": "Create a sixty-minute, create-only upload grant",
         "description": "Administrator role and CSRF required. All responses no-store. PUT only, signed Content-Type/Content-Length/If-None-Match:*; max 1 GiB. Treat URL as a bearer secret. Expired grants, absent objects or invalid states return 409; mismatch 400; storage unavailable 503. Uploaded does not mean playable.",
         "security": [
           {
@@ -1897,6 +1897,59 @@
                 }
               }
             }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMediaAsset",
+        "summary": "Revoke and asynchronously remove a media source",
+        "description": "Administrator role and CSRF required. Immediately revokes playback and hides the asset from inventory. Returns an idempotent deletion tombstone while a worker removes the source and generated HLS objects. Associated movie metadata is retained.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Deletion accepted; storage cleanup is pending",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaAsset"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -4888,6 +4941,307 @@
           }
         }
       }
+    },
+    "/api/v1/admin/tmdb/movies": {
+      "get": {
+        "operationId": "searchTmdbMovies",
+        "summary": "Search TMDB titles without importing",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Admin-only TMDB response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TmdbSearchResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tmdb/movies/{tmdbId}": {
+      "get": {
+        "operationId": "previewTmdbMovie",
+        "summary": "Preview authoritative TMDB movie metadata",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tmdbId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 45745
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Admin-only TMDB response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TmdbPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tmdb/movies/{tmdbId}/import": {
+      "post": {
+        "operationId": "importTmdbMovie",
+        "summary": "Import a unique TMDB movie as a draft",
+        "description": "Requires Admin and CSRF. Fetches server-side metadata before the transaction. Duplicate TMDB ID returns 409 and leaves existing editorial content untouched. No video/media authorization is created. 429 preserves bounded Retry-After; provider credentials/network/invalid data map to safe 502, unconfigured service to 503. No automatic write replay.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tmdbId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": 45745
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Draft imported; Location identifies the Admin movie",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Movie"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/media/uploads/multipart": {
+      "post": {
+        "operationId": "createMultipartMediaUpload",
+        "summary": "Create a two-hour multipart upload session",
+        "description": "Administrator and CSRF required; part grants expire after 30 minutes. Source fingerprint is required for safe resume.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MultipartUploadInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "MediaUploadGrant",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MultipartGrant"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/media/assets/{id}/multipart/complete": {
+      "post": {
+        "operationId": "completeMultipartMediaUpload",
+        "summary": "Verify listed parts and complete multipart upload",
+        "description": "Administrator role and CSRF required. All responses no-store. Completion is idempotent after upload, including processing, ready and failed states; returns current state. The worker processes verified uploads asynchronously. Ready means internal HLS availability, not viewer authorization.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "MediaAsset",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaAsset"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/media/assets/{id}/multipart": {
+      "post": {
+        "operationId": "refreshMultipartMediaUpload",
+        "summary": "Resume a pending multipart session using the original source fingerprint",
+        "description": "Administrator role and CSRF required. All responses no-store. Completion is idempotent after upload, including processing, ready and failed states; returns current state. The worker processes verified uploads asynchronously. Ready means internal HLS availability, not viewer authorization.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "MediaAsset",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MultipartGrant"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MultipartFingerprint"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5135,7 +5489,9 @@
               "processing",
               "ready",
               "failed",
-              "abandoned"
+              "abandoned",
+              "deleting",
+              "deleted"
             ]
           },
           "bytes": {
@@ -5172,6 +5528,13 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "uploadMode": {
+            "type": "string",
+            "enum": [
+              "SINGLE",
+              "MULTIPART"
+            ]
           }
         }
       },
@@ -5475,6 +5838,51 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "tmdbId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "releaseDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "runtimeMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "backdrop": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MovieRating"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -6310,6 +6718,279 @@
           }
         },
         "description": "Registration counts use currently retained identity rows and may restate after deletion. Subscription counts are current snapshots regardless of date filters. Revenue, growth, retention and viewing metrics are unavailable."
+      },
+      "MovieRating": {
+        "type": "object",
+        "required": [
+          "value",
+          "source"
+        ],
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "source": {
+            "const": "TMDB"
+          }
+        }
+      },
+      "TmdbGenre": {
+        "type": "object",
+        "required": [
+          "tmdbId",
+          "name"
+        ],
+        "properties": {
+          "tmdbId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "TmdbDetails": {
+        "type": "object",
+        "required": [
+          "tmdbId",
+          "title",
+          "synopsis",
+          "genres"
+        ],
+        "properties": {
+          "tmdbId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "synopsis": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "releaseYear": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "releaseDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "runtimeMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "backdrop": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "voteAverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10
+          },
+          "genres": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/TmdbGenre"
+            }
+          }
+        }
+      },
+      "TmdbSearchResult": {
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "totalPages"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/TmdbDetails"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "TmdbPreview": {
+        "type": "object",
+        "required": [
+          "movie",
+          "importedMovieId"
+        ],
+        "properties": {
+          "movie": {
+            "$ref": "#/components/schemas/TmdbDetails"
+          },
+          "importedMovieId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "MultipartUploadInput": {
+        "type": "object",
+        "required": [
+          "movieId",
+          "bytes",
+          "contentType",
+          "sourceFingerprint"
+        ],
+        "properties": {
+          "movieId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 1073741824
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "video/mp4"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "FULL",
+              "TRAILER",
+              null
+            ],
+            "default": "FULL",
+            "description": "Admin-classified separate source clip. Missing/null means FULL. Cannot be changed through the API."
+          },
+          "fileName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255,
+            "description": "Optional original basename: nonblank, well-formed Unicode, no path separators or control characters. Never used as a storage key."
+          },
+          "sourceFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "MultipartFingerprint": {
+        "type": "object",
+        "required": [
+          "sourceFingerprint"
+        ],
+        "properties": {
+          "sourceFingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "MultipartPart": {
+        "type": "object",
+        "required": [
+          "partNumber",
+          "bytes",
+          "uploaded",
+          "uploadUrl",
+          "headers"
+        ],
+        "properties": {
+          "partNumber": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uploaded": {
+            "type": "boolean"
+          },
+          "uploadUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MultipartGrant": {
+        "type": "object",
+        "required": [
+          "asset",
+          "partSize",
+          "parts"
+        ],
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/MediaAsset"
+          },
+          "partSize": {
+            "type": "integer",
+            "const": 16777216
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MultipartPart"
+            }
+          }
+        }
       }
     }
   }

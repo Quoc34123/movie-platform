@@ -1,0 +1,15 @@
+[Unit]
+Description=Movie Platform off-host PostgreSQL backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# Adjust /opt/movie-platform if the checkout is installed elsewhere.
+WorkingDirectory=/opt/movie-platform
+ExecStart=/usr/bin/python3 /opt/movie-platform/scripts/production/backup_postgres.py --production --env-file /opt/movie-platform/.env
+TimeoutStartSec=20min
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

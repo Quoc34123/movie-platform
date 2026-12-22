@@ -71,6 +71,9 @@
 .tableToolbar > div:first-child { flex: 1; min-width: 12rem; max-width: 26rem; }
 .tableToolbar > span { color: var(--text-secondary); font-size: var(--text-sm); padding-bottom: var(--space-3); }
 .tableScroll { overflow-x: auto; max-width: 100%; }
+.mobileSort { display: none; }
+.cellLabel { display: none; }
+.mobileColumnName { display: none; }
 .table { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--text-sm); }
 .table caption { text-align: left; color: var(--text-secondary); font-size: var(--text-xs); padding-bottom: var(--space-4); }
 .table th { color: var(--text-secondary); font-weight: var(--weight-medium); font-size: var(--text-xs); background: var(--background); white-space: nowrap; }
@@ -115,4 +118,26 @@
 .mobileOnly { display: none; }
 @media(max-width: 1180px) { .statGrid { grid-template-columns: repeat(2,minmax(0,1fr)); } .pageHeader { align-items: start; flex-direction: column; } .chartGrid { gap: var(--space-4); } }
 @media(max-width: 900px) { .sidebar,.desktopOnly { display: none; } .workspace { margin-left: 0; } .mobileOnly { display: inline-flex; } .content { padding: var(--space-6) var(--space-4); } .topbar { padding: var(--space-3) var(--space-4); gap: var(--space-2); } }
+@media (max-width: 900px) { .topbar { height: auto; min-height: 72px; padding-top: max(var(--space-3), env(safe-area-inset-top)); padding-left: max(var(--space-4), env(safe-area-inset-left)); padding-right: max(var(--space-4), env(safe-area-inset-right)); } }
 @media(max-width: 600px) { .chartGrid,.widgetGrid { grid-template-columns: minmax(0,1fr); } .statGrid { gap: var(--space-3); } .stat { padding: var(--space-4); } .card { padding: var(--space-4); } .topActions { gap: 0; } .breadcrumb a,.breadcrumb svg { display: none; } .breadcrumb { max-width: 8rem; } .dateRange { gap: var(--space-2); } .dateRange > div { flex: 1; min-width: 8rem; max-width: none; } .capabilities { grid-template-columns: minmax(0,1fr); } .capabilities dd { margin-bottom: var(--space-4); } }
+@media (max-width: 600px) {
+  .mobileSort { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); font-size: var(--text-sm); }
+  .mobileSort select { width: 100%; min-height: var(--control-md); padding: var(--space-3); color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .content { padding: var(--space-5) max(var(--space-3), env(safe-area-inset-right)) var(--space-7) max(var(--space-3), env(safe-area-inset-left)); }
+  .statGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tableToolbar > div:first-child { min-width: 100%; max-width: none; }
+  .tableScroll:has(.table) { overflow: visible; }
+  .table { display: block; }
+  .table caption { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .table thead button { display: none; }
+  .mobileColumnName { display: inline; }
+  .table tbody { display: grid; gap: var(--space-4); }
+  .table tbody tr { display: grid; min-width: 0; padding: var(--space-2) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+  .table td { display: flex; justify-content: space-between; align-items: start; gap: var(--space-3); min-width: 0; padding: var(--space-3) 0; overflow-wrap: anywhere; }
+  .table td:last-child { border-bottom: 0; }
+  .cellLabel { display: block; flex: 0 0 38%; color: var(--text-secondary); font-size: var(--text-xs); }
+  .table td > * { min-width: 0; }
+  .movieCell { min-width: 0; }
+  .actions { width: 100%; }
+}

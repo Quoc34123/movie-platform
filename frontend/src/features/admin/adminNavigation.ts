@@ -14,6 +14,7 @@ export const adminNavigation = [
 ]
 export function adminRouteTitle(pathname: string) {
   if (pathname === '/admin/uploads') return 'Upload studio'
+  if (pathname === '/admin/movies/import') return 'Import from TMDB'
   if (pathname === '/admin/movies/new') return 'Create movie'
   if (/^\/admin\/movies\/[^/]+\/edit$/.test(pathname)) return 'Edit movie'
   if (/^\/admin\/movies\/[^/]+$/.test(pathname)) return 'Movie details'

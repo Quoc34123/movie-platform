@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises'
 const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--disable-gpu'] })
 const context = await browser.newContext({ reducedMotion: 'reduce' }), page = await context.newPage(), errors = []
 page.on('pageerror', error => errors.push(error.message))
-const base = 'http://localhost:8080', ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333']
+const base = process.env.MANAGEMENT_APP_URL || 'http://localhost:8080', ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333']
 const genres = new Map([[ids[0], { id: ids[0], name: 'Drama', associatedContentCount: 2 }], [ids[1], { id: ids[1], name: 'Thriller', associatedContentCount: 0 }]])
 const users = [{ id: ids[0], name: 'Alex Viewer', email: 'alex@example.test', role: 'VIEWER', emailVerified: false, createdAt: '2026-12-13T00:00:00Z' }, { id: ids[1], name: 'Blair Admin', email: 'blair@example.test', role: 'ADMIN', emailVerified: true, createdAt: '2026-12-12T00:00:00Z' }]
 let role = 'ADMIN', creates = 0, renames = 0, removes = 0, adminReads = 0, conflict = false, lostCreate = false

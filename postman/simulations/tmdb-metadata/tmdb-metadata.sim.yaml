@@ -1,0 +1,8 @@
+simulation: tmdb-metadata
+routing: path
+mocks:
+  - name: Authored TMDB metadata fixture
+    routeKey: tmdb
+    origin:
+      - api.themoviedb.org
+    path: postman/mocks/tmdb-metadata/config.yaml

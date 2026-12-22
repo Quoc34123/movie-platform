@@ -1,0 +1,45 @@
+# Apply with: docker compose -f docker-compose.yml -f compose.production.yml up -d --build --wait
+# Supply an untracked production .env and readable TLS files first.
+services:
+  api-1:
+    depends_on: &production-dependencies !override
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment: &production-media
+      MOVIE_MEDIA_ENDPOINT: ${MOVIE_MEDIA_ENDPOINT:?Set the private R2 S3 endpoint}
+      MOVIE_MEDIA_UPLOAD_ENDPOINT: ${MOVIE_MEDIA_UPLOAD_ENDPOINT:?Set the browser-reachable R2 S3 endpoint}
+      MOVIE_MEDIA_BUCKET: ${MOVIE_MEDIA_BUCKET:?Set the media bucket}
+      MOVIE_MEDIA_REGION: ${MOVIE_MEDIA_REGION:-auto}
+      MOVIE_MEDIA_ACCESS_KEY: ${MOVIE_MEDIA_ACCESS_KEY:?Set R2 access key}
+      MOVIE_MEDIA_SECRET_KEY: ${MOVIE_MEDIA_SECRET_KEY:?Set R2 secret key}
+      MOVIE_SMTP_HOST: ${MOVIE_SMTP_HOST:?Set SMTP host}
+      MOVIE_SMTP_SERVER_PORT: ${MOVIE_SMTP_SERVER_PORT:-587}
+      MOVIE_SMTP_USERNAME: ${MOVIE_SMTP_USERNAME:?Set SMTP username}
+      MOVIE_SMTP_PASSWORD: ${MOVIE_SMTP_PASSWORD:?Set SMTP password}
+      MOVIE_SMTP_AUTH: ${MOVIE_SMTP_AUTH:-true}
+      MOVIE_SMTP_STARTTLS: ${MOVIE_SMTP_STARTTLS:-true}
+  api-2:
+    depends_on: *production-dependencies
+    environment: *production-media
+  worker:
+    depends_on: *production-dependencies
+    environment: *production-media
+  web:
+    environment:
+      MOVIE_DOMAIN: ${MOVIE_DOMAIN:?Set the production DNS name}
+      NGINX_ENVSUBST_FILTER: '^MOVIE_DOMAIN$'
+    ports: !override
+      - '80:8080'
+      - '443:8443'
+    volumes: !override
+      - ./infrastructure/nginx/production.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${MOVIE_TLS_CERT_FILE:?Set the full certificate chain file}:/etc/nginx/tls/fullchain.pem:ro
+      - ${MOVIE_TLS_KEY_FILE:?Set the private key file}:/etc/nginx/tls/privkey.pem:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+  mailpit:
+    profiles: [local-mail]
+  minio:
+    profiles: [local-media]
+  media-init:
+    profiles: [local-media]

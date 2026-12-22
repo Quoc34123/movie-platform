@@ -61,11 +61,16 @@ management:
           include: readinessState,db
 
 movie:
+  catalog:
+    tmdb-base-url: ${TMDB_BASE_URL:https://api.themoviedb.org/3}
+    tmdb-token: ${TMDB_ACCESS_TOKEN:${MOVIE_TMDB_TOKEN:}}
   billing:
     secret-key: ${MOVIE_STRIPE_SECRET_KEY:}
     webhook-secret: ${MOVIE_STRIPE_WEBHOOK_SECRET:}
     price: ${MOVIE_STRIPE_PRICE:}
   media:
+    hls-upload-concurrency: ${MOVIE_MEDIA_HLS_UPLOAD_CONCURRENCY:4}
+    codec-threads: ${MOVIE_MEDIA_CODEC_THREADS:2}
     delivery-signing-key: ${MOVIE_MEDIA_DELIVERY_SIGNING_KEY:}
     edge-secret: ${MOVIE_MEDIA_EDGE_SECRET:}
     endpoint: ${MOVIE_MEDIA_ENDPOINT:}

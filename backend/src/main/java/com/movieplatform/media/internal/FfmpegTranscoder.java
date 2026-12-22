@@ -1,6 +1,7 @@
 package com.movieplatform.media.internal;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
@@ -17,8 +18,13 @@ import java.util.Locale;
 class FfmpegTranscoder {
     private final String ffmpeg,ffprobe;
     private final MediaProcessRunner runner;
-    FfmpegTranscoder(@Value("${movie.media.ffmpeg:ffmpeg}") String ffmpeg,@Value("${movie.media.ffprobe:ffprobe}") String ffprobe,MediaProcessRunner runner) {
-        this.ffmpeg=ffmpeg; this.ffprobe=ffprobe; this.runner=runner;
+    private final int codecThreads;
+    FfmpegTranscoder(String ffmpeg,String ffprobe,MediaProcessRunner runner) { this(ffmpeg,ffprobe,runner,2); }
+    @Autowired
+    FfmpegTranscoder(@Value("${movie.media.ffmpeg:ffmpeg}") String ffmpeg,@Value("${movie.media.ffprobe:ffprobe}") String ffprobe,MediaProcessRunner runner,
+                     @Value("${movie.media.codec-threads:2}") int codecThreads) {
+        if(codecThreads<1 || codecThreads>8) throw new IllegalArgumentException("Codec threads must be between 1 and 8");
+        this.ffmpeg=ffmpeg; this.ffprobe=ffprobe; this.runner=runner; this.codecThreads=codecThreads;
     }
     void transcode(Path input,Path output,Instant deadline) {
         try {
@@ -49,6 +55,7 @@ class FfmpegTranscoder {
             var heights=new ArrayList<Integer>();
             for(int rendition:List.of(360,720,1080)) if(rendition<=height) heights.add(rendition);
             if(heights.isEmpty()) heights.add(height/2*2);
+            checkPredictedOutput(duration,heights.size());
             var master=new StringBuilder("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-INDEPENDENT-SEGMENTS\n");
             for(int target:heights) {
                 Path variant=Files.createDirectory(output.resolve(Integer.toString(target)));
@@ -57,11 +64,11 @@ class FfmpegTranscoder {
                 if(outWidth>3840) throw new ProcessingFailure(false);
                 int bitrate=target<=360?800:target<=720?2800:5000;
                 var cmd=new ArrayList<>(List.of(ffmpeg,"-nostdin","-v","error","-max_alloc","134217728","-filter_threads","1",
-                        "-protocol_whitelist","file","-format_whitelist","mov","-f","mov","-enable_drefs","0","-threads","1","-i",input.toString(),
+                        "-protocol_whitelist","file","-format_whitelist","mov","-f","mov","-enable_drefs","0","-threads",Integer.toString(codecThreads),"-i",input.toString(),
                         "-map","0:v:0"));
                 if(audio) cmd.addAll(List.of("-map","0:a:0"));
                 cmd.addAll(List.of("-sn","-dn","-map_metadata","-1","-vf","scale="+outWidth+":"+target+",setsar=1","-r","30",
-                        "-c:v","libx264","-threads","1","-preset","veryfast","-pix_fmt","yuv420p","-b:v",bitrate+"k","-maxrate",bitrate+"k","-bufsize",(bitrate*2)+"k",
+                        "-c:v","libx264","-threads",Integer.toString(codecThreads),"-preset","veryfast","-pix_fmt","yuv420p","-b:v",bitrate+"k","-maxrate",bitrate+"k","-bufsize",(bitrate*2)+"k",
                         "-g","180","-keyint_min","180","-sc_threshold","0","-flags","+cgop"));
                 if(audio) cmd.addAll(List.of("-c:a","aac","-b:a","128k","-ac","2","-ar","48000"));
                 cmd.addAll(List.of("-f","hls","-hls_time","6","-hls_list_size","0","-hls_playlist_type","vod","-hls_flags","independent_segments",
@@ -78,6 +85,11 @@ class FfmpegTranscoder {
         } catch(ProcessingFailure failure) { throw failure; }
         catch(IOException unavailable) { throw new ProcessingFailure(true); }
         catch(Exception invalid) { throw new ProcessingFailure(false); }
+    }
+    static void checkPredictedOutput(double duration,int renditions) {
+        // One segment per six seconds, one variant playlist each, plus the master.
+        if(!Double.isFinite(duration) || duration<=0 || renditions<1 ||
+                1+renditions*(Math.ceil(duration/6)+1)>HlsOutputUploader.OUTPUT_FILES) throw new ProcessingFailure(false);
     }
     private static Instant earlier(Instant first,Instant second) { return first.isBefore(second)?first:second; }
 }

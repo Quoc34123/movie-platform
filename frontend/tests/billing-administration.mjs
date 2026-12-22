@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--disable-gpu'] }), context = await browser.newContext({ reducedMotion: 'reduce' }), page = await context.newPage(), errors = []
 page.on('pageerror', error => errors.push(error.message))
-const base = 'http://localhost:8080', ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'], now = '2026-12-13T00:00:00Z'
+const base = process.env.BILLING_ADMIN_APP_URL || 'http://localhost:8080', ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'], now = '2026-12-13T00:00:00Z'
 const rows = ids.map((accountId, index) => ({ accountId, customer: { id: accountId, name: ['Alice', 'Bob'][index], email: ['alice@example.test', 'bob@example.test'][index] }, reference: ['sub_alpha', 'sub_bravo'][index], status: index ? 'past_due' : 'active', periodEnd: '2099-01-01T00:00:00Z', cancelAtPeriodEnd: !index, cancellationPending: false, premium: !index, updatedAt: now }))
 const checkouts = rows.map((row, index) => ({ accountId: row.accountId, customer: row.customer, reference: `cs_test_${index ? 'bravo' : 'alpha'}`, reservationId: row.accountId, reservedAt: `2026-12-${index ? '01' : '12'}T00:00:00Z`, expiresAt: '2000-01-01T00:00:00Z', paymentStatus: null, amountMinor: null, currency: null, paymentMethod: null }))
 let role = 'ADMIN', reads = 0, failAnalytics = false

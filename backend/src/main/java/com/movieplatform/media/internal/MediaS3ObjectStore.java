@@ -22,7 +22,7 @@ import java.util.Map;
 @Component
 class MediaS3ObjectStore implements MediaObjectStore, MediaProcessingStorage, MediaDeliveryStorage, AutoCloseable {
     private final String endpoint, uploadEndpoint, region, bucket, access, secret;
-    private S3Client client;
+    private S3Client client, transferClient, uploadClient;
     private S3Presigner signer;
     private final java.util.concurrent.Semaphore deliveryReads=new java.util.concurrent.Semaphore(2);
 
@@ -68,6 +68,12 @@ class MediaS3ObjectStore implements MediaObjectStore, MediaProcessingStorage, Me
                     .forcePathStyle(true).httpClientBuilder(UrlConnectionHttpClient.builder().connectionTimeout(Duration.ofSeconds(2)).socketTimeout(Duration.ofSeconds(5)))
                     .overrideConfiguration(config -> config.apiCallTimeout(Duration.ofSeconds(8)).apiCallAttemptTimeout(Duration.ofSeconds(6)).retryPolicy(RetryPolicy.none()))
                     .build();
+            transferClient = S3Client.builder().endpointOverride(internal).region(Region.of(region)).credentialsProvider(credentials)
+                    .forcePathStyle(true).httpClientBuilder(UrlConnectionHttpClient.builder().connectionTimeout(Duration.ofSeconds(2)).socketTimeout(Duration.ofMinutes(5)))
+                    .overrideConfiguration(config -> config.apiCallTimeout(Duration.ofMinutes(30)).apiCallAttemptTimeout(Duration.ofMinutes(20)).retryPolicy(RetryPolicy.none())).build();
+            uploadClient = S3Client.builder().endpointOverride(internal).region(Region.of(region)).credentialsProvider(credentials)
+                    .forcePathStyle(true).httpClientBuilder(UrlConnectionHttpClient.builder().connectionTimeout(Duration.ofSeconds(2)).socketTimeout(Duration.ofSeconds(30)))
+                    .overrideConfiguration(config -> config.apiCallTimeout(Duration.ofSeconds(120)).apiCallAttemptTimeout(Duration.ofSeconds(90)).retryPolicy(RetryPolicy.none())).build();
         } catch (IllegalArgumentException | SdkException invalidConfiguration) { throw new MediaProblem(503); }
     }
 
@@ -84,11 +90,56 @@ class MediaS3ObjectStore implements MediaObjectStore, MediaProcessingStorage, Me
         } catch (SdkException unavailable) { throw new MediaProblem(503); }
     }
 
+    @Override public String beginMultipart(String key, String contentType, String identity) {
+        initialize();
+        try { return client.createMultipartUpload(r -> r.bucket(bucket).key(key).contentType(contentType).metadata(Map.of("media-identity",identity))).uploadId(); }
+        catch (SdkException failure) { throw new MediaProblem(503); }
+    }
+    @Override public java.util.List<ProviderPart> listParts(String key, String uploadId) {
+        initialize();
+        try {
+            var parts = new java.util.ArrayList<ProviderPart>(); Integer marker=null;
+            for(int page=0;page<100;page++) {
+                Integer current=marker;
+                var response=client.listParts(r->r.bucket(bucket).key(key).uploadId(uploadId).partNumberMarker(current));
+                response.parts().forEach(p->parts.add(new ProviderPart(p.partNumber(),p.size(),p.eTag())));
+                if(!Boolean.TRUE.equals(response.isTruncated())) return java.util.List.copyOf(parts);
+                marker=response.nextPartNumberMarker();
+                if(marker==null) throw new MediaProblem(503);
+            }
+            throw new MediaProblem(503);
+        } catch(S3Exception failure) { throw new MediaProblem(failure.statusCode()==404?409:503); }
+        catch(SdkException failure) { throw new MediaProblem(503); }
+    }
+    @Override public SignedUpload grantPart(String key,String uploadId,int number,long bytes,Duration ttl) {
+        initialize();
+        try {
+            var signed=signer.presignUploadPart(r->r.signatureDuration(ttl).uploadPartRequest(p->p.bucket(bucket).key(key).uploadId(uploadId).partNumber(number).contentLength(bytes)));
+            Map<String,String> headers=new LinkedHashMap<>();
+            signed.signedHeaders().forEach((name,values)-> { if(!name.equalsIgnoreCase("host")) headers.put(name,String.join(",",values)); });
+            if(headers.keySet().stream().noneMatch(n->n.equalsIgnoreCase("content-length"))) throw new MediaProblem(503);
+            return new SignedUpload(signed.url().toExternalForm(),Map.copyOf(headers));
+        } catch(SdkException failure) { throw new MediaProblem(503); }
+    }
+    @Override public void completeMultipart(String key,String uploadId,java.util.List<ProviderPart> parts) {
+        initialize();
+        try {
+            var completed=parts.stream().map(p->software.amazon.awssdk.services.s3.model.CompletedPart.builder().partNumber(p.partNumber()).eTag(p.etag()).build()).toList();
+            client.completeMultipartUpload(r->r.bucket(bucket).key(key).uploadId(uploadId).ifNoneMatch("*").multipartUpload(m->m.parts(completed)));
+        } catch(SdkException failure) { throw new MediaProblem(503); }
+    }
+    @Override public void abortMultipart(String key,String uploadId) {
+        initialize();
+        try { client.abortMultipartUpload(r->r.bucket(bucket).key(key).uploadId(uploadId)); }
+        catch(S3Exception failure) { if(failure.statusCode()!=404) throw new MediaProblem(503); }
+        catch(SdkException failure) { throw new MediaProblem(503); }
+    }
+
     @Override public StoredObject head(String key) {
         initialize();
         try {
             var object = client.headObject(request -> request.bucket(bucket).key(key));
-            return new StoredObject(object.contentLength(), object.contentType(), object.eTag());
+            return new StoredObject(object.contentLength(), object.contentType(), object.eTag(), object.metadata().get("media-identity"));
         } catch (S3Exception failure) { throw new MediaProblem(failure.statusCode() == 404 ? 409 : 503); }
         catch (SdkException unavailable) { throw new MediaProblem(503); }
     }
@@ -101,7 +152,7 @@ class MediaS3ObjectStore implements MediaObjectStore, MediaProcessingStorage, Me
 
     @Override public void download(String key,String etag,long bytes,java.nio.file.Path target,java.time.Instant deadline) {
         initialize();
-        try(var response=client.getObject(request->request.bucket(bucket).key(key).ifMatch(etag))) {
+        try(var response=transferClient.getObject(request->request.bucket(bucket).key(key).ifMatch(etag))) {
             if(bytes<1 || bytes>1073741824L || response.response().contentLength()!=bytes || !"video/mp4".equals(response.response().contentType())) throw new ProcessingFailure(false);
             try(var output=java.nio.file.Files.newOutputStream(target,java.nio.file.StandardOpenOption.CREATE_NEW)) {
                 long copied=0; byte[] buffer=new byte[65536]; int read;
@@ -119,18 +170,42 @@ class MediaS3ObjectStore implements MediaObjectStore, MediaProcessingStorage, Me
 
     @Override public void upload(String key,java.nio.file.Path source,String contentType) {
         initialize();
+        final long length;
+        final String identity;
         try {
-            client.putObject(request->request.bucket(bucket).key(key).contentType(contentType).ifNoneMatch("*"),
-                    software.amazon.awssdk.core.sync.RequestBody.fromFile(source));
-        } catch(SdkException unavailable) { throw new ProcessingFailure(true); }
+            length=java.nio.file.Files.size(source);
+            var digest=java.security.MessageDigest.getInstance("SHA-256");
+            try(var input=java.nio.file.Files.newInputStream(source)) {
+                byte[] buffer=new byte[65536]; int count;
+                while((count=input.read(buffer))!=-1) digest.update(buffer,0,count);
+            }
+            identity=java.util.HexFormat.of().formatHex(digest.digest());
+        } catch(java.io.IOException | java.security.NoSuchAlgorithmException failure) { throw new ProcessingFailure(false); }
+        for(int attempt=0;attempt<3;attempt++) {
+            try {
+                uploadClient.putObject(request->request.bucket(bucket).key(key).contentType(contentType).ifNoneMatch("*").metadata(Map.of("media-identity",identity)),
+                        software.amazon.awssdk.core.sync.RequestBody.fromFile(source));
+                return;
+            } catch(SdkException failure) {
+                try {
+                    var stored=client.headObject(request->request.bucket(bucket).key(key));
+                    if(stored.contentLength()==length && identity.equals(stored.metadata().get("media-identity")) && contentType.equals(stored.contentType())) return;
+                    throw new ProcessingFailure(false);
+                } catch(S3Exception headFailure) {
+                    if(headFailure.statusCode()!=404 && headFailure.statusCode()<500) throw new ProcessingFailure(false);
+                } catch(SdkException ignored) { }
+                if(failure instanceof S3Exception s3 && s3.statusCode()<500 && s3.statusCode()!=409 && s3.statusCode()!=412 && s3.statusCode()!=429) throw new ProcessingFailure(false);
+            }
+        }
+        throw new ProcessingFailure(true);
     }
 
     @Override public void deletePrefix(String prefix) {
-        if(!prefix.matches("hls/[0-9a-f-]{36}/[0-9a-f-]{36}/")) throw new ProcessingFailure(false);
+        if(!prefix.matches("hls/[0-9a-f-]{36}/(?:[0-9a-f-]{36}/)?")) throw new ProcessingFailure(false);
         initialize();
         try {
             String continuation=null;
-            for(int page=0;page<3;page++) {
+            for(int page=0;page<1000;page++) {
                 String token=continuation;
                 var listing=client.listObjectsV2(request->request.bucket(bucket).prefix(prefix).maxKeys(1000).continuationToken(token));
                 var keys=listing.contents().stream().map(value->software.amazon.awssdk.services.s3.model.ObjectIdentifier.builder().key(value.key()).build()).toList();
@@ -156,6 +231,8 @@ class MediaS3ObjectStore implements MediaObjectStore, MediaProcessingStorage, Me
     @jakarta.annotation.PreDestroy
     @Override public synchronized void close() {
         if (client != null) client.close();
+        if (transferClient != null) transferClient.close();
+        if (uploadClient != null) uploadClient.close();
         if (signer != null) signer.close();
     }
 }

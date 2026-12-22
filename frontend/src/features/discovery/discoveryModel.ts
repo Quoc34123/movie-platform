@@ -14,7 +14,7 @@ export function discover(items: DiscoveryMovie[], filters: Filters, sort: Sort, 
     && (!filters.year || String(movie.releaseYear) === filters.year)
     && (!filters.country || movie.country === filters.country)
     && (!filters.language || movie.language === filters.language)
-    && (!filters.rating || (movie.rating !== undefined && movie.rating.value >= Number(filters.rating)))
+    && (!filters.rating || (movie.rating != null && movie.rating.value >= Number(filters.rating)))
     && (!filters.type || movie.kind === filters.type)
     && (!filters.popularity || (movie.popularity !== undefined && movie.popularity >= Number(filters.popularity))))
   return result.sort((a, b) => {

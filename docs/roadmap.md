@@ -111,6 +111,8 @@ Acceptance: one-command local startup/seed, CI evidence and a failing architectu
 
 ## Phase 08 — Production and handover
 
+Preparation on 2026-12-19: the [handover package](production/handover.md) provides a TLS Compose overlay, fail-closed preflight, backup/restore tools, six alert rules, CI configuration checks and external load script. These are locally validated artifacts, not remote acceptance. No production host/domain or off-host bucket has been provided; API 503 and Phase 07 performance failures remain open.
+
 - [ ] HTTPS deployment with two APIs, private operational endpoints and GitHub Actions.
 - [ ] Nightly off-host PostgreSQL backup, seven-day retention, actual restore evidence and operational/budget alerts.
 - [ ] External load generator; controlled Cloudflare bypass; host/dataset/duration/concurrency/error/throughput/p95 evidence and before/after results.

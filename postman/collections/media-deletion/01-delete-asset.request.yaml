@@ -1,0 +1,16 @@
+$kind: http-request
+method: DELETE
+url: '{{base_url}}/api/v1/admin/media/assets/{{media_asset_id}}'
+order: 1000
+headers:
+  Authorization: 'Bearer {{media_access}}'
+  X-CSRF-TOKEN: '{{media_csrf}}'
+  Cookie: '{{media_csrf_cookie}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Admin deletion is accepted and private', () => {
+        pm.response.to.have.status(202);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');
+        pm.expect(pm.response.json().state).to.be.oneOf(['deleting', 'deleted']);
+      });

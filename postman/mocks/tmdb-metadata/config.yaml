@@ -1,0 +1,10 @@
+version: 1
+id: 637a6836-c68d-4a22-a912-01c8792709fd
+name: tmdb-metadata
+slug: tmdb-metadata
+protocol: http
+port: 4501
+scenarios:
+  - name: default
+    path: ./handler.js
+    default: true

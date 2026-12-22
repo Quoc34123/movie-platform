@@ -5,7 +5,7 @@ const browser = await chromium.launch({ channel: 'msedge', headless: true, args:
 const context = await browser.newContext({ reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] })
 const page = await context.newPage(), errors = []
 page.on('pageerror', error => errors.push(error.message))
-const base = 'http://localhost:8080', movieId = '11111111-1111-4111-8111-111111111111'
+const base = process.env.MEDIA_LIBRARY_APP_URL || 'http://localhost:8080', movieId = '11111111-1111-4111-8111-111111111111'
 const ids = ['22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333']
 const assets = ids.map((id, index) => ({ id, movieId, fileName: ['Feature.mp4', 'Trailer.mp4'][index], kind: index ? 'TRAILER' : 'FULL', state: index ? 'failed' : 'ready', bytes: 1024, contentType: 'video/mp4', createdAt: '2026-12-13T00:00:00Z', uploadedAt: '2026-12-13T00:01:00Z', expiresAt: '2099-01-01T00:00:00Z' }))
 let role = 'ADMIN', reads = 0, previews = 0, writes = 0, completes = 0, failComplete = false, transferDelay = 0, uploaded, queries = []

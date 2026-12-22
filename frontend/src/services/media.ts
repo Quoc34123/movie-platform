@@ -1,7 +1,7 @@
 export type MediaKind = 'FULL' | 'TRAILER'
 export type MediaAsset = {
   id: string; movieId: string; state: string; bytes: number; contentType: string
-  expiresAt: string; createdAt: string; kind?: MediaKind; fileName?: string | null; uploadedAt?: string | null
+  expiresAt: string; createdAt: string; kind?: MediaKind; fileName?: string | null; uploadedAt?: string | null; uploadMode?: 'SINGLE' | 'MULTIPART'
 }
 export type MediaQuery = { limit?: number; before?: string; q?: string; kind?: string; state?: string; movieId?: string }
 export type MediaPage = { items: MediaAsset[]; nextCursor: string | null }

@@ -8,11 +8,11 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/media': {
-        target: 'http://localhost:8080',
+        target: process.env.VITE_DEV_API_TARGET ?? 'http://localhost:8080',
         changeOrigin: true,
       },
       '/api': {
-        target: 'http://localhost:8080',
+        target: process.env.VITE_DEV_API_TARGET ?? 'http://localhost:8080',
         changeOrigin: true,
       },
     },

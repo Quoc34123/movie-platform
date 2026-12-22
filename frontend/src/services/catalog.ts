@@ -1,5 +1,5 @@
 export interface Genre { id: string; name: string }
-export interface Movie { id: string; title: string; synopsis: string; releaseYear: number | null; genres: Genre[]; createdAt: string }
+export interface Movie { id: string; title: string; synopsis: string; releaseYear: number | null; genres: Genre[]; createdAt: string; tmdbId?: number | null; releaseDate?: string | null; runtimeMinutes?: number | null; poster?: string | null; backdrop?: string | null; rating?: { value: number; source: 'TMDB' | 'Platform' | 'IMDb' | 'Demo' } | null }
 export interface Page<T> { items: T[]; nextCursor: string | null }
 export interface FilmList { id: string; slug: string; name: string; description: string | null }
 export interface FilmListDetail extends FilmList { movies: Movie[] }

@@ -13,6 +13,8 @@ x-backend: &backend
     DATABASE_USER: ${POSTGRES_USER:-movie_user}
     DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
     REDIS_HOST: redis
+    TMDB_ACCESS_TOKEN: ${TMDB_ACCESS_TOKEN:-${MOVIE_TMDB_TOKEN:-}}
+    TMDB_BASE_URL: ${TMDB_BASE_URL:-https://api.themoviedb.org/3}
     MOVIE_EMAIL_TOKEN_KEY: ${MOVIE_EMAIL_TOKEN_KEY:?Set MOVIE_EMAIL_TOKEN_KEY using .env.example for local development}
     MOVIE_PUBLIC_URL: ${MOVIE_PUBLIC_URL:-http://localhost:8080}
     MOVIE_EMAIL_FROM: ${MOVIE_EMAIL_FROM:-no-reply@movie.local}
@@ -33,6 +35,8 @@ x-backend: &backend
       condition: service_healthy
     redis:
       condition: service_healthy
+    media-init:
+      condition: service_completed_successfully
   stop_grace_period: 30s
   networks:
     - default
@@ -78,6 +82,8 @@ services:
     environment:
       <<: *backend-environment
       SPRING_PROFILES_ACTIVE: prod,worker
+      MOVIE_MEDIA_HLS_UPLOAD_CONCURRENCY: ${MOVIE_MEDIA_HLS_UPLOAD_CONCURRENCY:-4}
+      MOVIE_MEDIA_CODEC_THREADS: ${MOVIE_MEDIA_CODEC_THREADS:-2}
       MOVIE_TMDB_TOKEN: ${MOVIE_TMDB_TOKEN:-}
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=40
 
@@ -162,6 +168,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-movieadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
       GOMEMLIMIT: 192MiB
+      MINIO_API_STALE_UPLOADS_EXPIRY: 24h
+      MINIO_API_STALE_UPLOADS_CLEANUP_INTERVAL: 6h
     ports:
       - "127.0.0.1:${MOVIE_MINIO_PORT:-9000}:9000"
       - "127.0.0.1:${MOVIE_MINIO_CONSOLE_PORT:-9001}:9001"
@@ -170,6 +178,27 @@ services:
     restart: unless-stopped
     mem_limit: 256m
     cpus: 0.5
+
+  media-init:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        export MC_CONFIG_DIR=/tmp/mc-config
+        until mc alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}" >/dev/null 2>&1; do sleep 1; done
+        until mc ready local >/dev/null 2>&1; do sleep 1; done
+        mc mb --ignore-existing "local/$${MOVIE_MEDIA_BUCKET}"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-movieadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      MOVIE_MEDIA_BUCKET: movie-platform-media
+    depends_on:
+      minio:
+        condition: service_started
+    restart: "no"
+    mem_limit: 64m
+    cpus: 0.1
 
   mailpit:
     image: axllent/mailpit:latest
@@ -191,6 +220,7 @@ services:
       - "127.0.0.1:${MOVIE_PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/prometheus/production-alerts.yml:/etc/prometheus/production-alerts.yml:ro
       - prometheus_data:/prometheus
     networks: [monitoring]
     healthcheck:
@@ -201,6 +231,15 @@ services:
       start_period: 30s
     mem_limit: 256m
     cpus: 0.25
+    restart: unless-stopped
+
+  pushgateway:
+    image: prom/pushgateway:v1.11.2
+    ports:
+      - "127.0.0.1:${MOVIE_PUSHGATEWAY_PORT:-9092}:9091"
+    networks: [monitoring]
+    mem_limit: 64m
+    cpus: 0.1
     restart: unless-stopped
 
   grafana:

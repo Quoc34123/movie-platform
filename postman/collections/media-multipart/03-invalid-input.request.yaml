@@ -1,0 +1,19 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/media/uploads/multipart'
+order: 3000
+headers:
+  Content-Type: application/json
+  Authorization: 'Bearer {{admin_access_token}}'
+  X-CSRF-TOKEN: '{{media_csrf}}'
+body:
+  type: json
+  content: '{}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Missing multipart source metadata returns private 400', () => {
+        pm.response.to.have.status(400);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        pm.expect(pm.response.json()).not.to.have.property('parts');
+      });

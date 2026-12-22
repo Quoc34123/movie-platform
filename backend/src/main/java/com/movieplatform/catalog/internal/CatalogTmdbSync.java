@@ -11,7 +11,6 @@ import java.util.UUID;
 
 record TmdbSyncInput(Integer tmdbId) { }
 record TmdbSyncQueued(UUID jobId) { }
-record TmdbDetails(String title, String synopsis, Integer releaseYear) { }
 
 @Service
 class CatalogTmdbSync {

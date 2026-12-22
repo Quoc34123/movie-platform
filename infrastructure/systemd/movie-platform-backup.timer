@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly Movie Platform PostgreSQL backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 UTC
+Persistent=true
+RandomizedDelaySec=15m
+Unit=movie-platform-backup.service
+
+[Install]
+WantedBy=timers.target

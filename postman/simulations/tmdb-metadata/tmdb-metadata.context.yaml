@@ -1,0 +1,11 @@
+purpose:
+  stands_in_for: Authored TMDB v3 subset from official search/movie and movie-details documentation.
+  unblocks: Real Java HTTP adapter and Catalog import without external credentials.
+assumptions:
+  - claim: Search/details use Bearer auth and language=en-US; metadata import creates a unique draft.
+    evidence: CatalogTmdbClientTests and CatalogTmdbImportTests exercise real HTTP against a local server and real PostgreSQL transactions.
+  - claim: Fixture vote, overview and image paths are demonstration values, not current live provider data.
+    evidence: postman/mocks/tmdb-metadata/sintel.json is explicitly authored.
+limits:
+  - Only the operations modeled by handler.js are supported; others return 501.
+  - A passing simulation is not proof of provider availability or a provider-certified contract.

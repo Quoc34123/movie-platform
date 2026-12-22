@@ -1,5 +1,7 @@
 # Admin Upload interface
 
+Operational update (2026-12-22): [video performance verification](media-performance-verification.md) documents multipart upload progress, cancellation and source-verified resume in the media library. Historical verification below predates those changes.
+
 2026-12-12 update: [Phase 05/06 local acceptance](phase-05-06-local-verification.md)
 adds runtime/backend/browser evidence and supersedes the applicable unverified
 local scenarios below. This record preserves the original slice's historical

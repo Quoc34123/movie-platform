@@ -66,7 +66,7 @@ class FfmpegTranscoderTests {
         assertThat(Files.readString(output.resolve("master.m3u8"))).contains("RESOLUTION=144x256");
     }
     @Test void workspaceQuotaRejectsOversizedSparseFile() throws Exception {
-        try(var file=new java.io.RandomAccessFile(root.resolve("too-large").toFile(),"rw")) { file.setLength(5L*1024*1024*1024+1); }
+        try(var file=new java.io.RandomAccessFile(root.resolve("too-large").toFile(),"rw")) { file.setLength(11L*1024*1024*1024+1); }
         assertThatThrownBy(()->MediaProcessRunner.checkWorkspace(root)).isInstanceOf(ProcessingFailure.class);
     }
     private Path fixture(int width,int height,boolean audio) throws Exception {

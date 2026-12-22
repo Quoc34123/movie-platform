@@ -68,7 +68,14 @@ try {
   await mkdir('.artifacts/player', { recursive: true })
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await page.screenshot({ path: '.artifacts/player/desktop.png', animations: 'disabled' })
-  for (const width of [768, 390]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); await expect(page.getByRole('button', { name: 'Skip forward 10 seconds' })).toBeInViewport() }
+  for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920, 2560]) {
+    for (const orientation of ['portrait', 'landscape']) {
+      await page.setViewportSize({ width, height: Math.round(width * (orientation === 'portrait' ? 1.6 : .625)) })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Player overflow at ${width}px ${orientation}`)
+      await expect(page.getByRole('button', { name: 'Skip forward 10 seconds' })).toBeVisible()
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.screenshot({ path: '.artifacts/player/mobile.png', animations: 'disabled' })
   console.log('Desktop/mobile controls verified')
   await page.setViewportSize({ width: 1440, height: 1000 })

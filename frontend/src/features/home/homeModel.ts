@@ -2,11 +2,11 @@ import type { FilmList, Genre, Movie } from '../../services/catalog'
 
 export interface HomeMovie extends Movie {
   kind: 'movie' | 'series'
-  backdrop?: string
-  poster?: string
-  runtimeMinutes?: number
+  backdrop?: string | null
+  poster?: string | null
+  runtimeMinutes?: number | null
   ageRating?: string
-  rating?: { value: number; source: 'Platform' | 'IMDb' | 'Demo' }
+  rating?: { value: number; source: 'TMDB' | 'Platform' | 'IMDb' | 'Demo' } | null
   rank?: number
 }
 export interface HomeCollection extends FilmList { artwork?: string }

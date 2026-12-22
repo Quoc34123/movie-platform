@@ -146,7 +146,7 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
     }
 
     CatalogMovie movie(UUID id, boolean publishedOnly) {
-        String sql = "SELECT id, title, synopsis, release_year, published, created_at FROM catalog_movies WHERE id = ?"
+        String sql = "SELECT id, title, synopsis, release_year, published, created_at, tmdb_id, release_date, runtime_minutes, poster_url, backdrop_url, vote_average FROM catalog_movies WHERE id = ?"
                 + (publishedOnly ? " AND published" : "");
         List<MovieRow> rows = jdbc.query(sql, CatalogStore::row, id);
         if (rows.isEmpty()) throw new CatalogProblem(404);
@@ -186,7 +186,7 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
             if (cursor.isEmpty()) throw new CatalogProblem(400);
             cursorTime = cursor.getFirst();
         }
-        String sql = "SELECT id, title, synopsis, release_year, published, created_at FROM catalog_movies WHERE 1=1"
+        String sql = "SELECT id, title, synopsis, release_year, published, created_at, tmdb_id, release_date, runtime_minutes, poster_url, backdrop_url, vote_average FROM catalog_movies WHERE 1=1"
                 + condition
                 + (before != null ? " AND (created_at, id) < (?, ?)" : "")
                 + " ORDER BY created_at DESC, id DESC LIMIT ?";
@@ -214,13 +214,17 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
                     .add(new CatalogGenre(rs.getObject("id", UUID.class), rs.getString("name")));
         }, ids.toArray());
         return rows.stream().map(row -> new CatalogMovie(row.id(), row.title(), row.synopsis(), row.releaseYear(),
-                row.published(), List.copyOf(genresByMovie.getOrDefault(row.id(), List.of())), row.createdAt())).toList();
+                row.published(), List.copyOf(genresByMovie.getOrDefault(row.id(), List.of())), row.createdAt(),
+                row.tmdbId(), row.releaseDate(), row.runtimeMinutes(), row.poster(), row.backdrop(),
+                row.voteAverage()==null ? null : new CatalogRating(row.voteAverage(),"TMDB"))).toList();
     }
 
     private static MovieRow row(ResultSet rs, int ignored) throws SQLException {
         return new MovieRow(rs.getObject("id", UUID.class), rs.getString("title"), rs.getString("synopsis"),
                 rs.getObject("release_year", Integer.class), rs.getBoolean("published"),
-                rs.getTimestamp("created_at").toInstant());
+                rs.getTimestamp("created_at").toInstant(), rs.getObject("tmdb_id", Integer.class),
+                rs.getObject("release_date", java.time.LocalDate.class), rs.getObject("runtime_minutes", Integer.class),
+                rs.getString("poster_url"), rs.getString("backdrop_url"), rs.getObject("vote_average", Double.class));
     }
 
     private void verifyGenres(List<UUID> ids) {

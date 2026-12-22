@@ -1,0 +1,14 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/tmdb/movies?q=Sintel&page=1'
+order: 3000
+headers:
+  - key: Authorization
+    value: Bearer {{access_token}}
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.environment.get('access_token')) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('Admin title search works and is no-store', () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store'); pm.expect(pm.response.json().items).to.be.an('array'); });

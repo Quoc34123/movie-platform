@@ -1,0 +1,11 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/movies/{{imported_movie_id}}'
+order: 7000
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (pm.environment.get('import_created') !== 'true') pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('Fresh imported draft is not publicly accessible', () => pm.response.to.have.status(404));

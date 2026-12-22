@@ -1,4 +1,5 @@
 import { LoginRedirect } from './features/auth/AuthRedirect'
+import './features/account/accountHistoryEvents'
 import { lazy, Suspense, useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useSearchParams, useLocation, createRoutesFromElements, matchRoutes } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
@@ -41,6 +42,7 @@ const GenreManager = lazy(() => import('./features/admin/management/GenreManager
 const UserManager = lazy(() => import('./features/admin/management/UserManager').then(module => ({ default: module.UserManager })))
 const MediaLibraryPage = lazy(() => import('./features/media/library/MediaLibraryPage').then(module => ({ default: module.MediaLibraryPage })))
 const MovieManager = lazy(() => import('./features/admin/content/MovieManager').then(module => ({ default: module.MovieManager })))
+const TmdbImport = lazy(() => import('./features/admin/content/TmdbImport').then(module => ({ default: module.TmdbImport })))
 const MovieForm = lazy(() => import('./features/admin/content/MovieForm').then(module => ({ default: module.MovieForm })))
 const MovieDetail = lazy(() => import('./features/admin/content/MovieDetail').then(module => ({ default: module.MovieDetail })))
 const HelpPage = lazy(() => import('./features/support/HelpPage').then(module => ({ default: module.HelpPage })))
@@ -174,6 +176,7 @@ function Shell() {
       <Route path="/admin" element={<AdminDashboard />} />
       <Route path="/admin/movies" element={<MovieManager />} />
       <Route path="/admin/movies/new" element={<MovieForm />} />
+      <Route path="/admin/movies/import" element={<TmdbImport />} />
       <Route path="/admin/movies/:id" element={<MovieDetail />} />
       <Route path="/admin/movies/:id/edit" element={<MovieForm />} />
       <Route path="/admin/genres" element={<GenreManager />} />
