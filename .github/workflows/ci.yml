@@ -25,8 +25,12 @@ jobs:
           MOVIE_TLS_KEY_FILE: ./README.md
           MOVIE_MEDIA_ENDPOINT: https://r2.example.com
           MOVIE_MEDIA_UPLOAD_ENDPOINT: https://r2.example.com
+          MOVIE_MEDIA_BUCKET: movie-platform-media
           MOVIE_MEDIA_ACCESS_KEY: fixture-access
           MOVIE_MEDIA_SECRET_KEY: fixture-secret
+          MOVIE_SMTP_HOST: smtp.example.com
+          MOVIE_SMTP_USERNAME: fixture-user
+          MOVIE_SMTP_PASSWORD: fixture-password
         run: docker compose --env-file .env.example -f docker-compose.yml -f compose.production.yml config --quiet
       - name: Validate production TLS proxy
         run: |
