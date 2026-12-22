@@ -1,9 +1,5 @@
 package com.movieplatform.catalog.internal;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Profile;
-import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -28,8 +24,6 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-@Component
-@Profile("worker")
 class CatalogTmdbClient {
     private static final int MAX_BODY_BYTES = 128 * 1024;
     private final String baseUrl;
@@ -38,22 +32,24 @@ class CatalogTmdbClient {
     private final HttpClient http;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    @Autowired
-    CatalogTmdbClient(@Value("${movie.catalog.tmdb-base-url:https://api.themoviedb.org/3}") String baseUrl,
-                      @Value("${movie.catalog.tmdb-token:}") String token) {
-        this(baseUrl, token, Duration.ofSeconds(5));
+    CatalogTmdbClient(String baseUrl, String token) {
+        this(baseUrl, token, Duration.ofSeconds(2), Duration.ofSeconds(5));
     }
 
     CatalogTmdbClient(String baseUrl, String token, Duration responseTimeout) {
+        this(baseUrl, token, Duration.ofSeconds(2), responseTimeout);
+    }
+
+    CatalogTmdbClient(String baseUrl, String token, Duration connectTimeout, Duration responseTimeout) {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.token = token;
         this.responseTimeout = responseTimeout;
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+        this.http = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
     }
 
     TmdbDetails fetch(int tmdbId) throws Exception {
         validate(tmdbId);
-        return request(tmdbId);
+        return parseDetails(request("/movie/" + tmdbId + "?language=en-US"), tmdbId);
     }
 
     void validate(int tmdbId) {
@@ -61,8 +57,33 @@ class CatalogTmdbClient {
         if (tmdbId <= 0) throw new IllegalArgumentException("TMDB ID must be positive");
     }
 
-    private TmdbDetails request(int tmdbId) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/movie/" + tmdbId))
+    TmdbSearchResult search(String query, int page) throws Exception {
+        validate(1);
+        if (query == null || query.isBlank() || query.codePointCount(0, query.length()) > 200
+                || malformedUnicode(query) || query.codePoints().anyMatch(Character::isISOControl)
+                || page < 1 || page > 500) throw new IllegalArgumentException("Invalid TMDB search");
+        JsonNode node = request("/search/movie?query=" + java.net.URLEncoder.encode(query.trim(), StandardCharsets.UTF_8)
+                + "&page=" + page + "&language=en-US&include_adult=false");
+        try {
+            int actualPage = positiveInteger(node.get("page"));
+            JsonNode total = node.get("total_pages");
+            if (total == null || !total.isIntegralNumber() || !total.canConvertToInt() || total.intValue() < 0)
+                throw new IOException("Invalid TMDB pagination");
+            var items = new java.util.ArrayList<TmdbDetails>();
+            JsonNode results = node.get("results");
+            if (results != null && !results.isNull()) {
+                if (!results.isArray()) throw new IOException("Invalid TMDB search results");
+                for (JsonNode result : results) {
+                    if (items.size() == 20) break;
+                    items.add(parseMovie(result, positiveInteger(result.get("id"))));
+                }
+            }
+            return new TmdbSearchResult(List.copyOf(items), actualPage, total.intValue());
+        } catch (IOException | IllegalArgumentException invalid) { throw new CatalogTmdbFailure(false, Duration.ZERO); }
+    }
+
+    private JsonNode request(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(responseTimeout).header("Accept", "application/json")
                 .header("Authorization", "Bearer " + token).GET().build();
         var pending = http.sendAsync(request, info -> new LimitedBodySubscriber(
@@ -79,35 +100,74 @@ class CatalogTmdbClient {
         }
         if (response.statusCode() != 200) throw responseFailure(
                 response.statusCode(),response.headers().firstValue("Retry-After").orElse(null));
-        try { return parse(response.body(), tmdbId); }
+        try { return decode(response.body()); }
         catch (IOException | tools.jackson.core.JacksonException invalid) { throw new CatalogTmdbFailure(false, Duration.ZERO); }
     }
 
     private static CatalogTmdbFailure responseFailure(int status,String retryAfter) {
         boolean transientFailure=status==429 || (status>=500 && status<600);
         return new CatalogTmdbFailure(transientFailure,
-                transientFailure ? CatalogTmdbRetry.retryAfter(retryAfter,java.time.Instant.now()) : Duration.ZERO);
+                transientFailure ? CatalogTmdbRetry.retryAfter(retryAfter,java.time.Instant.now()) : Duration.ZERO, status);
     }
 
-    private TmdbDetails parse(byte[] body, int expectedId) throws IOException {
-        try {
-            String payload = StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(body)).toString();
-            JsonNode node = json.readTree(payload);
-            if (node == null || node.get("id") == null || !node.get("id").isIntegralNumber()
-                    || !node.get("id").bigIntegerValue().equals(java.math.BigInteger.valueOf(expectedId)))
-                throw new IOException("TMDB movie ID mismatch");
-            String title = requiredText(node, "title", 200, false);
-            String synopsis = requiredText(node, "overview", 4000, true);
-            String releaseDate = requiredText(node, "release_date", 10, true);
-            Integer year = releaseDate.isEmpty() ? null : LocalDate.parse(releaseDate).getYear();
-            if (year != null && (year < 1888 || year > 2100)) throw new IOException("TMDB year outside catalog bounds");
-            return new TmdbDetails(title, synopsis, year);
-        } catch (DateTimeParseException | IllegalArgumentException failure) {
-            throw new IOException("Invalid TMDB movie details", failure);
+    private JsonNode decode(byte[] body) throws IOException {
+        String payload = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(body)).toString();
+        JsonNode node = json.readTree(payload);
+        if (node == null || !node.isObject()) throw new IOException("Invalid TMDB response");
+        return node;
+    }
+
+    private TmdbDetails parseDetails(JsonNode node, int expectedId) throws CatalogTmdbFailure {
+        try { return parseMovie(node, expectedId); }
+        catch (IOException | IllegalArgumentException invalid) { throw new CatalogTmdbFailure(false, Duration.ZERO); }
+    }
+
+    private TmdbDetails parseMovie(JsonNode node, int expectedId) throws IOException {
+        if (positiveInteger(node.get("id")) != expectedId) throw new IOException("TMDB movie ID mismatch");
+        String title = requiredText(node, "title", 200, false);
+        String synopsis = optionalText(node, "overview", 4000);
+        String date = optionalText(node, "release_date", 10);
+        LocalDate releaseDate;
+        try { releaseDate = date.isEmpty() ? null : LocalDate.parse(date); }
+        catch (DateTimeParseException invalid) { throw new IOException("Invalid TMDB release date"); }
+        Integer year = releaseDate == null ? null : releaseDate.getYear();
+        if (year != null && (year < 1888 || year > 2100)) throw new IOException("TMDB year outside catalog bounds");
+        JsonNode runtimeNode = node.get("runtime");
+        Integer runtime = runtimeNode != null && runtimeNode.isIntegralNumber() && runtimeNode.canConvertToInt()
+                && runtimeNode.intValue() > 0 ? runtimeNode.intValue() : null;
+        JsonNode vote = node.get("vote_average");
+        Double rating = vote != null && vote.isNumber() && Double.isFinite(vote.doubleValue())
+                && vote.doubleValue() >= 0 && vote.doubleValue() <= 10 ? vote.doubleValue() : null;
+        var genres = new java.util.LinkedHashMap<Integer,TmdbGenre>();
+        JsonNode genreNodes = node.get("genres");
+        if (genreNodes != null && !genreNodes.isNull()) {
+            if (!genreNodes.isArray() || genreNodes.size() > 20) throw new IOException("Invalid TMDB genres");
+            for (JsonNode genre : genreNodes) {
+                int id = positiveInteger(genre.get("id"));
+                genres.putIfAbsent(id, new TmdbGenre(id, requiredText(genre,"name",60,false)));
+            }
         }
+        return new TmdbDetails(title,synopsis,year,expectedId,releaseDate,runtime,List.copyOf(genres.values()),
+                image(node.get("poster_path"),"w500"),image(node.get("backdrop_path"),"w1280"),rating);
+    }
+
+    private static int positiveInteger(JsonNode node) throws IOException {
+        if (node == null || !node.isIntegralNumber() || !node.canConvertToInt() || node.intValue() <= 0)
+            throw new IOException("Invalid TMDB identifier");
+        return node.intValue();
+    }
+
+    private static String optionalText(JsonNode node, String key, int limit) throws IOException {
+        JsonNode field = node.get(key);
+        return field == null || field.isNull() ? "" : requiredText(node,key,limit,true);
+    }
+
+    private static String image(JsonNode node, String size) {
+        if (node == null || !node.isTextual()) return null;
+        String path = node.asText();
+        return path.matches("/[A-Za-z0-9_-]{1,200}\\.(?:jpg|jpeg|png|webp)")
+                ? "https://image.tmdb.org/t/p/" + size + path : null;
     }
 
     private static final class LimitedBodySubscriber implements HttpResponse.BodySubscriber<byte[]> {

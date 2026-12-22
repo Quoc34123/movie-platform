@@ -1,6 +1,3 @@
 spring:
   main:
     web-application-type: none
-movie:
-  catalog:
-    tmdb-token: ${MOVIE_TMDB_TOKEN:}

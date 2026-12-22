@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit;
 @Component
 @Profile("worker")
 class MediaProcessRunner {
-    static final long WORKSPACE_LIMIT=5L*1024*1024*1024;
+    static final long WORKSPACE_LIMIT=11L*1024*1024*1024;
     String run(List<String> command,Path workspace,Instant deadline) {
         Process process=null;
         Path log=workspace.resolve("process.log");
@@ -22,9 +22,13 @@ class MediaProcessRunner {
             process=new ProcessBuilder(command).directory(workspace.toFile()).redirectError(errorLog.toFile())
                     .redirectOutput(log.toFile()).start();
             process.getOutputStream().close();
+            long nextQuotaCheck=System.nanoTime()+TimeUnit.SECONDS.toNanos(1);
             while(!process.waitFor(200,TimeUnit.MILLISECONDS)) {
                 ProcessingFailure.checkDeadline(deadline);
-                checkWorkspace(workspace);
+                if(System.nanoTime()>=nextQuotaCheck) {
+                    checkWorkspace(workspace);
+                    nextQuotaCheck=System.nanoTime()+TimeUnit.SECONDS.toNanos(1);
+                }
                 if(Files.size(log)>65536 || Files.size(errorLog)>65536) throw new ProcessingFailure(false);
             }
             ProcessingFailure.checkDeadline(deadline);
@@ -56,7 +60,7 @@ class MediaProcessRunner {
             while(iterator.hasNext()) {
                 Path path=iterator.next();
                 bytes+=Files.size(path);
-                if(++files>2052 || bytes>WORKSPACE_LIMIT) throw new ProcessingFailure(false);
+                if(++files>4100 || bytes>WORKSPACE_LIMIT) throw new ProcessingFailure(false);
             }
         }
     }

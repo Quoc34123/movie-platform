@@ -72,4 +72,4 @@
   .toolbar > p { flex-basis: 100%; order: 3; margin: 0; } .toolbar > div:has(select) { max-width: none; min-width: 0; flex-basis: 8rem; }
   .preview { font-size: var(--text-xs); }
 }
-@media (max-width: 479px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .viewControls { gap: var(--space-1); } .viewControls button { width: var(--control-sm); } .list > article { grid-template-columns: 6rem minmax(0, 1fr); gap: var(--space-4); } }
+@media (max-width: 479px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .viewControls { gap: var(--space-1); } .viewControls button { width: var(--control-md); } .list > article { grid-template-columns: 6rem minmax(0, 1fr); gap: var(--space-4); } }

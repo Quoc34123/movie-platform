@@ -46,10 +46,10 @@ class MediaUploadTests {
         var grant = create();
         assertThat(grant.asset().state()).isEqualTo("pending_upload");
         assertThat(grant.asset().bytes()).isEqualTo(4);
-        assertThat(grant.asset().expiresAt()).isBetween(before.plusSeconds(590), Instant.now().plusSeconds(610));
+        assertThat(grant.asset().expiresAt()).isBetween(before.plusSeconds(3590), Instant.now().plusSeconds(3610));
         String key = key(grant.asset().id());
         assertThat(key).isEqualTo("originals/" + movie + "/" + grant.asset().id() + ".mp4");
-        verify(objects).grant(eq(key), eq(4L), eq("video/mp4"), eq(Duration.ofMinutes(10)));
+        verify(objects).grant(eq(key), eq(4L), eq("video/mp4"), eq(Duration.ofMinutes(60)));
         for (Long bytes : List.of(0L, -1L, 1073741825L)) {
             assertProblem(400, () -> uploads.create(admin, new UploadInput(movie, bytes, "video/mp4")));
         }
@@ -147,7 +147,7 @@ class MediaUploadTests {
     @Test void cleanupFailureAndCrashRemainDurablyRetryable() {
         var asset = create().asset();
         jdbc.update("UPDATE media_assets SET created_at=CURRENT_TIMESTAMP-INTERVAL '25 hours' WHERE id=?", asset.id());
-        var cleanup = new MediaUploadCleanup(uploads, objects);
+        var cleanup = new MediaUploadCleanup(uploads, objects, objects);
         doThrow(new MediaProblem(503)).when(objects).delete(anyString());
         cleanup.sweep();
         assertThat(uploads.asset(asset.id()).state()).isEqualTo("abandoned");
@@ -218,6 +218,110 @@ class MediaUploadTests {
         assertThat(uploads.complete(named.id()).uploadedAt()).isNotNull();
         for(String name : List.of(" ","a/b.mp4","a\\b.mp4","bad\n.mp4","x".repeat(256),String.valueOf((char)0xD800)))
             assertProblem(400,()->uploads.create(admin,new UploadInput(movie,4L,"video/mp4","FULL",name)));
+    }
+
+    @Test void deletionImmediatelyRevokesPlaybackAndHidesTheAsset() {
+        var asset=create().asset();
+        uploads.complete(asset.id());
+        var claim=processing.claim().orElseThrow();
+        assertThat(processing.publish(claim)).isTrue();
+        assertThat(processing.findPlayable(asset.id())).isPresent();
+
+        var deleting=uploads.requestDeletion(asset.id());
+
+        assertThat(deleting.state()).isEqualTo("deleting");
+        assertThat(processing.findPlayable(asset.id())).isEmpty();
+        assertThat(uploads.list(20,null,null,null,movie,null).items()).extracting(MediaAsset::id).doesNotContain(asset.id());
+    }
+
+    @Test void deletionIsIdempotentAndMissingAssetsReturnNotFound() {
+        var asset=create().asset();
+        assertThat(uploads.requestDeletion(asset.id()).state()).isEqualTo("deleting");
+        assertThat(uploads.requestDeletion(asset.id()).state()).isEqualTo("deleting");
+        assertProblem(404,()->uploads.requestDeletion(UUID.randomUUID()));
+    }
+
+    @Test void deletionCleanupWaitsForAnActiveProcessingLease() {
+        var asset=create().asset();
+        uploads.complete(asset.id());
+        var claim=processing.claim().orElseThrow();
+        uploads.requestDeletion(asset.id());
+
+        assertThat(uploads.claimCleanup()).isEmpty();
+        assertThat(processing.publish(claim)).isFalse();
+        processing.fail(claim,true);
+        assertThat(uploads.claimCleanup()).extracting(CleanupUpload::id).containsExactly(asset.id());
+    }
+
+    @Test void deletionWaitsForPendingGrantAndReconcilesDeletedTombstones() {
+        var asset=create().asset();
+        uploads.requestDeletion(asset.id());
+        assertThat(uploads.claimCleanup()).isEmpty();
+        jdbc.update("UPDATE media_assets SET expires_at=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE id=?",asset.id());
+        assertThat(uploads.claimCleanup()).extracting(CleanupUpload::id).containsExactly(asset.id());
+    }
+
+    @Test void deletionCleanupRemovesSourceAndHlsThenReconcilesTheTombstone() {
+        var asset=create().asset();
+        uploads.complete(asset.id());
+        var claim=processing.claim().orElseThrow();
+        assertThat(processing.publish(claim)).isTrue();
+        uploads.requestDeletion(asset.id());
+        var cleanup=new MediaUploadCleanup(uploads,objects,objects);
+
+        cleanup.sweep();
+        assertThat(uploads.asset(asset.id()).state()).isEqualTo("deleted");
+        verify(objects).delete(key(asset.id()));
+        verify(objects).deletePrefix("hls/"+asset.id()+"/");
+        assertThat(uploads.claimCleanup()).isEmpty();
+
+        jdbc.update("UPDATE media_assets SET cleanup_retry_at=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE id=?",asset.id());
+        cleanup.sweep();
+        verify(objects,times(2)).delete(key(asset.id()));
+        verify(objects,times(2)).deletePrefix("hls/"+asset.id()+"/");
+    }
+
+    @Test void deletionStorageFailureStaysPendingAndRetries() {
+        var asset=create().asset();
+        uploads.requestDeletion(asset.id());
+        jdbc.update("UPDATE media_assets SET expires_at=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE id=?",asset.id());
+        var cleanup=new MediaUploadCleanup(uploads,objects,objects);
+        doThrow(new MediaProblem(503)).doNothing().when(objects).delete(key(asset.id()));
+
+        cleanup.sweep();
+        assertThat(uploads.asset(asset.id()).state()).isEqualTo("deleting");
+        jdbc.update("UPDATE media_assets SET cleanup_retry_at=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE id=?",asset.id());
+        cleanup.sweep();
+        assertThat(uploads.asset(asset.id()).state()).isEqualTo("deleted");
+        verify(objects,times(2)).delete(key(asset.id()));
+    }
+
+    @Test void multipartValidatesPartsFingerprintExpiryAndCompletionRecovery() {
+        when(objects.beginMultipart(anyString(),anyString(),anyString())).thenReturn("provider-upload");
+        when(objects.listParts(anyString(),anyString())).thenReturn(List.of());
+        when(objects.grantPart(anyString(),anyString(),anyInt(),anyLong(),any())).thenReturn(new SignedUpload("https://storage.example.test/part",Map.of("content-length","4")));
+        String fingerprint="a".repeat(64);
+        var grant=uploads.createMultipart(admin,new MultipartInput(movie,4L,"video/mp4","FULL",null,fingerprint));
+        UUID id=grant.asset().id(); String key=key(id);
+        assertThat(grant.partSize()).isEqualTo(16777216);
+        assertThat(grant.parts()).hasSize(1);
+        assertProblem(409,()->uploads.refreshMultipart(id,new MultipartFingerprint("b".repeat(64))));
+        assertProblem(409,()->uploads.completeMultipart(id));
+        when(objects.listParts(key,"provider-upload")).thenReturn(List.of(new ProviderPart(1,3,"etag")));
+        assertProblem(400,()->uploads.completeMultipart(id));
+        when(objects.listParts(key,"provider-upload")).thenReturn(List.of(new ProviderPart(1,4,"etag"),new ProviderPart(1,4,"etag")));
+        assertProblem(400,()->uploads.completeMultipart(id));
+        when(objects.listParts(key,"provider-upload")).thenReturn(List.of(new ProviderPart(1,4,"etag")));
+        doThrow(new MediaProblem(503)).when(objects).completeMultipart(anyString(),anyString(),anyList());
+        when(objects.head(key)).thenReturn(new StoredObject(4,"video/mp4","final",id.toString()));
+        assertThat(uploads.completeMultipart(id).state()).isEqualTo("uploaded");
+        assertThat(uploads.completeMultipart(id).state()).isEqualTo("uploaded");
+        assertProblem(409,()->uploads.refreshMultipart(id,new MultipartFingerprint(fingerprint)));
+        var expired=uploads.createMultipart(admin,new MultipartInput(movie,4L,"video/mp4","FULL",null,fingerprint));
+        jdbc.update("UPDATE media_assets SET expires_at=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE id=?",expired.asset().id());
+        assertProblem(409,()->uploads.refreshMultipart(expired.asset().id(),new MultipartFingerprint(fingerprint)));
+        new MediaUploadCleanup(uploads,objects,objects).sweep();
+        verify(objects).abortMultipart(key(expired.asset().id()),"provider-upload");
     }
 
     private UploadGrant create() { return uploads.create(admin, new UploadInput(movie, 4L, "video/mp4")); }

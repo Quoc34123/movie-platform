@@ -1,6 +1,10 @@
 package com.movieplatform.media.internal;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -11,6 +15,8 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 import java.util.Comparator;
 import java.util.UUID;
 
@@ -21,48 +27,57 @@ class MediaProcessingWorker {
     private final MediaProcessingStore store;
     private final MediaProcessingStorage storage;
     private final FfmpegTranscoder transcoder;
+    private final HlsOutputUploader uploader;
+    private final MeterRegistry metrics;
     private final Path base;
-    MediaProcessingWorker(MediaProcessingStore store,MediaProcessingStorage storage,FfmpegTranscoder transcoder,
-                          @Value("${movie.media.workspace:/media-work}") String workspace) {
+    MediaProcessingWorker(MediaProcessingStore store,MediaProcessingStorage storage,FfmpegTranscoder transcoder,String workspace) {
+        this(store,storage,transcoder,new HlsOutputUploader(storage,4),new SimpleMeterRegistry(),workspace);
+    }
+    @Autowired
+    MediaProcessingWorker(MediaProcessingStore store,MediaProcessingStorage storage,FfmpegTranscoder transcoder,HlsOutputUploader uploader,
+                          MeterRegistry metrics,@Value("${movie.media.workspace:/media-work}") String workspace) {
         this.store=store; this.storage=storage; this.transcoder=transcoder; this.base=Path.of(workspace).toAbsolutePath().normalize();
+        this.uploader=uploader; this.metrics=metrics;
     }
     @Scheduled(scheduler="mediaProcessingScheduler",fixedDelayString="${movie.media.processing-interval:5000}",initialDelayString="${movie.media.processing-interval:5000}")
     void sweep() {
         var next=store.claim();
         if(next.isEmpty()) return;
         var claim=next.get();
+        long totalStart=System.nanoTime();
+        recordStage("queue_wait",Math.max(0,Duration.between(claim.queuedAt(),Instant.now()).toNanos()));
         Path directory=base.resolve(claim.token().toString());
         Instant deadline=Instant.now().plusSeconds(1800);
         try {
             Files.createDirectories(base);
             Files.createDirectory(directory);
             Path input=directory.resolve("input.mp4"),output=Files.createDirectory(directory.resolve("output"));
-            storage.download(claim.key(),claim.etag(),claim.bytes(),input,deadline);
-            transcoder.transcode(input,output,Instant.now().plusSeconds(1200).isBefore(deadline)?Instant.now().plusSeconds(1200):deadline);
+            timed("download",()->storage.download(claim.key(),claim.etag(),claim.bytes(),input,deadline));
+            Instant encodeDeadline=Instant.now().plusSeconds(1200);
+            timed("encode",()->transcoder.transcode(input,output,encodeDeadline.isBefore(deadline)?encodeDeadline:deadline));
             MediaProcessRunner.checkWorkspace(directory);
-            try(var paths=Files.walk(output)) {
-                var files=paths.filter(path->Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)).sorted(Comparator.comparing(path->path.equals(output.resolve("master.m3u8"))?1:0)).toList();
-                long bytes=0;
-                if(files.isEmpty() || files.size()>2048 || !files.contains(output.resolve("master.m3u8"))) throw new ProcessingFailure(false);
-                for(Path file:files) {
-                    bytes+=Files.size(file);
-                    if(bytes>4L*1024*1024*1024 || Files.size(file)==0) throw new ProcessingFailure(false);
-                }
-                for(Path file:files) {
-                    ProcessingFailure.checkDeadline(deadline);
-                    String relative=output.relativize(file).toString().replace('\\','/');
-                    storage.upload(claim.prefix()+relative,file,relative.endsWith(".m3u8")?"application/vnd.apple.mpegurl":"video/mp2t");
-                }
-            }
+            long uploadStart=System.nanoTime();
+            try { uploader.upload(claim.prefix(),output,deadline); }
+            finally { recordStage("upload",System.nanoTime()-uploadStart); }
             ProcessingFailure.checkDeadline(deadline);
             if(!store.publish(claim)) store.fail(claim,true);
         } catch(RuntimeException | IOException failure) {
             store.fail(claim,!(failure instanceof ProcessingFailure classified) || classified.retryable());
             log.warn("Media processing attempt failed for asset {} ({})",claim.assetId(),failure.getClass().getSimpleName());
         } finally {
+            recordStage("total",System.nanoTime()-totalStart);
             try { removeWorkspace(claim.token()); store.workspaceCleaned(claim.token()); }
             catch(RuntimeException | IOException failure) { log.warn("Media workspace cleanup will retry for asset {}",claim.assetId()); }
         }
+    }
+    private void timed(String stage,Runnable operation) {
+        long start=System.nanoTime();
+        try { operation.run(); }
+        finally { recordStage(stage,System.nanoTime()-start); }
+    }
+    private void recordStage(String stage,long nanos) {
+        Timer.builder("movie.media.processing.stage").tag("stage",stage).register(metrics).record(nanos,TimeUnit.NANOSECONDS);
+        log.info("Media processing stage {} completed in {} ms",stage,TimeUnit.NANOSECONDS.toMillis(nanos));
     }
     @Scheduled(scheduler="mediaProcessingCleanupScheduler",fixedDelayString="${movie.media.processing-cleanup-interval:60000}",initialDelayString="${movie.media.processing-cleanup-interval:60000}")
     void cleanup() {

@@ -1,0 +1,14 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/media/assets/{{multipart_asset_id}}/multipart/complete'
+order: 7000
+headers:
+  Authorization: 'Bearer {{admin_access_token}}'
+  X-CSRF-TOKEN: '{{media_csrf}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Missing source parts cannot be queued for encoding', () => {
+        pm.response.to.have.status(409);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+      });

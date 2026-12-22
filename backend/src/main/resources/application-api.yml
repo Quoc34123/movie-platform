@@ -8,3 +8,9 @@ spring:
 management:
   server:
     port: 9091
+
+movie:
+  catalog:
+    # Keep interactive admin imports tolerant of slow TLS setup and TMDB responses.
+    tmdb-connect-timeout: 15s
+    tmdb-response-timeout: 30s

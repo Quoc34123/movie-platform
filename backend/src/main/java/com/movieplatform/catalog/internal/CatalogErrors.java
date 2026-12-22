@@ -17,6 +17,7 @@ class CatalogErrors {
     CatalogErrors(ApiErrorWriter errors) { this.errors = errors; }
     @ExceptionHandler(CatalogProblem.class)
     void failure(CatalogProblem failure, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (failure instanceof TmdbRateLimited limited) response.setHeader("Retry-After",Long.toString(limited.seconds));
         errors.write(request, response, failure.status());
     }
 }

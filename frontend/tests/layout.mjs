@@ -22,7 +22,7 @@ try {
   await dialog.getByRole('button', { name: 'Search collection' }).click()
   await page.waitForURL('**/search?q=Interstellar')
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'TV Series' }).click()
-  await page.getByRole('heading', { name: 'TV series', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'TV Series', exact: true }).waitFor()
   await page.getByRole('link', { name: 'Terms of service', exact: true }).click()
   await page.getByRole('heading', { name: 'Terms of service' }).waitFor()
   await mkdir('../.artifacts/layout', { recursive: true })

@@ -38,10 +38,15 @@
 .page > .searchForm { margin-bottom: var(--space-7); max-width: var(--dialog-wide-width); }
 .filterToolbar { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: end; margin-bottom: var(--space-4); }
 .filterToolbar > div { flex: 1 1 10rem; max-width: 17rem; }
+.mobileFilter { display: none; }
+.drawerFilters { display: grid; gap: var(--space-5); padding-top: var(--space-5); }
 .scope { font-size: var(--text-xs); margin-bottom: var(--space-5); }
 .resultCount { font-size: var(--text-sm); color: var(--text-secondary); margin-block: var(--space-5); }
 .more { display: flex; justify-content: center; padding: var(--space-7); }
 @media (max-width: 767px) {
+  .desktopFilter { display: none; }
+  .mobileFilter { display: block; margin-bottom: var(--space-5); }
+  .mobileFilter button { width: 100%; }
   .page { padding: var(--space-5) var(--space-4) var(--space-7); }
   .overlay.overlay { padding: var(--space-5); width: calc(100% - var(--space-4)); height: calc(100svh - var(--space-4)); max-height: calc(100svh - var(--space-4)); }
   .searchForm { flex-wrap: wrap; gap: var(--space-3); }

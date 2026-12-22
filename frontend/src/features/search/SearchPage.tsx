@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Search } from 'lucide-react'
-import { Button, EmptyState, ErrorState, Input, Select, Tabs } from '../../ui'
+import { ArrowRight, Search, SlidersHorizontal } from 'lucide-react'
+import { Button, Drawer, EmptyState, ErrorState, Input, Select, Tabs } from '../../ui'
 import { MovieCard, MovieGrid } from '../discovery/DiscoveryComponents'
 import { discover, readFilters, readSort } from '../discovery/discoveryModel'
 import { useDiscoveryGenres } from '../discovery/useDiscoveryFeed'
@@ -11,6 +11,7 @@ import { useSearchResults } from './useSearchResults'
 import s from './Search.module.css'
 
 export function SearchPage({ scope = 'guest' }: { scope?: string }) {
+  const [filterOpen, setFilterOpen] = useState(false)
   const [params, setParams] = useSearchParams(); const query = (params.get('q') || '').trim()
   const latest = useRef(params); useLayoutEffect(() => { latest.current = params }, [params])
   const results = useSearchResults(query); const genres = useDiscoveryGenres()
@@ -24,8 +25,11 @@ export function SearchPage({ scope = 'guest' }: { scope?: string }) {
   const matchingIds = new Set(filtered.map(movie => movie.id))
   const visible = params.has('sort') && params.get('sort') !== 'relevance' ? filtered : results.items.filter(movie => matchingIds.has(movie.id))
   const years = [...new Set(results.items.map(movie => movie.releaseYear).filter((year): year is number => year !== null))].sort((a, b) => b - a)
+  const filterControls = <><Select label="Genre" value={filters.genre} onChange={event => update('genre', event.target.value)}><option value="">All genres</option>{filters.genre && !genres.genres.some(genre => genre.id === filters.genre) && <option value={filters.genre}>Selected genre</option>}{genres.genres.map(genre => <option key={genre.id} value={genre.id}>{genre.name}</option>)}</Select><Select label="Release year" value={filters.year} onChange={event => update('year', event.target.value)}><option value="">All years</option>{filters.year && !years.includes(Number(filters.year)) && <option value={filters.year}>{filters.year}</option>}{years.map(year => <option key={year} value={year}>{year}</option>)}</Select><Select label="Sort by" value={params.get('sort') === 'relevance' ? 'relevance' : params.has('sort') ? sort : 'relevance'} onChange={event => update('sort', event.target.value)}><option value="relevance">Newest added</option><option value="latest">Latest releases</option><option value="az">Title A–Z</option><option value="za">Title Z–A</option></Select>{(filters.genre || filters.year) && <Button variant="ghost" onClick={clear}>Clear filters</Button>}</>
   const content = <>
-    <div className={s.filterToolbar}><Select label="Genre" value={filters.genre} onChange={event => update('genre', event.target.value)}><option value="">All genres</option>{filters.genre && !genres.genres.some(genre => genre.id === filters.genre) && <option value={filters.genre}>Selected genre</option>}{genres.genres.map(genre => <option key={genre.id} value={genre.id}>{genre.name}</option>)}</Select><Select label="Release year" value={filters.year} onChange={event => update('year', event.target.value)}><option value="">All years</option>{filters.year && !years.includes(Number(filters.year)) && <option value={filters.year}>{filters.year}</option>}{years.map(year => <option key={year} value={year}>{year}</option>)}</Select><Select label="Sort by" value={params.get('sort') === 'relevance' ? 'relevance' : params.has('sort') ? sort : 'relevance'} onChange={event => update('sort', event.target.value)}><option value="relevance">Newest added</option><option value="latest">Latest releases</option><option value="az">Title A–Z</option><option value="za">Title Z–A</option></Select>{(filters.genre || filters.year) && <Button variant="ghost" onClick={clear}>Clear filters</Button>}</div>
+    <div className={`${s.filterToolbar} ${s.desktopFilter}`}>{filterControls}</div>
+    <div className={s.mobileFilter}><Button variant="secondary" onClick={() => setFilterOpen(true)}><SlidersHorizontal size={18} aria-hidden="true" />Filters and sort{(filters.genre || filters.year) ? ' (active)' : ''}</Button></div>
+    {filterOpen && <Drawer open onOpenChange={setFilterOpen} title="Filter search results"><div className={s.drawerFilters}>{filterControls}<Button onClick={() => setFilterOpen(false)}>Show results</Button></div></Drawer>}
     {genres.error && <div className={s.inlineError} role="alert"><span>Genres could not be loaded.</span><Button variant="secondary" size="sm" onClick={genres.retry}>Retry genres</Button></div>}
     <p className={s.scope}>Filtering and sorting apply to loaded results. The search API currently supports movies; TV series, people, ratings and popularity are not available.</p>
     <p className={s.resultCount} role="status" aria-live="polite">{results.loading && !results.items.length ? 'Searching the collection…' : `${filtered.length} ${filtered.length === 1 ? 'result' : 'results'} · ${results.items.length} loaded`}{results.hasMore && ' · more available'}</p>

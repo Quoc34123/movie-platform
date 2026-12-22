@@ -1,0 +1,21 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/media/assets/{{multipart_asset_id}}/multipart'
+order: 5000
+headers:
+  Content-Type: application/json
+  Authorization: 'Bearer {{admin_access_token}}'
+  X-CSRF-TOKEN: '{{media_csrf}}'
+body:
+  type: json
+  content: '{"sourceFingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Resume returns same asset and fresh missing-part capability', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        const body = pm.response.json();
+        pm.expect(body.asset.id).to.equal(pm.collectionVariables.get('multipart_asset_id'));
+        pm.expect(body.parts[0].uploaded).to.equal(false);
+      });

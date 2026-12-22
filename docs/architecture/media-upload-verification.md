@@ -1,5 +1,7 @@
 # Private Media upload foundation
 
+Operational update (2026-12-22): [video performance verification](media-performance-verification.md) documents sixty-minute single PUT grants and the additional resumable multipart flow. Historical verification below predates those changes.
+
 Date: 2026-12-05. This is the first Phase 05 slice: an administrator can upload and verify a private source asset. An `uploaded` asset is not yet transcoded, published or playable. FFmpeg/HLS, Billing, playback authorization and the Admin Upload UI remain later work.
 
 ## Contract and operation

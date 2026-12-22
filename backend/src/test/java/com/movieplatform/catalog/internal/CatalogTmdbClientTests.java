@@ -39,7 +39,10 @@ class CatalogTmdbClientTests {
 
     @Test void fetchesBoundedDetailsWithServerSideBearer() throws Exception {
         TmdbDetails details = new CatalogTmdbClient(baseUrl, "test-token").fetch(11);
-        assertThat(details).isEqualTo(new TmdbDetails("Updated", "Plain text", 2014));
+        assertThat(details.title()).isEqualTo("Updated");
+        assertThat(details.releaseYear()).isEqualTo(2014);
+        assertThat(details.tmdbId()).isEqualTo(11);
+        assertThat(details.releaseDate()).isEqualTo(java.time.LocalDate.of(2014, 11, 5));
         assertThat(authorization.get()).isEqualTo("Bearer test-token");
     }
 
@@ -107,6 +110,63 @@ class CatalogTmdbClientTests {
                 .isInstanceOfSatisfying(CatalogTmdbFailure.class,failure -> {
                     assertThat(failure.transientFailure()).isTrue();
                     assertThat(failure.retryAfter()).isEqualTo(Duration.ofSeconds(60));
+                    assertThat(failure.providerStatus()).isEqualTo(429);
                 });
     }
+    @Test void normalizesOptionalMetadataAndSafeImages() throws Exception {
+        response.set("""
+                {"id":11,"title":"Movie","overview":null,"release_date":null,"runtime":0,
+                 "poster_path":"/abc.jpg","backdrop_path":"https://evil.example/x.jpg","vote_average":11,
+                 "genres":[{"id":18,"name":"Drama"},{"id":18,"name":"Drama"}]}
+                """);
+        var details = new CatalogTmdbClient(baseUrl,"test-token").fetch(11);
+        assertThat(details.synopsis()).isEmpty();
+        assertThat(details.releaseDate()).isNull();
+        assertThat(details.runtimeMinutes()).isNull();
+        assertThat(details.poster()).isEqualTo("https://image.tmdb.org/t/p/w500/abc.jpg");
+        assertThat(details.backdrop()).isNull();
+        assertThat(details.voteAverage()).isNull();
+        assertThat(details.genres()).containsExactly(new TmdbGenre(18,"Drama"));
+    }
+
+    @Test void searchesEncodedTitlesAndAcceptsNullResults() throws Exception {
+        var query = new AtomicReference<String>();
+        server.createContext("/3/search/movie", exchange -> {
+            query.set(exchange.getRequestURI().getRawQuery());
+            byte[] data = "{\"page\":2,\"total_pages\":3,\"results\":null}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200,data.length);
+            try(var stream=exchange.getResponseBody()) { stream.write(data); }
+        });
+        var result = new CatalogTmdbClient(baseUrl,"test-token").search("A & B",2);
+        assertThat(result.items()).isEmpty();
+        assertThat(result.page()).isEqualTo(2);
+        assertThat(result.totalPages()).isEqualTo(3);
+        assertThat(query.get()).contains("query=A+%26+B","page=2","language=en-US","include_adult=false");
+    }
+
+    @Test void searchesAtMostTwentyValidatedMovieSummaries() throws Exception {
+        server.createContext("/3/search/movie", exchange -> {
+            String item = "{\"id\":11,\"title\":\"Movie\",\"overview\":null,\"release_date\":\"\",\"poster_path\":\"/abc.jpg\",\"vote_average\":7.5}";
+            byte[] data = ("{\"page\":1,\"total_pages\":1,\"results\":[" +
+                    String.join(",",java.util.Collections.nCopies(25,item)) + "]}").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200,data.length);
+            try(var stream=exchange.getResponseBody()) { stream.write(data); }
+        });
+        var result = new CatalogTmdbClient(baseUrl,"test-token").search("Movie",1);
+        assertThat(result.items()).hasSize(20);
+        assertThat(result.items().getFirst().voteAverage()).isEqualTo(7.5);
+        assertThat(result.items().getFirst().genres()).isEmpty();
+        assertThat(result.items().getFirst().runtimeMinutes()).isNull();
+    }
+
+    @Test void rejectsOversizedFieldsMalformedUnicodeAndInvalidGenres() {
+        var client = new CatalogTmdbClient(baseUrl,"test-token");
+        response.set("{\"id\":11,\"title\":\"" + "x".repeat(201) + "\"}");
+        assertThatThrownBy(() -> client.fetch(11)).isInstanceOf(CatalogTmdbFailure.class);
+        response.set("{\"id\":11,\"title\":\"Movie\",\"genres\":[{\"id\":0,\"name\":\"Drama\"}]}");
+        assertThatThrownBy(() -> client.fetch(11)).isInstanceOf(CatalogTmdbFailure.class);
+        response.set("{\"id\":11,\"title\":\"" + "\\ud800" + "\"}");
+        assertThatThrownBy(() -> client.fetch(11)).isInstanceOf(CatalogTmdbFailure.class);
+    }
+
 }

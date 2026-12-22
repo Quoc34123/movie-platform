@@ -1,0 +1,17 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/tmdb/movies/45745/import'
+order: 6000
+headers:
+  - key: Authorization
+    value: Bearer {{access_token}}
+  - key: X-CSRF-TOKEN
+    value: "{{csrf_token}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.environment.get('access_token')) pm.execution.skipRequest();
+      if (pm.environment.get('allow_tmdb_import') !== 'true') pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('Duplicate TMDB import rejected', () => pm.response.to.have.status(409));

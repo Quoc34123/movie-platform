@@ -66,6 +66,25 @@ class MediaUploadApiTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("uploaded")).andExpect(header().string("Cache-Control", "no-store"));
     }
 
+    @Test void multipartEndpointsEnforceAdminCsrfAndFingerprint() throws Exception {
+        String route="/api/v1/admin/media/uploads/multipart";
+        String payload=json.writeValueAsString(Map.of("movieId",movie,"bytes",4,"contentType","video/mp4","sourceFingerprint","a".repeat(64)));
+        mvc.perform(post(route).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isUnauthorized());
+        mvc.perform(post(route).with(csrf()).header("Authorization","Bearer "+viewer).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
+        mvc.perform(post(route).header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
+        when(objects.beginMultipart(anyString(),anyString(),anyString())).thenReturn("provider-id");
+        when(objects.listParts(anyString(),anyString())).thenReturn(java.util.List.of());
+        when(objects.grantPart(anyString(),anyString(),anyInt(),anyLong(),any())).thenReturn(new SignedUpload("https://storage.example.test/part",Map.of("content-length","4")));
+        String body=mvc.perform(post(route).with(csrf()).header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isCreated()).andExpect(header().string("Cache-Control","no-store")).andExpect(jsonPath("$.asset.uploadMode").value("MULTIPART"))
+                .andExpect(jsonPath("$.parts[0].bytes").value(4)).andReturn().getResponse().getContentAsString();
+        String id=json.readTree(body).get("asset").get("id").asText();
+        String refresh="/api/v1/admin/media/assets/"+id+"/multipart";
+        mvc.perform(post(refresh).with(csrf()).header("Authorization","Bearer "+admin).contentType(MediaType.APPLICATION_JSON).content("{\"sourceFingerprint\":\""+"b".repeat(64)+"\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(post(refresh+"/complete").header("Authorization","Bearer "+admin)).andExpect(status().isForbidden());
+    }
+
     @Test void invalidAndMissingAssetsReturnSafeProblems() throws Exception {
         mvc.perform(post("/api/v1/admin/media/uploads").with(csrf()).header("Authorization", "Bearer " + admin).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest()).andExpect(header().string("Cache-Control", "no-store"));
@@ -74,6 +93,24 @@ class MediaUploadApiTests {
         when(objects.grant(anyString(), anyLong(), anyString(), any())).thenThrow(new MediaProblem(503));
         mvc.perform(post("/api/v1/admin/media/uploads").with(csrf()).header("Authorization", "Bearer " + admin).contentType(MediaType.APPLICATION_JSON).content(input()))
                 .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.detail").value("The service is temporarily unavailable."));
+    }
+
+    @Test void deletingAnAssetRequiresAdminAndCsrfAndReturnsAnIdempotentTombstone() throws Exception {
+        var grant=mvc.perform(post("/api/v1/admin/media/uploads").with(csrf()).header("Authorization","Bearer "+admin)
+                .contentType(MediaType.APPLICATION_JSON).content(input())).andExpect(status().isCreated()).andReturn();
+        String id=json.readTree(grant.getResponse().getContentAsString()).get("asset").get("id").asText();
+        String route="/api/v1/admin/media/assets/"+id;
+
+        mvc.perform(delete(route).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(delete(route).header("Authorization","Bearer "+viewer).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(delete(route).header("Authorization","Bearer "+admin)).andExpect(status().isForbidden());
+        mvc.perform(delete(route).header("Authorization","Bearer "+admin).with(csrf()))
+                .andExpect(status().isAccepted()).andExpect(header().string("Cache-Control","no-store"))
+                .andExpect(jsonPath("$.state").value("deleting"));
+        mvc.perform(delete(route).header("Authorization","Bearer "+admin).with(csrf()))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.state").value("deleting"));
+        mvc.perform(delete("/api/v1/admin/media/assets/"+UUID.randomUUID()).header("Authorization","Bearer "+admin).with(csrf()))
+                .andExpect(status().isNotFound());
     }
 
     @Test void libraryRequiresAdminValidatesFiltersAndReturnsOnlyPrivateMetadata() throws Exception {

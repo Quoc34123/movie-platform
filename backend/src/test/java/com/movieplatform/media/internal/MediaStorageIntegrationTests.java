@@ -39,6 +39,7 @@ class MediaStorageIntegrationTests {
             .withCommand("server", "/data").withExposedPorts(9000).waitingFor(Wait.forHttp("/minio/health/ready").forPort(9000));
     @Autowired MediaUploads uploads;
     @Autowired MediaObjectStore objects;
+    @Autowired MediaProcessingStorage processingStorage;
     @Autowired JdbcTemplate jdbc;
 
     static String endpoint() { return "http://" + minio.getHost() + ":" + minio.getMappedPort(9000); }
@@ -73,7 +74,7 @@ class MediaStorageIntegrationTests {
         var abandoned = uploads.create(UUID.randomUUID(), new UploadInput(movie, 4L, "video/mp4"));
         put(abandoned);
         jdbc.update("UPDATE media_assets SET created_at=CURRENT_TIMESTAMP-INTERVAL '25 hours',expires_at=CURRENT_TIMESTAMP-INTERVAL '24 hours'");
-        new MediaUploadCleanup(uploads, objects).sweep();
+        new MediaUploadCleanup(uploads, objects, processingStorage).sweep();
         assertThat(uploads.asset(abandoned.asset().id()).state()).isEqualTo("abandoned");
         assertThat(jdbc.queryForObject("SELECT cleanup_completed_at IS NOT NULL FROM media_assets WHERE id=?", Boolean.class, abandoned.asset().id())).isTrue();
         String retained = jdbc.queryForObject("SELECT object_key FROM media_assets WHERE id=?", String.class, grant.asset().id());
@@ -83,8 +84,35 @@ class MediaStorageIntegrationTests {
         // Simulate an upload that was admitted before expiry but commits after the first cleanup.
         put(abandoned);
         jdbc.update("UPDATE media_assets SET cleanup_retry_at=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE id=?", abandoned.asset().id());
-        new MediaUploadCleanup(uploads, objects).sweep();
+        new MediaUploadCleanup(uploads, objects, processingStorage).sweep();
         assertThatThrownBy(() -> objects.head(deleted)).isInstanceOfSatisfying(MediaProblem.class, error -> assertThat(error.status()).isEqualTo(409));
+    }
+
+    @Test void multipartRoundTripResumesAndRejectsDifferentSource() throws Exception {
+        UUID movie=UUID.randomUUID();
+        jdbc.update("INSERT INTO catalog_movies(id,title,synopsis,published) VALUES (?,'Multipart fixture','',false)",movie);
+        String fingerprint="a".repeat(64);
+        long length=16L*1024*1024+17;
+        var grant=uploads.createMultipart(UUID.randomUUID(),new MultipartInput(movie,length,"video/mp4","FULL","test.mp4",fingerprint));
+        assertThat(grant.asset().uploadMode()).isEqualTo("MULTIPART");
+        assertThat(grant.parts()).hasSize(2);
+        assertThatThrownBy(()->uploads.refreshMultipart(grant.asset().id(),new MultipartFingerprint("b".repeat(64))))
+                .isInstanceOfSatisfying(MediaProblem.class,e->assertThat(e.status()).isEqualTo(409));
+        assertThatThrownBy(()->uploads.completeMultipart(grant.asset().id())).isInstanceOfSatisfying(MediaProblem.class,e->assertThat(e.status()).isEqualTo(409));
+        putPart(grant.parts().getFirst(),new byte[16*1024*1024]);
+        var refreshed=uploads.refreshMultipart(grant.asset().id(),new MultipartFingerprint(fingerprint));
+        assertThat(refreshed.parts().getFirst().uploaded()).isTrue();
+        assertThat(refreshed.parts().getFirst().uploadUrl()).isNull();
+        putPart(refreshed.parts().getLast(),new byte[17]);
+        assertThat(uploads.completeMultipart(grant.asset().id()).state()).isEqualTo("uploaded");
+        assertThat(uploads.completeMultipart(grant.asset().id()).state()).isEqualTo("uploaded");
+        assertThatThrownBy(()->uploads.refreshMultipart(grant.asset().id(),new MultipartFingerprint(fingerprint)))
+                .isInstanceOfSatisfying(MediaProblem.class,e->assertThat(e.status()).isEqualTo(409));
+    }
+    private void putPart(MultipartPart part,byte[] bytes) throws Exception {
+        var request=HttpRequest.newBuilder(URI.create(part.uploadUrl()));
+        part.headers().forEach((name,value)-> { if(!name.equalsIgnoreCase("content-length")) request.header(name,value); });
+        assertThat(HttpClient.newHttpClient().send(request.PUT(HttpRequest.BodyPublishers.ofByteArray(bytes)).build(),HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
     }
 
     private void put(UploadGrant grant) throws Exception {

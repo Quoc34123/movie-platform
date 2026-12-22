@@ -1,0 +1,14 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/tmdb/movies/45745'
+order: 4000
+headers:
+  - key: Authorization
+    value: Bearer {{access_token}}
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.environment.get('access_token')) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('Sintel metadata preview', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().movie.tmdbId).to.equal(45745); pm.expect(pm.response.json().movie.title).to.equal('Sintel'); });

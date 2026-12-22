@@ -1,5 +1,7 @@
 localResources:
   collections:
+    - ../postman/collections/tmdb-metadata
+    - ../postman/collections/media-multipart
     - ../postman/collections/account-deletion
     - ../postman/collections/activity-my-list
     - ../postman/collections/billing-sandbox

@@ -7,10 +7,15 @@ import java.time.Duration;
 class CatalogTmdbFailure extends IOException {
     private final boolean transientFailure;
     private final Duration retryAfter;
+    private final Integer providerStatus;
     CatalogTmdbFailure(boolean transientFailure, Duration retryAfter) {
-        super(transientFailure ? "Transient TMDB failure" : "Invalid TMDB response");
-        this.transientFailure=transientFailure; this.retryAfter=retryAfter;
+        this(transientFailure, retryAfter, null);
     }
+    CatalogTmdbFailure(boolean transientFailure, Duration retryAfter, Integer providerStatus) {
+        super(transientFailure ? "Transient TMDB failure" : "Invalid TMDB response");
+        this.transientFailure=transientFailure; this.retryAfter=retryAfter; this.providerStatus=providerStatus;
+    }
+    Integer providerStatus() { return providerStatus; }
     boolean transientFailure() { return transientFailure; }
     Duration retryAfter() { return retryAfter; }
 }

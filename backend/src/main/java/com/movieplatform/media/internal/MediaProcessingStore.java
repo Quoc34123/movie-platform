@@ -9,6 +9,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 @Service
 class MediaProcessingStore implements MediaLibrary {
@@ -25,12 +26,13 @@ class MediaProcessingStore implements MediaLibrary {
                 AND processing_lease_until<=CURRENT_TIMESTAMP AND processing_attempts>=3
                 """);
             var rows=jdbc.query("""
-                SELECT * FROM media_assets WHERE processing_attempts<3 AND
+                SELECT *,GREATEST(uploaded_at,processing_retry_at) AS queued_at FROM media_assets WHERE processing_attempts<3 AND
                 ((state='uploaded' AND processing_retry_at<=CURRENT_TIMESTAMP) OR
                  (state='processing' AND processing_lease_until<=CURRENT_TIMESTAMP))
                 ORDER BY processing_retry_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
                 """,(rs,n)->new ProcessingClaim(rs.getObject("id",UUID.class),UUID.randomUUID(),
-                    rs.getString("object_key"),rs.getString("verified_etag"),rs.getLong("expected_bytes")));
+                    rs.getString("object_key"),rs.getString("verified_etag"),rs.getLong("expected_bytes"),
+                    rs.getTimestamp("queued_at").toInstant()));
             if(rows.isEmpty()) return Optional.empty();
             var claim=rows.getFirst();
             jdbc.update("""
@@ -107,7 +109,8 @@ class MediaProcessingStore implements MediaLibrary {
     }
 }
 
-record ProcessingClaim(UUID assetId,UUID token,String key,String etag,long bytes) {
+record ProcessingClaim(UUID assetId,UUID token,String key,String etag,long bytes,Instant queuedAt) {
+    ProcessingClaim(UUID assetId,UUID token,String key,String etag,long bytes) { this(assetId,token,key,etag,bytes,Instant.now()); }
     String prefix() { return "hls/"+assetId+"/"+token+"/"; }
 }
 record ProcessingGarbage(UUID assetId,UUID token) {

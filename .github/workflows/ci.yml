@@ -11,6 +11,38 @@ permissions:
   contents: read
 
 jobs:
+  production-package:
+    name: Production package validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile operations scripts
+        run: python -m py_compile scripts/production/preflight.py scripts/production/backup_postgres.py scripts/production/restore_drill.py
+      - name: Validate Compose overlay
+        env:
+          MOVIE_DOMAIN: example.com
+          MOVIE_TLS_CERT_FILE: ./README.md
+          MOVIE_TLS_KEY_FILE: ./README.md
+          MOVIE_MEDIA_ENDPOINT: https://r2.example.com
+          MOVIE_MEDIA_UPLOAD_ENDPOINT: https://r2.example.com
+          MOVIE_MEDIA_ACCESS_KEY: fixture-access
+          MOVIE_MEDIA_SECRET_KEY: fixture-secret
+        run: docker compose --env-file .env.example -f docker-compose.yml -f compose.production.yml config --quiet
+      - name: Validate production TLS proxy
+        run: |
+          mkdir -p "$RUNNER_TEMP/movie-tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -subj '/CN=example.com' \
+            -keyout "$RUNNER_TEMP/movie-tls/privkey.pem" \
+            -out "$RUNNER_TEMP/movie-tls/fullchain.pem" >/dev/null 2>&1
+          chmod 644 "$RUNNER_TEMP/movie-tls/privkey.pem"
+          docker run --rm -e MOVIE_DOMAIN=example.com -e NGINX_ENVSUBST_FILTER='^MOVIE_DOMAIN$' \
+            -v "$PWD/infrastructure/nginx/production.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+            -v "$RUNNER_TEMP/movie-tls:/etc/nginx/tls:ro" \
+            nginx/nginx-unprivileged:1.30.8-alpine3.24 nginx -t
+      - name: Validate alert rules
+        run: docker run --rm --entrypoint /bin/promtool -v "$PWD/infrastructure/prometheus:/etc/prometheus:ro" prom/prometheus:v3.16.0 check rules /etc/prometheus/production-alerts.yml
+
   frontend:
     name: Frontend CI
     runs-on: ubuntu-latest

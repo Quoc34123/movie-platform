@@ -1,9 +1,11 @@
 import type { BillingPlan, BillingSubscription, PaymentReceipt } from './billing'
 import type { MediaAsset, UploadGrant, MediaPreviewGrant, MediaKind, MediaQuery, MediaPage } from './media'
+import type { MultipartGrant } from './multipart'
 import type { SavedMoviePage, WatchProgress, ProgressInput, ContinuePage } from './activity'
 import type { PlaybackSession, PlaybackMode } from './playback'
 import type { AdminMovie, MovieInput } from './admin'
 import type { Genre, Page } from './catalog'
+import type { TmdbPage, TmdbPreview } from './tmdb'
 import type { AdminUserQuery, AdminUserPage, AdminUserDetail, GenreUsage } from './administration'
 import { billingQuery, type AdminPlanCatalog, type AdminBillingQuery, type SubscriptionRow, type CheckoutRow, type BillingPage, type BillingAnalytics } from './adminBilling'
 export type Profile = { id: string; name: string }
@@ -30,6 +32,9 @@ export class ApiError extends Error {
 }
 
 export class IdentityClient {
+  tmdbSearch(q: string, page: number, signal?: AbortSignal) { return this.request<TmdbPage>(`/admin/tmdb/movies?${new URLSearchParams({ q, page: String(page) })}`, 'GET', undefined, true, signal) }
+  tmdbMovie(id: number, signal?: AbortSignal) { return this.request<TmdbPreview>(`/admin/tmdb/movies/${id}`, 'GET', undefined, true, signal) }
+  tmdbImport(id: number) { return this.request<AdminMovie>(`/admin/tmdb/movies/${id}/import`, 'POST', undefined, false) }
   #access: string | null = null
   #csrf: CsrfGrant | null = null
   #csrfPending: Promise<CsrfGrant> | null = null
@@ -174,8 +179,12 @@ export class IdentityClient {
   removeMovie(profileId: string, movieId: string) { return this.request<void>(`/profiles/${encodeURIComponent(profileId)}/my-list/${encodeURIComponent(movieId)}`, 'DELETE') }
   mediaAssets(query: MediaQuery, signal?: AbortSignal) { const params = new URLSearchParams(); for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== '') params.set(key, String(value)); return this.request<MediaPage>(`/admin/media/assets?${params}`, 'GET', undefined, true, signal) }
   mediaUpload(movieId: string, bytes: number, kind: MediaKind = 'FULL', fileName?: string) { return this.request<UploadGrant>('/admin/media/uploads', 'POST', { movieId, bytes, contentType: 'video/mp4', ...(kind === 'FULL' ? {} : { kind }), ...(fileName === undefined ? {} : { fileName }) }) }
+  mediaMultipartUpload(movieId: string, bytes: number, kind: MediaKind, fileName: string, sourceFingerprint: string, signal?: AbortSignal) { return this.request<MultipartGrant>('/admin/media/uploads/multipart', 'POST', { movieId, bytes, contentType: 'video/mp4', kind, fileName, sourceFingerprint }, true, signal) }
+  mediaMultipartSession(id: string, sourceFingerprint: string, signal?: AbortSignal) { return this.request<MultipartGrant>(`/admin/media/assets/${encodeURIComponent(id)}/multipart`, 'POST', { sourceFingerprint }, true, signal) }
+  mediaMultipartComplete(id: string) { return this.request<MediaAsset>(`/admin/media/assets/${encodeURIComponent(id)}/multipart/complete`, 'POST') }
   mediaAsset(id: string) { return this.request<MediaAsset>(`/admin/media/assets/${encodeURIComponent(id)}`) }
   mediaComplete(id: string) { return this.request<MediaAsset>(`/admin/media/assets/${encodeURIComponent(id)}/complete`, 'POST') }
+  mediaDelete(id: string) { return this.request<MediaAsset>(`/admin/media/assets/${encodeURIComponent(id)}`, 'DELETE') }
   mediaPreview(id: string) { return this.request<MediaPreviewGrant>(`/admin/media/assets/${encodeURIComponent(id)}/preview`, 'POST') }
   billingPlans() { return this.request<BillingPlan>('/billing/plans') }
   billingPaymentStatus() { return this.request<PaymentReceipt>('/billing/checkout/status') }

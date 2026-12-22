@@ -1,5 +1,7 @@
 # Private HLS processing
 
+Operational update (2026-12-22): [video performance verification](media-performance-verification.md) documents the current bounded parallel HLS uploads, configurable codec threads, larger output/workspace limits and stage timings. The limits and sequential-upload description below record the original implementation.
+
 Date: 2026-12-05. This continues Phase 05 from verified uploads to internally playable HLS. It adds no viewer download route, entitlement check, playback session or public origin. Billing and the upload UI remain future work.
 
 ## Processing and recovery

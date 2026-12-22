@@ -1,0 +1,13 @@
+.search { display: grid; gap: var(--space-3); max-width: 38rem; }
+.search input { padding: var(--space-3); background: var(--surface-elevated); color: inherit; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.results { list-style: none; margin: var(--space-4) 0; padding: 0; display: grid; gap: var(--space-4); }
+.results li { display: flex; gap: var(--space-4); align-items: center; padding: var(--space-4); border-bottom: 1px solid var(--border); }
+.results h2 { font-size: var(--text-lg); }
+.results img { width: 5rem; height: 7.5rem; object-fit: cover; border-radius: var(--radius-sm); }
+.pagination { display: flex; gap: var(--space-4); justify-content: space-between; }
+.attribution { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-5); }
+.attribution img { width: 5rem; }
+.backdrop { width: 100%; border-radius: var(--radius-sm); }
+.poster { max-width: 10rem; margin-top: var(--space-4); border-radius: var(--radius-sm); }
+
+@media (max-width: 480px) { .results li { padding-inline: 0; } .results img { width: 3.5rem; height: 5.25rem; } }

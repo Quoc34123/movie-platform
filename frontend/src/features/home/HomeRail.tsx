@@ -5,7 +5,7 @@ import { Button, IconButton, Skeleton } from '../../ui'
 import { watchHref, type HomeMovie } from './homeModel'
 import s from './HomePage.module.css'
 
-export function Artwork({ src, title, className = '', eager = false }: { src?: string; title: string; className?: string; eager?: boolean }) {
+export function Artwork({ src, title, className = '', eager = false }: { src?: string | null; title: string; className?: string; eager?: boolean }) {
   const [failed, setFailed] = useState<string>(); const [loaded, setLoaded] = useState<string>()
   return <span className={`${s.artwork} ${className}`} aria-hidden="true">{src && failed !== src ? <img src={src} alt="" width="500" height="750" loading={eager ? 'eager' : 'lazy'} decoding="async" className={loaded === src ? s.loaded : ''} onLoad={() => setLoaded(src)} onError={() => setFailed(src)} /> : <span className={s.artFallback}><Film size={32} strokeWidth={1} /><span>{title}</span><small>Artwork unavailable</small></span>}</span>
 }

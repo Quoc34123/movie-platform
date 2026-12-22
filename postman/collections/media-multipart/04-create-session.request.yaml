@@ -1,0 +1,26 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/media/uploads/multipart'
+order: 4000
+headers:
+  Content-Type: application/json
+  Authorization: 'Bearer {{admin_access_token}}'
+  X-CSRF-TOKEN: '{{media_csrf}}'
+body:
+  type: json
+  content: '{"movieId":"{{movie_id}}","bytes":4,"contentType":"video/mp4","kind":"FULL","fileName":"multipart-fixture.mp4","sourceFingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Create durable private multipart session with bounded part grant', () => {
+        pm.response.to.have.status(201);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        const body = pm.response.json();
+        pm.expect(body.asset.state).to.equal('pending_upload');
+        pm.expect(body.partSize).to.equal(16777216);
+        pm.expect(body.parts).to.have.length(1);
+        pm.expect(body.parts[0]).to.include({partNumber: 1, bytes: 4, uploaded: false});
+        pm.expect(body.parts[0].uploadUrl).to.be.a('string');
+        pm.expect(body).not.to.have.property('uploadId');
+        pm.collectionVariables.set('multipart_asset_id', body.asset.id);
+      });

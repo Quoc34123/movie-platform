@@ -1,0 +1,18 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/media/assets/{{multipart_asset_id}}/multipart'
+order: 6000
+headers:
+  Content-Type: application/json
+  Authorization: 'Bearer {{admin_access_token}}'
+  X-CSRF-TOKEN: '{{media_csrf}}'
+body:
+  type: json
+  content: '{"sourceFingerprint":"1111111111111111111111111111111111111111111111111111111111111111"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Different source cannot reuse uploaded parts', () => {
+        pm.response.to.have.status(409);
+        pm.expect(pm.response.json()).not.to.have.property('parts');
+      });

@@ -54,8 +54,11 @@ class MediaS3ObjectStoreTests {
             var source=work.resolve("input.mp4"); java.nio.file.Files.write(source,new byte[]{1,2,3,4});
             String prefix="hls/"+UUID.randomUUID()+"/"+UUID.randomUUID()+"/";
             String retained="hls/"+UUID.randomUUID()+"/"+UUID.randomUUID()+"/master.m3u8";
+            String assetPrefix="hls/"+UUID.randomUUID()+"/";
+            String assetOutput=assetPrefix+UUID.randomUUID()+"/master.m3u8";
             store.upload(prefix+"segment00000.ts",source,"video/mp2t");
             store.upload(retained,source,"application/vnd.apple.mpegurl");
+            store.upload(assetOutput,source,"application/vnd.apple.mpegurl");
             String key="originals/"+UUID.randomUUID()+".mp4";
             var signed=store.grant(key,4,"video/mp4",Duration.ofMinutes(10));
             assertThat(put(signed,new byte[]{1,2,3,4},false)).isEqualTo(200);
@@ -67,6 +70,8 @@ class MediaS3ObjectStoreTests {
             store.deletePrefix(prefix); store.deletePrefix(prefix);
             assertProblem(409,()->store.head(prefix+"segment00000.ts"));
             assertThat(store.head(retained).bytes()).isEqualTo(4);
+            store.deletePrefix(assetPrefix);
+            assertProblem(409,()->store.head(assetOutput));
             assertThatThrownBy(()->store.deletePrefix("hls/")).isInstanceOf(ProcessingFailure.class);
         }
     }

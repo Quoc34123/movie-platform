@@ -16,3 +16,4 @@
 .actionMenu { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media(max-width: 760px) { .editor { padding: var(--space-4); } .genreGrid { grid-template-columns: repeat(2,minmax(0,1fr)); } .detailGrid { grid-template-columns: minmax(0,1fr); } .posterPreview { min-height: 12rem; } }
+img.poster { object-fit: cover; } img.posterPreview { display: block; width: 100%; height: auto; min-height: 0; padding: 0; }

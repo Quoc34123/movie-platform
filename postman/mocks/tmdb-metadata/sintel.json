@@ -1,0 +1,20 @@
+{
+  "id": 45745,
+  "title": "Sintel",
+  "overview": "Local contract fixture: a young woman searches for a dragon.",
+  "release_date": "2010-09-30",
+  "runtime": 14,
+  "genres": [
+    {
+      "id": 16,
+      "name": "Animation"
+    },
+    {
+      "id": 14,
+      "name": "Fantasy"
+    }
+  ],
+  "poster_path": "/sintel.jpg",
+  "backdrop_path": "/sintel-bg.jpg",
+  "vote_average": 7.4
+}

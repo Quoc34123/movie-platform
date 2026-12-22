@@ -1,0 +1,107 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TMDB metadata dependency subset",
+    "version": "3",
+    "description": "Locally documented subset from official TMDB references; not a complete vendor specification."
+  },
+  "servers": [
+    {
+      "url": "https://api.themoviedb.org/3"
+    }
+  ],
+  "security": [
+    {
+      "tmdbBearer": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "tmdbBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/search/movie": {
+      "get": {
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "en-US"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated results (20 movie summaries per page)"
+          },
+          "401": {
+            "description": "Invalid credentials"
+          },
+          "429": {
+            "description": "Rate limit; may include Retry-After"
+          }
+        }
+      }
+    },
+    "/movie/{movie_id}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "movie_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "en-US"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Movie details: id,title,overview,release_date,runtime,genres,poster_path,backdrop_path,vote_average; optional metadata may be null"
+          },
+          "401": {
+            "description": "Invalid credentials"
+          },
+          "404": {
+            "description": "Movie not found"
+          },
+          "429": {
+            "description": "Rate limit"
+          }
+        }
+      }
+    }
+  }
+}

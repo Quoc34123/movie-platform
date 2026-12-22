@@ -60,6 +60,9 @@
 .banner { background: #422006; color: #fef3c7; }
 .footer { border-color: var(--border); color: var(--text-secondary); }
 .deletion button.danger { color: #fecaca; border-color: #991b1b; background: #450a0a; }
+@media (pointer: coarse) {
+  .inline button, .setting button, .confirm button, .add button { min-height: var(--control-md); }
+}
 .home { width: 100%; min-height: min(720px, 78svh); margin: 0; padding: 96px max(5vw, 24px) 80px; display: flex; align-items: end; background: linear-gradient(90deg, #09090bf5 0%, #09090ba8 47%, #09090b20 100%), linear-gradient(0deg, #09090b, transparent 45%), url('./assets/home-horizon.jpg') center / cover no-repeat; }
 .heroCopy { width: min(670px, 100%); }
 .heroCopy h1 { font-size: clamp(48px, 6vw, 88px); }

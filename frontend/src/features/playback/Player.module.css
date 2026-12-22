@@ -28,3 +28,19 @@ button.centerPlay { position: absolute; top: 50%; left: 50%; transform: translat
 .stop { align-self: end; margin-top: var(--space-3); }.watchInfo { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; justify-content: space-between; padding-top: var(--space-5); font-size: var(--text-xs); color: var(--text-secondary); line-height: var(--leading-relaxed); }.watchInfo p { margin: 0; max-width: 48rem; }.watchInfo nav { display: flex; gap: var(--space-4); }.watchInfo a { color: var(--text); }.message { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: var(--space-4); color: var(--text-secondary); font-size: var(--text-sm); line-height: var(--leading-relaxed); }.message[role="alert"] { color: var(--error-text); }
 @media (max-width: 767px) { .watchPage { padding: var(--space-4) var(--space-3) var(--space-5); }.watchHeader { align-items: start; }.watchHeader > div:last-child { min-width: 8rem; max-width: 10rem; }.controls { padding: var(--space-6) var(--space-3) var(--space-2); }.controlRow, .rightControls { gap: 0; }.controlRow button { width: var(--control-md); min-width: var(--control-md); padding: var(--space-2); }.volume input, .settingsTrigger span { display: none; }.volume { margin-left: auto; }.rightControls { margin-left: 0; }.time { padding-inline: var(--space-1); font-size: 10px; }.topBar { padding: var(--space-4); }.topBar > span:last-child { display: none; }.settings { inset: var(--space-2) var(--space-2) auto auto; max-height: calc(100% - var(--space-4)); padding: var(--space-4); }.player { min-height: 16rem; border-radius: var(--radius-sm); }.startup { padding: var(--space-7) var(--space-4); } }
 @media (max-width: 479px) { .controlRow { flex-wrap: wrap; }.rightControls { margin-left: auto; }.time { font-size: 10px; } }
+@media (max-width: 479px) {
+  .watchHeader { flex-wrap: wrap; }
+  .watchHeader > div:last-child { width: 100%; max-width: none; }
+  .player { min-height: 18rem; }
+  .controlRow { display: grid; grid-template-columns: repeat(3, var(--control-md)) minmax(0, 1fr); gap: 0; }
+  .time { justify-self: end; align-self: center; }
+  .volume { grid-column: 1; grid-row: 2; margin-left: 0; }
+  .rightControls { grid-column: 2 / -1; grid-row: 2; justify-self: end; margin-left: 0; }
+  .settings { top: auto; bottom: calc(2 * var(--control-md) + var(--space-6)); max-height: calc(100% - 2 * var(--control-md) - var(--space-8)); }
+  .watchInfo nav { flex-wrap: wrap; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .player { min-height: min(100svh, 18rem); }
+  .topBar { padding: var(--space-2) var(--space-4); }
+  .controls { padding-top: var(--space-4); }
+}
