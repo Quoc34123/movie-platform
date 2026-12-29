@@ -1,3 +1,4 @@
+import { contentKind } from '../../services/catalog'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Search, SlidersHorizontal } from 'lucide-react'
@@ -21,7 +22,7 @@ export function SearchPage({ scope = 'guest' }: { scope?: string }) {
   function clear() { const next = new URLSearchParams(latest.current); next.delete('genre'); next.delete('year'); latest.current = next; setParams(next) }
   const filters = readFilters(new URLSearchParams({ genre: params.get('genre') || '', year: params.get('year') || '' }))
   const requestedSort = readSort(params); const sort = requestedSort === 'popular' || requestedSort === 'rating' ? 'latest' : requestedSort
-  const filtered = discover(results.items.map(movie => ({ ...movie, kind: 'movie' as const })), filters, sort)
+  const filtered = discover(results.items.map(movie => ({ ...movie, kind: contentKind(movie) })), filters, sort)
   const matchingIds = new Set(filtered.map(movie => movie.id))
   const visible = params.has('sort') && params.get('sort') !== 'relevance' ? filtered : results.items.filter(movie => matchingIds.has(movie.id))
   const years = [...new Set(results.items.map(movie => movie.releaseYear).filter((year): year is number => year !== null))].sort((a, b) => b - a)
@@ -34,7 +35,7 @@ export function SearchPage({ scope = 'guest' }: { scope?: string }) {
     <p className={s.scope}>Filtering and sorting apply to loaded results. The search API currently supports movies; TV series, people, ratings and popularity are not available.</p>
     <p className={s.resultCount} role="status" aria-live="polite">{results.loading && !results.items.length ? 'Searching the collection…' : `${filtered.length} ${filtered.length === 1 ? 'result' : 'results'} · ${results.items.length} loaded`}{results.hasMore && ' · more available'}</p>
     {!results.loading && !results.error && !filtered.length && <EmptyState title="No films found" description={filters.genre || filters.year ? 'Try removing a filter, or load more titles to find a match.' : 'Try a shorter title, check the spelling, or search for a word from the story.'} action={filters.genre || filters.year ? <Button variant="secondary" onClick={clear}>Clear filters</Button> : <Link to="/browse">Explore the collection <ArrowRight size={16} aria-hidden="true" /></Link>} />}
-    <MovieGrid view="grid" loading={results.loading && !results.items.length}>{visible.map(movie => <MovieCard movie={{ ...movie, kind: 'movie' }} key={movie.id} demo={false} onPreview={() => {}} renderText={text => <Highlight text={text} query={query} />} showSynopsis save={null} />)}</MovieGrid>
+    <MovieGrid view="grid" loading={results.loading && !results.items.length}>{visible.map(movie => <MovieCard movie={{ ...movie, kind: contentKind(movie) }} key={movie.id} demo={false} onPreview={() => {}} renderText={text => <Highlight text={text} query={query} />} showSynopsis save={null} />)}</MovieGrid>
     {results.error && <ErrorState title="Could not load search results" description={results.items.length ? 'Your loaded results are preserved. Retry the next page.' : 'Check your connection and try again.'} onRetry={results.retry} />}
     {results.hasMore && !results.error && <div className={s.more}><Button variant="secondary" loading={results.loading} onClick={() => void results.loadMore()}>Load more</Button></div>}
   </>

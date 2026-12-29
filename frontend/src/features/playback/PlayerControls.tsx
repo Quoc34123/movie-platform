@@ -9,6 +9,11 @@ export interface StreamSettings {
   qualities: { id: number; label: string }[]; audio: { id: number; label: string }[]; subtitles: { id: number; label: string }[]
   quality: number; audioId: number; subtitleId: number; height?: number
 }
+type SafariVideo = HTMLVideoElement & {
+  webkitEnterFullscreen?: () => void
+  webkitExitFullscreen?: () => void
+  webkitDisplayingFullscreen?: boolean
+}
 export function PlayerControls({ video, root, label, stream, onQuality, onAudio, onSubtitle, onSeek, onVolume, onMute, onRate, error }: { video: RefObject<HTMLVideoElement | null>; root: RefObject<HTMLDivElement | null>; label: string; stream: StreamSettings; onQuality: (id: number) => void; onAudio: (id: number) => void; onSubtitle: (id: number) => void; onSeek: (position: number) => void; onVolume: (volume: number) => void; onMute: (muted: boolean) => void; onRate: (rate: number) => void; error: boolean }) {
   const [state, setState] = useState({ playing: false, waiting: true, duration: 0, position: 0, volume: 1, muted: false, rate: 1, ended: false, buffered: [] as { start: number; width: number }[] })
   const [visible, setVisible] = useState(true); const [settings, setSettings] = useState(false); const [fullscreen, setFullscreen] = useState(false); const [pip, setPip] = useState(false); const [notice, setNotice] = useState('')
@@ -16,28 +21,45 @@ export function PlayerControls({ video, root, label, stream, onQuality, onAudio,
   const controlsNode = useRef<HTMLDivElement>(null); const settingsButton = useRef<HTMLButtonElement>(null); const settingsPanel = useRef<HTMLDivElement>(null)
   const shown = visible || !state.playing || state.waiting || settings || error
   useEffect(() => positionSubtitles(video.current, () => controlsNode.current?.clientHeight || 0, shown), [shown, video])
-  const fullscreenSupported = typeof document !== 'undefined' && !!document.fullscreenEnabled
+  const fullscreenSupported = typeof document !== 'undefined' && (
+    (document.fullscreenEnabled !== false && typeof root.current?.requestFullscreen === 'function') ||
+    typeof (video.current as SafariVideo | null)?.webkitEnterFullscreen === 'function')
   const pipSupported = typeof document !== 'undefined' && !!document.pictureInPictureEnabled && !video.current?.disablePictureInPicture
   function delayHide() { if (hide.current) clearTimeout(hide.current); hide.current = setTimeout(() => { if (!focusWithin.current && !pointerWithin.current) setVisible(false) }, 3000) }
   function reveal() { setVisible(true); delayHide() }
   useEffect(() => {
     const element = video.current; if (!element) return
-    function sync() { if (!element) return; setState(previous => ({ ...previous, playing: !element.paused && !element.ended, duration: Number.isFinite(element.duration) ? element.duration : 0, position: element.currentTime, volume: element.volume, muted: element.muted, rate: element.playbackRate, ended: element.ended, buffered: bufferedRanges(element.buffered, element.duration) })) }
+    function sync(event?: Event) { if (!element) return; setState(previous => ({ ...previous, waiting: element.paused || element.ended || (event?.type === 'timeupdate' && !element.seeking && element.currentTime > previous.position) ? false : previous.waiting, playing: !element.paused && !element.ended, duration: Number.isFinite(element.duration) ? element.duration : 0, position: element.currentTime, volume: element.volume, muted: element.muted, rate: element.playbackRate, ended: element.ended, buffered: bufferedRanges(element.buffered, element.duration) })) }
     function waiting() { setState(previous => ({ ...previous, waiting: true })) }
+    // A stalled fetch can happen while buffered frames continue to play.
+    function stalled() { if (element && !element.paused && element.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) waiting() }
     function ready() { setState(previous => ({ ...previous, waiting: false })); sync() }
     const updates = ['play', 'pause', 'ended', 'timeupdate', 'durationchange', 'progress', 'volumechange', 'ratechange', 'seeked']
     for (const name of updates) element.addEventListener(name, sync)
-    for (const name of ['waiting', 'stalled', 'seeking', 'loadstart']) element.addEventListener(name, waiting)
+    const waitingEvents = ['waiting', 'seeking', 'loadstart']
+    for (const name of waitingEvents) element.addEventListener(name, waiting)
+    element.addEventListener('stalled', stalled)
     for (const name of ['playing', 'canplay', 'loadedmetadata', 'seeked']) element.addEventListener(name, ready)
-    const full = () => setFullscreen(document.fullscreenElement === root.current)
+    const full = () => setFullscreen(document.fullscreenElement === root.current || !!(element as SafariVideo).webkitDisplayingFullscreen)
+    const nativeEnter = () => setFullscreen(true), nativeLeave = () => setFullscreen(false)
     const enter = () => setPip(true); const leave = () => setPip(false)
     document.addEventListener('fullscreenchange', full); element.addEventListener('enterpictureinpicture', enter); element.addEventListener('leavepictureinpicture', leave)
-    return () => { updates.forEach(name => element.removeEventListener(name, sync)); ['waiting', 'stalled', 'seeking', 'loadstart'].forEach(name => element.removeEventListener(name, waiting)); ['playing', 'canplay', 'loadedmetadata', 'seeked'].forEach(name => element.removeEventListener(name, ready)); document.removeEventListener('fullscreenchange', full); element.removeEventListener('enterpictureinpicture', enter); element.removeEventListener('leavepictureinpicture', leave); if (hide.current) clearTimeout(hide.current); if (clickTimer.current) clearTimeout(clickTimer.current) }
+    element.addEventListener('webkitbeginfullscreen', nativeEnter); element.addEventListener('webkitendfullscreen', nativeLeave)
+    return () => { updates.forEach(name => element.removeEventListener(name, sync)); waitingEvents.forEach(name => element.removeEventListener(name, waiting)); element.removeEventListener('stalled', stalled); ['playing', 'canplay', 'loadedmetadata', 'seeked'].forEach(name => element.removeEventListener(name, ready)); document.removeEventListener('fullscreenchange', full); element.removeEventListener('webkitbeginfullscreen', nativeEnter); element.removeEventListener('webkitendfullscreen', nativeLeave); element.removeEventListener('enterpictureinpicture', enter); element.removeEventListener('leavepictureinpicture', leave); if (hide.current) clearTimeout(hide.current); if (clickTimer.current) clearTimeout(clickTimer.current) }
   }, [video, root])
   useEffect(() => { if (settings) settingsPanel.current?.querySelector<HTMLElement>('button, select:not(:disabled)')?.focus() }, [settings])
   async function togglePlay() { const element = video.current; if (!element) return; setNotice(''); try { if (element.paused) await element.play(); else element.pause() } catch { setNotice('Playback did not start. Try Play again, or restart the session.') } }
   function seek(value: number) { if (state.duration > 0) { onSeek(seekPosition(value, state.duration)); reveal() } }
-  async function toggleFullscreen() { try { if (document.fullscreenElement === root.current) await document.exitFullscreen(); else await root.current?.requestFullscreen() } catch { setNotice('Fullscreen is unavailable in this browser or window.') } }
+  async function toggleFullscreen() {
+    const element = video.current as SafariVideo | null
+    try {
+      if (document.fullscreenElement === root.current && document.fullscreenElement) await document.exitFullscreen()
+      else if (fullscreen && element?.webkitExitFullscreen) element.webkitExitFullscreen()
+      else if (document.fullscreenEnabled !== false && root.current?.requestFullscreen) await root.current.requestFullscreen()
+      else if (element?.webkitEnterFullscreen) element.webkitEnterFullscreen()
+      else setNotice('Fullscreen is unavailable in this browser or window.')
+    } catch { setNotice('Fullscreen is unavailable in this browser or window.') }
+  }
   async function togglePip() { try { if (document.pictureInPictureElement === video.current) await document.exitPictureInPicture(); else await video.current?.requestPictureInPicture() } catch { setNotice('Picture-in-picture is unavailable for this video.') } }
   function toggleMute() { if (!state.volume) { onVolume(.5); onMute(false) } else onMute(!state.muted); reveal() }
   function keys(event: KeyboardEvent) {

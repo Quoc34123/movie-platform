@@ -30,14 +30,19 @@ class MediaProcessingWorker {
     private final HlsOutputUploader uploader;
     private final MeterRegistry metrics;
     private final Path base;
+    private final MediaProcessingSettings settings;
     MediaProcessingWorker(MediaProcessingStore store,MediaProcessingStorage storage,FfmpegTranscoder transcoder,String workspace) {
         this(store,storage,transcoder,new HlsOutputUploader(storage,4),new SimpleMeterRegistry(),workspace);
     }
+    MediaProcessingWorker(MediaProcessingStore store,MediaProcessingStorage storage,FfmpegTranscoder transcoder,HlsOutputUploader uploader,
+                          MeterRegistry metrics,String workspace) {
+        this(store,storage,transcoder,uploader,metrics,workspace,new MediaProcessingSettings(MediaProcessingSettings.DEFAULT_TIMEOUT));
+    }
     @Autowired
     MediaProcessingWorker(MediaProcessingStore store,MediaProcessingStorage storage,FfmpegTranscoder transcoder,HlsOutputUploader uploader,
-                          MeterRegistry metrics,@Value("${movie.media.workspace:/media-work}") String workspace) {
+                          MeterRegistry metrics,@Value("${movie.media.workspace:/media-work}") String workspace,MediaProcessingSettings settings) {
         this.store=store; this.storage=storage; this.transcoder=transcoder; this.base=Path.of(workspace).toAbsolutePath().normalize();
-        this.uploader=uploader; this.metrics=metrics;
+        this.uploader=uploader; this.metrics=metrics; this.settings=settings;
     }
     @Scheduled(scheduler="mediaProcessingScheduler",fixedDelayString="${movie.media.processing-interval:5000}",initialDelayString="${movie.media.processing-interval:5000}")
     void sweep() {
@@ -47,14 +52,13 @@ class MediaProcessingWorker {
         long totalStart=System.nanoTime();
         recordStage("queue_wait",Math.max(0,Duration.between(claim.queuedAt(),Instant.now()).toNanos()));
         Path directory=base.resolve(claim.token().toString());
-        Instant deadline=Instant.now().plusSeconds(1800);
+        Instant deadline=Instant.now().plus(settings.timeout());
         try {
             Files.createDirectories(base);
             Files.createDirectory(directory);
             Path input=directory.resolve("input.mp4"),output=Files.createDirectory(directory.resolve("output"));
             timed("download",()->storage.download(claim.key(),claim.etag(),claim.bytes(),input,deadline));
-            Instant encodeDeadline=Instant.now().plusSeconds(1200);
-            timed("encode",()->transcoder.transcode(input,output,encodeDeadline.isBefore(deadline)?encodeDeadline:deadline));
+            timed("encode",()->transcoder.transcode(input,output,deadline));
             MediaProcessRunner.checkWorkspace(directory);
             long uploadStart=System.nanoTime();
             try { uploader.upload(claim.prefix(),output,deadline); }
@@ -63,7 +67,8 @@ class MediaProcessingWorker {
             if(!store.publish(claim)) store.fail(claim,true);
         } catch(RuntimeException | IOException failure) {
             store.fail(claim,!(failure instanceof ProcessingFailure classified) || classified.retryable());
-            log.warn("Media processing attempt failed for asset {} ({})",claim.assetId(),failure.getClass().getSimpleName());
+            log.warn("Media processing attempt failed for asset {} ({}): {}",claim.assetId(),failure.getClass().getSimpleName(),
+                    failure instanceof ProcessingFailure?failure.getMessage():"Media processing unavailable");
         } finally {
             recordStage("total",System.nanoTime()-totalStart);
             try { removeWorkspace(claim.token()); store.workspaceCleaned(claim.token()); }

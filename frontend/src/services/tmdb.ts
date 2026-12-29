@@ -5,3 +5,12 @@ export interface TmdbDetails {
 }
 export interface TmdbPage { items: TmdbDetails[]; page: number; totalPages: number }
 export interface TmdbPreview { movie: TmdbDetails; importedMovieId: string | null }
+export interface TmdbSeriesPreview {
+  series: TmdbDetails
+  seasons: { tmdbId: number; number: number; title: string; episodeCount: number }[]
+  specialsExcluded: boolean; importable: boolean; importedSeriesId: string | null
+}
+export interface TmdbSeriesImportStatus {
+  jobId: string; tmdbId: number; status: 'queued' | 'processing' | 'succeeded' | 'failed'
+  seriesId: string | null; seasonCount: number; episodeCount: number
+}

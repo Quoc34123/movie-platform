@@ -22,22 +22,34 @@ import java.util.UUID;
 class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movieplatform.catalog.PublishedMovies {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     CatalogStore(JdbcTemplate jdbc, PlatformTransactionManager manager) {
-        this.jdbc = jdbc;
-        this.transactions = new TransactionTemplate(manager);
+        this(jdbc,manager,event -> { });
+    }
+    @org.springframework.beans.factory.annotation.Autowired
+    CatalogStore(JdbcTemplate jdbc, PlatformTransactionManager manager, org.springframework.context.ApplicationEventPublisher events) {
+        this.jdbc=jdbc; this.transactions=new TransactionTemplate(manager); this.events=events;
+    }
+    @Override public void lockForMedia(UUID id) {
+        var rows=jdbc.query("SELECT id FROM catalog_movies WHERE id=? FOR KEY SHARE",(rs,n)->rs.getObject(1,UUID.class),id);
+        if(rows.isEmpty()) throw new com.movieplatform.catalog.CatalogContentNotFound();
     }
 
     @Override public boolean exists(UUID movieId) {
         return movieId != null && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM catalog_movies WHERE id=?)", Boolean.class, movieId));
     }
 
+    @Override public boolean isSeries(UUID id) {
+        return id != null && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM catalog_movies WHERE id=? AND content_type='SERIES')",Boolean.class,id));
+    }
+
     @Override public List<com.movieplatform.catalog.PublishedMovie> findPublished(List<UUID> movieIds) {
         if (movieIds == null || movieIds.size() > 50) throw new IllegalArgumentException("Published lookup is bounded to 50 movies");
         if (movieIds.isEmpty()) return List.of();
         String placeholders=String.join(",",Collections.nCopies(movieIds.size(),"?"));
-        return jdbc.query("SELECT id,title,release_year FROM catalog_movies WHERE published AND id IN ("+placeholders+")",
-                (rs,n)->new com.movieplatform.catalog.PublishedMovie(rs.getObject("id",UUID.class),rs.getString("title"),rs.getObject("release_year",Integer.class)),movieIds.toArray());
+        return jdbc.query("SELECT id,title,release_year,content_type FROM catalog_movies m WHERE published AND (content_type<>'EPISODE' OR EXISTS(SELECT 1 FROM catalog_episodes e JOIN catalog_movies p ON p.id=e.series_id WHERE e.id=m.id AND p.published)) AND id IN ("+placeholders+")",
+                (rs,n)->new com.movieplatform.catalog.PublishedMovie(rs.getObject("id",UUID.class),rs.getString("title"),rs.getObject("release_year",Integer.class),rs.getString("content_type")),movieIds.toArray());
     }
 
     GenrePage genres(int limit, UUID after) {
@@ -109,8 +121,10 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
         try {
             transactions.executeWithoutResult(status -> {
                 verifyGenres(valid.genreIds());
-                jdbc.update("INSERT INTO catalog_movies (id, title, synopsis, release_year, published) VALUES (?, ?, ?, ?, ?)",
-                        id, valid.title(), valid.synopsis(), valid.releaseYear(), valid.published());
+                String type = input.contentType() == null ? "MOVIE" : input.contentType();
+                if (!type.equals("MOVIE") && !type.equals("SERIES")) throw new CatalogProblem(400);
+                jdbc.update("INSERT INTO catalog_movies (id, title, synopsis, release_year, published, content_type) VALUES (?, ?, ?, ?, ?, ?)",
+                        id, valid.title(), valid.synopsis(), valid.releaseYear(), valid.published(),type);
                 insertGenres(id, valid.genreIds());
             });
         } catch (DataIntegrityViolationException failure) {
@@ -123,6 +137,14 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
         ValidMovie valid = validMovie(input);
         try {
             transactions.executeWithoutResult(status -> {
+                jdbc.queryForObject("SELECT revision FROM catalog_cache_state WHERE id=1 FOR UPDATE",Long.class);
+                var types = jdbc.query("SELECT content_type FROM catalog_movies WHERE id=? FOR UPDATE",(rs,n)->rs.getString(1),id);
+                if (types.isEmpty()) throw new CatalogProblem(404);
+                if (types.getFirst().equals("EPISODE")) throw new CatalogProblem(400);
+                if (input.contentType()!=null) {
+                    if (!input.contentType().equals("MOVIE") && !input.contentType().equals("SERIES")) throw new CatalogProblem(400);
+                    if (!input.contentType().equals(types.getFirst())) throw new CatalogProblem(409);
+                }
                 verifyGenres(valid.genreIds());
                 if (jdbc.update("""
                         UPDATE catalog_movies SET title = ?, synopsis = ?, release_year = ?,
@@ -140,14 +162,20 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
     }
 
     void deleteMovie(UUID id) {
-        transactions.executeWithoutResult(status -> {
-            if (jdbc.update("DELETE FROM catalog_movies WHERE id = ?", id) == 0) throw new CatalogProblem(404);
-        });
+        try {
+            transactions.executeWithoutResult(status -> {
+                jdbc.queryForObject("SELECT revision FROM catalog_cache_state WHERE id=1 FOR UPDATE",Long.class);
+                var rows=jdbc.query("SELECT id FROM catalog_movies WHERE id=? FOR UPDATE",(rs,n)->rs.getObject(1,UUID.class),id);
+                if(rows.isEmpty()) throw new CatalogProblem(404);
+                events.publishEvent(new com.movieplatform.catalog.CatalogContentDeletionRequested(id));
+                if (jdbc.update("DELETE FROM catalog_movies WHERE id = ?", id) == 0) throw new CatalogProblem(404);
+            });
+        } catch (DataIntegrityViolationException conflict) { throw new CatalogProblem(409); }
     }
 
     CatalogMovie movie(UUID id, boolean publishedOnly) {
-        String sql = "SELECT id, title, synopsis, release_year, published, created_at, tmdb_id, release_date, runtime_minutes, poster_url, backdrop_url, vote_average FROM catalog_movies WHERE id = ?"
-                + (publishedOnly ? " AND published" : "");
+        String sql = "SELECT id, title, synopsis, release_year, published, created_at, tmdb_id, release_date, runtime_minutes, COALESCE(poster_url,(SELECT p.poster_url FROM catalog_episodes e JOIN catalog_movies p ON p.id=e.series_id WHERE e.id=catalog_movies.id)) AS poster_url, backdrop_url, vote_average, content_type FROM catalog_movies WHERE id = ?"
+                + (publishedOnly ? " AND published AND (content_type<>'EPISODE' OR EXISTS(SELECT 1 FROM catalog_episodes e JOIN catalog_movies p ON p.id=e.series_id WHERE e.id=catalog_movies.id AND p.published))" : "");
         List<MovieRow> rows = jdbc.query(sql, CatalogStore::row, id);
         if (rows.isEmpty()) throw new CatalogProblem(404);
         return hydrate(rows).getFirst();
@@ -162,19 +190,33 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
     }
 
     MoviePage search(String query, int limit, UUID before) {
+        return search(query,limit,before,null);
+    }
+    MoviePage search(String query, int limit, UUID before, String type) {
+        if (type != null && !type.equals("MOVIE") && !type.equals("SERIES")) throw new CatalogProblem(400);
         if (query == null) throw new CatalogProblem(400);
         String text = query.strip();
         int length = text.codePointCount(0, text.length());
         if (length < 2 || length > 120 || controls(query) || unsafeUnicode(query)) throw new CatalogProblem(400);
-        return filteredMovies(true, limit, before, null, text);
+        return filteredMovies(true, limit, before, null, text,type);
+    }
+
+    MoviePage movies(boolean publishedOnly, int limit, UUID before, UUID genre, String type) {
+        if (type != null && !type.equals("MOVIE") && !type.equals("SERIES")) throw new CatalogProblem(400);
+        return filteredMovies(publishedOnly,limit,before,genre,null,type);
     }
 
     private MoviePage filteredMovies(boolean publishedOnly, int limit, UUID before, UUID genre, String query) {
+        return filteredMovies(publishedOnly,limit,before,genre,query,null);
+    }
+    private MoviePage filteredMovies(boolean publishedOnly, int limit, UUID before, UUID genre, String query, String type) {
         if (limit < 1 || limit > 50) throw new CatalogProblem(400);
-        String condition = (publishedOnly ? " AND published" : "")
+        String condition = " AND content_type<>'EPISODE'" + (publishedOnly ? " AND published" : "")
+                + (type == null ? "" : " AND content_type = ?")
                 + (genre == null ? "" : " AND id IN (SELECT movie_id FROM catalog_movie_genres WHERE genre_id = ?)")
                 + (query == null ? "" : " AND (search_document @@ plainto_tsquery('simple', ?) OR title % ?)");
         List<Object> parameters = new ArrayList<>();
+        if (type != null) parameters.add(type);
         if (genre != null) parameters.add(genre);
         if (query != null) { parameters.add(query); parameters.add(query); }
         Instant cursorTime = null;
@@ -186,7 +228,7 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
             if (cursor.isEmpty()) throw new CatalogProblem(400);
             cursorTime = cursor.getFirst();
         }
-        String sql = "SELECT id, title, synopsis, release_year, published, created_at, tmdb_id, release_date, runtime_minutes, poster_url, backdrop_url, vote_average FROM catalog_movies WHERE 1=1"
+        String sql = "SELECT id, title, synopsis, release_year, published, created_at, tmdb_id, release_date, runtime_minutes, poster_url, backdrop_url, vote_average, content_type FROM catalog_movies WHERE 1=1"
                 + condition
                 + (before != null ? " AND (created_at, id) < (?, ?)" : "")
                 + " ORDER BY created_at DESC, id DESC LIMIT ?";
@@ -216,7 +258,7 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
         return rows.stream().map(row -> new CatalogMovie(row.id(), row.title(), row.synopsis(), row.releaseYear(),
                 row.published(), List.copyOf(genresByMovie.getOrDefault(row.id(), List.of())), row.createdAt(),
                 row.tmdbId(), row.releaseDate(), row.runtimeMinutes(), row.poster(), row.backdrop(),
-                row.voteAverage()==null ? null : new CatalogRating(row.voteAverage(),"TMDB"))).toList();
+                row.voteAverage()==null ? null : new CatalogRating(row.voteAverage(),"TMDB"),row.contentType())).toList();
     }
 
     private static MovieRow row(ResultSet rs, int ignored) throws SQLException {
@@ -224,7 +266,7 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
                 rs.getObject("release_year", Integer.class), rs.getBoolean("published"),
                 rs.getTimestamp("created_at").toInstant(), rs.getObject("tmdb_id", Integer.class),
                 rs.getObject("release_date", java.time.LocalDate.class), rs.getObject("runtime_minutes", Integer.class),
-                rs.getString("poster_url"), rs.getString("backdrop_url"), rs.getObject("vote_average", Double.class));
+                rs.getString("poster_url"), rs.getString("backdrop_url"), rs.getObject("vote_average", Double.class), rs.getString("content_type"));
     }
 
     private void verifyGenres(List<UUID> ids) {

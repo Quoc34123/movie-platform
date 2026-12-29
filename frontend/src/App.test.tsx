@@ -8,10 +8,26 @@ import { ApiError, identity } from './services/identity'
 import { catalog } from './services/catalog'
 
 beforeEach(() => {
+  sessionStorage.clear()
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.history.replaceState(null, '', '/')
   vi.spyOn(identity, 'refresh').mockRejectedValue(new ApiError(401, 'Unauthorized'))
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+for (const [path, heading] of [['/admin/tv', 'TV Series'], ['/admin/episodes', 'Seasons and Episodes']]) {
+  it(`opens the working series catalog at ${path} instead of a capability placeholder`, async () => {
+    window.history.replaceState(null, '', path)
+    vi.mocked(identity.refresh).mockResolvedValue()
+    vi.spyOn(identity, 'me').mockResolvedValue({ id: 'admin', email: 'admin@example.test', role: 'ADMIN', emailVerified: false, profiles: [] })
+    const read = vi.spyOn(identity, 'adminMovies').mockResolvedValue({ items: [], nextCursor: null })
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Create series' })).toHaveAttribute('href', '/admin/movies/new?contentType=SERIES')
+    expect(screen.queryByText('Backend integration required')).not.toBeInTheDocument()
+    await waitFor(() => expect(read).toHaveBeenCalledWith(null, expect.any(AbortSignal), 'SERIES'))
+  })
+}
 
 it('renders public movie discovery while session restoration is pending', async () => {
   vi.mocked(identity.refresh).mockImplementation(() => new Promise(() => {}))
@@ -79,6 +95,35 @@ it('restores an authenticated viewer and offers owned profile management', async
   expect(await screen.findByText('Kids')).toBeInTheDocument()
 })
 
+it('chooses a profile before browsing and keeps it for movie playback after reload', async () => {
+  window.history.replaceState(null, '', '/profiles')
+  vi.mocked(identity.refresh).mockResolvedValue()
+  vi.spyOn(identity, 'me').mockResolvedValue({ id: 'profile-picker-account', email: 'viewer@example.test', role: 'VIEWER', emailVerified: true, profiles: [{ id: 'p1', name: 'Main' }, { id: 'p2', name: 'Family' }] })
+  const film = { id: 'film', title: 'Profile selection film', synopsis: 'A story.', releaseYear: 2026, genres: [], createdAt: '' }
+  vi.spyOn(catalog, 'movies').mockResolvedValue({ items: [film], nextCursor: null })
+  vi.spyOn(catalog, 'movie').mockResolvedValue(film)
+  vi.spyOn(catalog, 'genres').mockResolvedValue({ items: [], nextCursor: null })
+  vi.spyOn(catalog, 'lists').mockResolvedValue({ items: [], nextCursor: null })
+  vi.spyOn(identity, 'continueWatching').mockResolvedValue({ items: [], nextCursor: null })
+  const start = vi.spyOn(identity, 'startPlayback').mockImplementation(() => new Promise(() => {}))
+  const view = render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Watch as Family' }))
+  expect(window.location.pathname).toBe('/')
+  expect(await screen.findByLabelText('Viewing profile')).toHaveValue('p2')
+  expect(await screen.findByRole('link', { name: 'Watch Now' })).toHaveAttribute('href', '/watch/film?profile=p2')
+  view.unmount()
+  window.history.replaceState(null, '', '/movies')
+  const discovery = render(<App />)
+  expect(await screen.findByLabelText('Viewing profile', {}, { timeout: 5000 })).toHaveValue('p2')
+  expect(await screen.findByRole('link', { name: 'View Profile selection film details' })).toHaveAttribute('href', '/movies/film')
+  discovery.unmount()
+  window.history.replaceState(null, '', '/watch/film')
+  render(<App />)
+  expect(await screen.findByLabelText('Viewing profile')).toHaveValue('p2')
+  await userEvent.click(await screen.findByRole('button', { name: 'Start Premium playback' }))
+  expect(start).toHaveBeenCalledWith('p2', 'film')
+})
+
 it('denies a Viewer opening the Admin upload route and hides its navigation link', async () => {
   window.history.replaceState(null, '', '/admin/uploads')
   vi.mocked(identity.refresh).mockResolvedValue()
@@ -103,7 +148,7 @@ it('restores an authenticated viewer on the My List route', async () => {
   vi.spyOn(identity, 'me').mockResolvedValue({ id: 'account', email: 'viewer@example.test', role: 'VIEWER', emailVerified: false, profiles: [{ id: 'main', name: 'Main' }] })
   vi.spyOn(identity, 'myList').mockResolvedValue({ items: [], nextCursor: null })
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'My Watchlist' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'My Watchlist' }, { timeout: 5000 })).toBeInTheDocument()
   expect(await screen.findByText('Your list is empty. Save films from their detail pages.')).toBeInTheDocument()
   expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'My List' })).toHaveAttribute('href', '/my-list')
 })

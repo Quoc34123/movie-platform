@@ -13,6 +13,21 @@ import static org.assertj.core.api.Assertions.*;
 class FfmpegTranscoderTests {
     @TempDir Path root;
     MediaProcessRunner runner=new MediaProcessRunner();
+    @Test void sixtyFiveMinuteSilentSourceProducesCompletePlayableVod() throws Exception {
+        Path input=root.resolve("long.mp4"),output=Files.createDirectory(root.resolve("output"));
+        runner.run(List.of("ffmpeg","-v","error","-f","lavfi","-i","color=c=black:size=64x36:rate=1",
+                "-t","3900","-c:v","libx264","-threads","1","-preset","ultrafast","-pix_fmt","yuv420p",input.toString()),
+                root,Instant.now().plusSeconds(90));
+        new FfmpegTranscoder("ffmpeg","ffprobe",runner).transcode(input,output,Instant.now().plusSeconds(180));
+        String playlist=Files.readString(output.resolve("36/index.m3u8"));
+        assertThat(playlist).contains("#EXT-X-ENDLIST");
+        double seconds=playlist.lines().filter(line->line.startsWith("#EXTINF:"))
+                .mapToDouble(line->Double.parseDouble(line.substring(8,line.indexOf(',')))).sum();
+        assertThat(seconds).isCloseTo(3900,within(1.0));
+        assertThat(output.resolve("36/segment00649.ts")).isNotEmptyFile();
+        runner.run(List.of("ffmpeg","-v","error","-i",output.resolve("36/segment00649.ts").toString(),"-f","null","-"),
+                root,Instant.now().plusSeconds(10));
+    }
     @Test void fullHdInputProducesA1080Rendition() throws Exception {
         Path input=fixture(1920,1080,false),output=Files.createDirectory(root.resolve("output"));
         new FfmpegTranscoder("ffmpeg","ffprobe",runner).transcode(input,output,Instant.now().plusSeconds(90));

@@ -2,6 +2,10 @@
 
 Operational update (2026-12-22): [video performance verification](media-performance-verification.md) documents the current bounded parallel HLS uploads, configurable codec threads, larger output/workspace limits and stage timings. The limits and sequential-upload description below record the original implementation.
 
+Operational update (2026-12-29): the fixed twenty-minute encoder deadline has been replaced by one configurable processing budget covering source download, all sequential renditions and HLS upload. `MOVIE_MEDIA_PROCESSING_TIMEOUT` defaults to `PT6H`; both database leases are derived from the same setting with fifteen minutes of grace. See the [worker guide](../../worker/README.md) for configuration and crash recovery implications. The time limits and lease below describe the original implementation.
+
+Targeted verification for this change: the worker regression failed against the old implementation with a twenty-minute deadline, then passed with a shared configurable budget across all renditions. Six focused suites executed 31 passing cases and one existing opt-in skip, including real PostgreSQL lease fencing, retries and cleanup. Eight real FFmpeg tests passed, including a silent synthetic 65-minute source with complete playlist duration and a decodable final segment. The duration fixture uses a tiny frame size to keep verification fast; it does not establish full HD movie throughput or verify a particular user file. The worker image was rebuilt for the local Compose stack. No HTTP request or response contract changed.
+
 Date: 2026-12-05. This continues Phase 05 from verified uploads to internally playable HLS. It adds no viewer download route, entitlement check, playback session or public origin. Billing and the upload UI remain future work.
 
 ## Processing and recovery

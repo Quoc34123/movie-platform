@@ -1,4 +1,5 @@
 import { LoginRedirect } from '../auth/AuthRedirect'
+import { useViewingProfile } from '../profiles/useViewingProfile'
 import { useRef, useState } from 'react'
 import { Link, NavLink, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Bookmark, Clock3, History, Play, RefreshCw, Trash2 } from 'lucide-react'
@@ -18,12 +19,12 @@ const copy = {
 
 export function LibraryPage({ account, kind }: { account: Account | null; kind: LibraryKind }) {
   const [params, setParams] = useSearchParams()
+  const { profile, selectProfile } = useViewingProfile(account, params.get('profile'))
   if (!account) return <LoginRedirect />
-  const profile = account.profiles.find(item => item.id === params.get('profile')) || account.profiles[0]
   const content = copy[kind], Mark = content.icon
   return <main className={s.page}>
     <header className={s.hero}><div className={s.heroIcon}><Mark size={80} strokeWidth={.75} aria-hidden="true" /></div><span className={s.eyebrow}>YOUR LIBRARY / {content.eyebrow}</span><h1>{content.title}</h1><p>{content.description}</p>
-      {profile && <div className={s.profile}><Select label="Viewing profile" value={profile.id} onChange={event => setParams({ profile: event.target.value })}>{account.profiles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select><Badge>Private to your profile</Badge></div>}
+      {profile && <div className={s.profile}><Select label="Viewing profile" value={profile.id} onChange={event => { selectProfile(event.target.value); setParams({ profile: event.target.value }) }}>{account.profiles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select><Badge>Private to your profile</Badge></div>}
     </header>
     <nav className={s.tabs} aria-label="Personal library"><NavLink to={profile ? `/my-list?profile=${profile.id}` : '/my-list'}><Bookmark size={18} />My Watchlist</NavLink><NavLink to={profile ? `/continue-watching?profile=${profile.id}` : '/continue-watching'}><Clock3 size={18} />Continue Watching</NavLink><NavLink to={profile ? `/watch-history?profile=${profile.id}` : '/watch-history'}><History size={18} />Watch History</NavLink></nav>
     {profile ? <LibraryContent key={`${account.id}:${profile.id}:${kind}`} profile={profile.id} profileName={profile.name} kind={kind} /> : <EmptyState title="Create your first profile" description="Your watchlist and viewing activity belong to a profile." action={<Link to="/profiles">Manage profiles <ArrowRight size={16} /></Link>} />}

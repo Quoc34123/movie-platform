@@ -1,0 +1,16 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/v1/admin/tmdb/series/0/import'
+order: 7000
+headers:
+  - key: Authorization
+    value: Bearer {{access_token}}
+  - key: X-CSRF-TOKEN
+    value: '{{csrf_token}}'
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.environment.get('access_token')) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('Invalid source ID is rejected before enqueue', () => pm.response.to.have.status(400));

@@ -11,6 +11,7 @@ const account = { id: 'a', email: 'a@example.test', role: 'VIEWER' as const, ema
 const saved = { movieId: 'm1', title: 'The Quiet Signal', releaseYear: 2026, savedAt: '2026-12-12T12:00:00Z' }
 const progress = { movieId: 'm1', title: 'The Quiet Signal', releaseYear: 2026, positionSeconds: 600, durationSeconds: 3600, updatedAt: new Date().toISOString() }
 beforeEach(() => {
+  sessionStorage.clear()
   vi.spyOn(identity, 'myList').mockResolvedValue({ items: [saved], nextCursor: null })
   vi.spyOn(identity, 'continueWatching').mockResolvedValue({ items: [progress], nextCursor: null })
   vi.spyOn(identity, 'watchHistory').mockResolvedValue({ items: [progress], nextCursor: null })

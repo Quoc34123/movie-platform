@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/movies/00000000-0000-0000-0000-000000000001/episode-context'
+order: 5000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Series contract: 05-missing-context', () => {
+        pm.response.to.have.status(404);
+      });

@@ -1,0 +1,81 @@
+{
+  "tv": {
+    "id": 77,
+    "name": "Fixture series",
+    "overview": "First line.\nSecond line.",
+    "first_air_date": "2020-01-02",
+    "poster_path": "/series.jpg",
+    "genres": [
+      {
+        "id": 18,
+        "name": "Drama"
+      }
+    ],
+    "number_of_episodes": 4,
+    "seasons": [
+      {
+        "id": 770,
+        "season_number": 0,
+        "name": "Specials",
+        "episode_count": 1
+      },
+      {
+        "id": 771,
+        "season_number": 1,
+        "name": "First season",
+        "episode_count": 2
+      },
+      {
+        "id": 772,
+        "season_number": 2,
+        "name": "Second season",
+        "episode_count": 1
+      }
+    ]
+  },
+  "seasons": {
+    "1": {
+      "id": 771,
+      "name": "First season",
+      "season_number": 1,
+      "episodes": [
+        {
+          "id": 7711,
+          "episode_number": 1,
+          "season_number": 1,
+          "show_id": 77,
+          "name": "Pilot",
+          "overview": "Episode overview.",
+          "air_date": "2020-01-02",
+          "runtime": 24,
+          "still_path": "/pilot.jpg"
+        },
+        {
+          "id": 7712,
+          "episode_number": 2,
+          "season_number": 1,
+          "show_id": 77,
+          "name": "Next",
+          "overview": null,
+          "air_date": null,
+          "runtime": null
+        }
+      ]
+    },
+    "2": {
+      "id": 772,
+      "name": "Second season",
+      "season_number": 2,
+      "episodes": [
+        {
+          "id": 7721,
+          "episode_number": 1,
+          "season_number": 2,
+          "show_id": 77,
+          "name": "Return",
+          "air_date": "2021-02-03"
+        }
+      ]
+    }
+  }
+}

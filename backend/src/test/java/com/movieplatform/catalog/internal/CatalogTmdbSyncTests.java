@@ -46,7 +46,7 @@ class CatalogTmdbSyncTests {
     }
 
     @BeforeEach void clean() throws Exception {
-        jdbc.execute("TRUNCATE catalog_list_movies, catalog_lists, catalog_movie_genres, catalog_movies, catalog_genres, identity_email_deliveries, identity_email_tokens, identity_refresh_tokens, identity_sessions, identity_audit_log, identity_profiles, identity_accounts, platform_jobs");
+        jdbc.execute("TRUNCATE catalog_list_movies, catalog_lists, catalog_movie_genres, catalog_episodes, catalog_seasons, catalog_movies, catalog_genres, identity_email_deliveries, identity_email_tokens, identity_refresh_tokens, identity_sessions, identity_audit_log, identity_profiles, identity_accounts, platform_jobs");
         admin = account("sync-admin@example.com", "ADMIN");
         viewer = account("sync-viewer@example.com", "VIEWER");
     }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, ConfirmDialog, Drawer, ErrorState, Skeleton } from '../../../ui'
 import { identity } from '../../../services/identity'
@@ -6,7 +6,8 @@ import type { MediaAsset, MediaPreviewGrant } from '../../../services/media'
 import { useAdminResource } from '../../admin/content/useAdminResource'
 import { useAdminData } from '../../admin/useAdminData'
 import { MediaPreview } from '../MediaPreview'
-import { dateLabel, fileSize, stateLabel } from './mediaLibraryModel'
+import { dateLabel, fileSize, mediaName, stateLabel } from './mediaLibraryModel'
+import { useMediaTitles } from './useMediaTitles'
 import s from './MediaLibrary.module.css'
 export function MediaDetailsDrawer({ id, close, onDeleted, onResume }: { id: string; close: () => void; onDeleted: () => void; onResume: (asset: MediaAsset) => void }) {
   const read = useCallback(() => identity.mediaAsset(id), [id])
@@ -15,6 +16,9 @@ export function MediaDetailsDrawer({ id, close, onDeleted, onResume }: { id: str
   const [previewVersion, setPreviewVersion] = useState(0)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const asset = resource.data
+  const titleAssets = useMemo(() => asset ? [asset] : undefined, [asset])
+  const titles = useMediaTitles(titleAssets)
+  const content = asset ? titles[asset.movieId] : undefined
   async function operate(action: 'preview' | 'confirm' | 'copy' | 'delete') {
     if (busy) return
     setBusy(true); setMessage('')
@@ -28,10 +32,10 @@ export function MediaDetailsDrawer({ id, close, onDeleted, onResume }: { id: str
   }
   return <><Drawer open onOpenChange={open => { if (!open) close() }} title="Media details" closeDisabled={busy}>
     {resource.loading ? <Skeleton height="16rem" /> : resource.error ? <ErrorState description={resource.error} onRetry={resource.reload} /> : asset && <div className={s.details}>
-      <h3>{asset.fileName || 'Name unavailable'}</h3><span className={s.status} data-state={asset.state}>{stateLabel(asset.state)}</span>
+      <h3>{mediaName(asset, content)}</h3><p>Original file: {asset.fileName || 'Original file name not saved'}</p><span className={s.status} data-state={asset.state}>{stateLabel(asset.state)}</span>
       {grant ? <MediaPreview key={previewVersion} grant={grant} /> : <div className={s.previewPlaceholder}>Private {asset.kind === 'TRAILER' ? 'trailer' : 'video'} source</div>}
       <div className={s.actions}>{asset.state === 'ready' && <Button loading={busy} onClick={() => void operate('preview')}>Preview video</Button>}<Button variant="secondary" disabled={busy} onClick={() => { setGrant(null); resource.reload() }}>Refresh status</Button></div>
-      <dl><dt>Asset reference</dt><dd><code>{asset.id}</code></dd><dt>File type</dt><dd>{asset.contentType}</dd><dt>Source size</dt><dd>{fileSize(asset.bytes)}</dd><dt>Processing state</dt><dd>{asset.state}</dd><dt>Created</dt><dd>{dateLabel(asset.createdAt)}</dd><dt>Upload confirmed</dt><dd>{dateLabel(asset.uploadedAt)}</dd><dt>Associated movie</dt><dd><Link to={`/admin/movies/${asset.movieId}`}>{asset.movieId}</Link></dd></dl>
+      <dl><dt>Asset reference</dt><dd><code>{asset.id}</code></dd><dt>File type</dt><dd>{asset.contentType}</dd><dt>Source size</dt><dd>{fileSize(asset.bytes)}</dd><dt>Processing state</dt><dd>{asset.state}</dd><dt>Created</dt><dd>{dateLabel(asset.createdAt)}</dd><dt>Upload confirmed</dt><dd>{dateLabel(asset.uploadedAt)}</dd><dt>Associated title</dt><dd><Link to={`/admin/movies/${asset.movieId}`}>{content?.title || asset.movieId}</Link>{content && <small className={s.contentReference}>{asset.movieId}</small>}</dd></dl>
       <Button variant="secondary" disabled={busy} onClick={() => void operate('copy')}>Copy asset reference</Button>
       <Button variant="danger" disabled={busy} onClick={() => setConfirmDelete(true)}>Delete source</Button>
       {asset.state === 'pending_upload' && <><p>Upload grant deadline: {dateLabel(asset.expiresAt)}. Check confirmation after a completed transfer, including a lost response. The server verifies expiry and upload state.</p>{asset.uploadMode === 'MULTIPART' && <Button disabled={busy} onClick={() => onResume(asset)}>Resume upload</Button>}<Button disabled={busy} onClick={() => void operate('confirm')}>Check and confirm upload</Button></>}

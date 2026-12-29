@@ -25,7 +25,7 @@ function useResource<T>(key: string, load: (signal: AbortSignal) => Promise<T>) 
 
 function MovieCards({ movies }: { movies: Movie[] }) {
   return <div className={styles.grid}>{movies.map(movie => <Link className={styles.film} aria-label={movie.title} to={`/movies/${movie.id}`} key={movie.id}>
-    <div className={styles.art} aria-hidden="true"><Film size={40} strokeWidth={1} /><span>{movie.releaseYear ?? 'FILM'}</span></div>
+    <div className={styles.art} aria-hidden="true"><Film size={40} strokeWidth={1} /><span>{movie.contentType === 'SERIES' ? 'SERIES' : movie.releaseYear ?? 'FILM'}</span></div>
     <h3>{movie.title}</h3><p>{movie.genres.map(genre => genre.name).join(' · ') || 'Explore this film'}<ArrowRight size={16} aria-hidden="true" /></p>
   </Link>)}</div>
 }

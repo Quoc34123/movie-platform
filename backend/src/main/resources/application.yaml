@@ -69,6 +69,7 @@ movie:
     webhook-secret: ${MOVIE_STRIPE_WEBHOOK_SECRET:}
     price: ${MOVIE_STRIPE_PRICE:}
   media:
+    processing-timeout: ${MOVIE_MEDIA_PROCESSING_TIMEOUT:PT6H}
     hls-upload-concurrency: ${MOVIE_MEDIA_HLS_UPLOAD_CONCURRENCY:4}
     codec-threads: ${MOVIE_MEDIA_CODEC_THREADS:2}
     delivery-signing-key: ${MOVIE_MEDIA_DELIVERY_SIGNING_KEY:}

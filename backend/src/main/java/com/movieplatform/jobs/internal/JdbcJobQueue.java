@@ -2,6 +2,7 @@ package com.movieplatform.jobs.internal;
 
 import com.movieplatform.jobs.JobQueue;
 import com.movieplatform.jobs.JobRequest;
+import com.movieplatform.jobs.JobStatusReader;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -10,11 +11,16 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 @Service
-class JdbcJobQueue implements JobQueue {
+class JdbcJobQueue implements JobQueue, JobStatusReader {
     private final JdbcTemplate jdbc;
 
     JdbcJobQueue(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    @Override public String status(UUID jobId) {
+        var states=jdbc.query("SELECT status FROM platform_jobs WHERE id=?",(rs,row)->rs.getString(1),jobId);
+        return states.isEmpty()?null:states.getFirst();
     }
 
     @Override

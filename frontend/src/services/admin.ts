@@ -1,7 +1,9 @@
 import { identity } from './identity'
 import type { Genre, Movie, Page } from './catalog'
 export interface AdminMovie extends Movie { published: boolean }
-export interface MovieInput { title: string; synopsis: string; releaseYear: number | null; published: boolean; genreIds: string[] }
+export interface MovieInput { title: string; synopsis: string; releaseYear: number | null; published: boolean; genreIds: string[]; contentType?: 'MOVIE' | 'SERIES' }
+export interface SeasonInput { number: number; title: string }
+export interface EpisodeInput { number: number; title: string; synopsis: string; releaseYear: number | null; published: boolean; poster: string | null }
 export interface AdminSnapshot { movies: AdminMovie[]; genres: Genre[]; moviesComplete: boolean; genresComplete: boolean; loadedAt: string }
 async function collect<T extends { id: string }>(read: (cursor: string | null) => Promise<Page<T>>, signal: AbortSignal, maxPages: number) {
   const items = new Map<string, T>(), cursors = new Set<string>()

@@ -1,8 +1,8 @@
 import type { AdminMovie, MovieInput } from '../../../services/admin'
 import { ApiError } from '../../../services/identity'
 import { UUID_PATTERN } from '../../../services/media'
-export interface MovieDraft { title: string; synopsis: string; releaseYear: string; genreIds: string[]; published: boolean }
-export function draftFrom(movie?: AdminMovie | null): MovieDraft { return { title: movie?.title || '', synopsis: movie?.synopsis || '', releaseYear: movie?.releaseYear == null ? '' : String(movie.releaseYear), genreIds: movie?.genres.map(genre => genre.id).sort() || [], published: movie?.published || false } }
+export interface MovieDraft { title: string; synopsis: string; releaseYear: string; genreIds: string[]; published: boolean; contentType?: 'MOVIE' | 'SERIES' }
+export function draftFrom(movie?: AdminMovie | null): MovieDraft { return { title: movie?.title || '', synopsis: movie?.synopsis || '', releaseYear: movie?.releaseYear == null ? '' : String(movie.releaseYear), genreIds: movie?.genres.map(genre => genre.id).sort() || [], published: movie?.published || false, contentType: movie ? undefined : 'MOVIE' } }
 function malformed(value: string) { return [...value].some(character => { const code = character.codePointAt(0)!; return code >= 0xd800 && code <= 0xdfff }) }
 function invalidText(value: string) { return [...value].some(character => { const code = character.codePointAt(0)!; return code <= 31 || code >= 127 && code <= 159 }) || malformed(value) }
 export function movieInput(draft: MovieDraft): MovieInput {
@@ -11,7 +11,7 @@ export function movieInput(draft: MovieDraft): MovieInput {
   if ([...synopsis].length > 4000 || malformed(synopsis) || synopsis.includes('\0')) throw new Error('Synopsis must contain at most 4,000 valid characters.')
   if (year && (!/^\d{4}$/.test(year) || Number(year) < 1888 || Number(year) > 2100)) throw new Error('Release year must be between 1888 and 2100, or blank.')
   if (draft.genreIds.length > 20 || new Set(draft.genreIds).size !== draft.genreIds.length || draft.genreIds.some(id => !UUID_PATTERN.test(id))) throw new Error('Select up to 20 valid genres.')
-  return { title, synopsis, releaseYear: year ? Number(year) : null, genreIds: [...draft.genreIds], published: draft.published }
+  return { title, synopsis, releaseYear: year ? Number(year) : null, genreIds: [...draft.genreIds], published: draft.published, ...(draft.contentType ? { contentType: draft.contentType } : {}) }
 }
 export function inputFrom(movie: AdminMovie): MovieInput { return { title: movie.title, synopsis: movie.synopsis, releaseYear: movie.releaseYear, published: movie.published, genreIds: movie.genres.map(genre => genre.id) } }
 export function sameEditableMovie(first: AdminMovie, second: AdminMovie) { return JSON.stringify(draftFrom(first)) === JSON.stringify(draftFrom(second)) }

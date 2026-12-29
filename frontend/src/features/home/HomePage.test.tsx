@@ -8,7 +8,7 @@ import { catalog } from '../../services/catalog'
 import { identity } from '../../services/identity'
 import { HomePage } from './HomePage'
 const films = ['First film', 'Second film'].map((title, index) => ({ id: `film-${index}`, title, synopsis: 'A remarkable journey.', releaseYear: 2025, genres: [{ id: 'adventure', name: 'Adventure' }], createdAt: '' }))
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks() })
 function setup() { vi.spyOn(catalog, 'movies').mockResolvedValue({ items: films, nextCursor: null }); vi.spyOn(catalog, 'genres').mockResolvedValue({ items: films[0].genres, nextCursor: null }); vi.spyOn(catalog, 'lists').mockResolvedValue({ items: [], nextCursor: null }) }
 it('uses live film data, navigates hero slides and leaves unavailable rankings honest', async () => {
   setup(); render(<MemoryRouter><HomePage account={null} /></MemoryRouter>)

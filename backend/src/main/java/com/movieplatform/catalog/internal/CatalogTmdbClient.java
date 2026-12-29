@@ -83,11 +83,16 @@ class CatalogTmdbClient {
     }
 
     private JsonNode request(String path) throws Exception {
+        return request(path, MAX_BODY_BYTES);
+    }
+
+    JsonNode request(String path, int maximumBytes) throws Exception {
+        if (maximumBytes < 1 || maximumBytes > 4 * 1024 * 1024) throw new IllegalArgumentException("Invalid body limit");
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(responseTimeout).header("Accept", "application/json")
                 .header("Authorization", "Bearer " + token).GET().build();
         var pending = http.sendAsync(request, info -> new LimitedBodySubscriber(
-                responseFailure(info.statusCode(),info.headers().firstValue("Retry-After").orElse(null))));
+                responseFailure(info.statusCode(),info.headers().firstValue("Retry-After").orElse(null)), maximumBytes));
         HttpResponse<byte[]> response;
         try {
             response = pending.get(responseTimeout.toMillis(), TimeUnit.MILLISECONDS);
@@ -163,7 +168,7 @@ class CatalogTmdbClient {
         return field == null || field.isNull() ? "" : requiredText(node,key,limit,true);
     }
 
-    private static String image(JsonNode node, String size) {
+    static String image(JsonNode node, String size) {
         if (node == null || !node.isTextual()) return null;
         String path = node.asText();
         return path.matches("/[A-Za-z0-9_-]{1,200}\\.(?:jpg|jpeg|png|webp)")
@@ -174,9 +179,10 @@ class CatalogTmdbClient {
         private final CompletableFuture<byte[]> result = new CompletableFuture<>();
         private final ByteArrayOutputStream body = new ByteArrayOutputStream();
         private final CatalogTmdbFailure limitFailure;
+        private final int maximumBytes;
         private Flow.Subscription subscription;
 
-        LimitedBodySubscriber(CatalogTmdbFailure limitFailure) { this.limitFailure=limitFailure; }
+        LimitedBodySubscriber(CatalogTmdbFailure limitFailure, int maximumBytes) { this.limitFailure=limitFailure; this.maximumBytes=maximumBytes; }
 
         @Override public CompletionStage<byte[]> getBody() { return result; }
 
@@ -187,7 +193,7 @@ class CatalogTmdbClient {
 
         @Override public void onNext(List<ByteBuffer> buffers) {
             for (ByteBuffer buffer : buffers) {
-                if (buffer.remaining() > MAX_BODY_BYTES - body.size()) {
+                if (buffer.remaining() > maximumBytes - body.size()) {
                     subscription.cancel();
                     result.completeExceptionally(limitFailure);
                     return;

@@ -7,7 +7,16 @@ import { MemoryRouter } from 'react-router-dom'
 import { catalog } from '../../services/catalog'
 import { DiscoveryExperience, DiscoveryPage } from './DiscoveryPage'
 const movie = { id: 'one', title: 'First story', synopsis: 'A journey.', releaseYear: 2024, genres: [{ id: 'g', name: 'Drama' }], createdAt: '' }
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks() })
+it('uses the profile chosen before discovery for details and playback links', async () => {
+  vi.spyOn(catalog, 'genres').mockResolvedValue({ items: movie.genres, nextCursor: null })
+  vi.spyOn(catalog, 'movies').mockResolvedValue({ items: [movie], nextCursor: null })
+  sessionStorage.setItem('movie:viewing-profile:discovery-viewer', 'family')
+  render(<MemoryRouter><DiscoveryPage mode="movies" account={{ id: 'discovery-viewer', email: 'a@example.test', role: 'VIEWER', emailVerified: true, profiles: [{ id: 'main', name: 'Main' }, { id: 'family', name: 'Family' }] }} /></MemoryRouter>)
+  expect(screen.getByLabelText('Viewing profile')).toHaveValue('family')
+  expect(await screen.findByRole('link', { name: 'View First story details' })).toHaveAttribute('href', '/movies/one')
+  expect(screen.getByRole('link', { name: 'Play First story' })).toHaveAttribute('href', '/watch/one?profile=family')
+})
 function setup(url = '/movies') {
   vi.spyOn(catalog, 'genres').mockResolvedValue({ items: movie.genres, nextCursor: null })
   render(<MemoryRouter initialEntries={[url]}><DiscoveryPage mode="movies" account={null} /></MemoryRouter>)
@@ -49,4 +58,13 @@ it('retains both criteria when URL filters change within the same render', () =>
   })
   expect(screen.getByRole('button', { name: 'Remove Country filter' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Remove Language filter' })).toBeInTheDocument()
+})
+
+it('loads the real series catalog for TV and preserves series cards', async () => {
+  const load = vi.spyOn(catalog, 'movies').mockResolvedValue({ items: [{ ...movie, contentType: 'SERIES' }], nextCursor: null })
+  vi.spyOn(catalog, 'genres').mockResolvedValue({ items: [], nextCursor: null })
+  render(<MemoryRouter><DiscoveryPage mode="tv" account={null} /></MemoryRouter>)
+  expect(await screen.findByRole('link', { name: 'First story' })).toBeInTheDocument()
+  expect(load).toHaveBeenCalledWith(expect.any(AbortSignal), undefined, undefined, 'SERIES')
+  expect(screen.queryByText('TV series are coming soon')).not.toBeInTheDocument()
 })

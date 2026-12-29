@@ -1,0 +1,11 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/movies/00000000-0000-0000-0000-000000000001/seasons'
+order: 6000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Series contract: 06-admin-auth', () => {
+        pm.response.to.have.status(401);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+      });

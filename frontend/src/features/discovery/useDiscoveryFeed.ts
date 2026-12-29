@@ -1,3 +1,4 @@
+import { contentKind } from '../../services/catalog'
 import { useEffect, useRef, useState } from 'react'
 import { catalog, type Genre } from '../../services/catalog'
 import type { DiscoveryMovie } from './discoveryModel'
@@ -5,17 +6,16 @@ import type { DiscoveryMovie } from './discoveryModel'
 export function useDiscoveryFeed(genre: string, series: boolean) {
   const [revision, setRevision] = useState(0)
   const key = `${genre}:${series}:${revision}`
-  const initial = { key, items: [] as DiscoveryMovie[], cursor: null as string | null, loading: !series, error: false }
+  const initial = { key, items: [] as DiscoveryMovie[], cursor: null as string | null, loading: true, error: false }
   const [state, setPage] = useState(initial)
   const page = state.key === key ? state : initial
   const controller = useRef<AbortController | null>(null)
   const busy = useRef(false)
   useEffect(() => {
     const request = new AbortController(); controller.current = request; busy.current = true
-    if (!series) void catalog.movies(request.signal, undefined, genre || undefined).then(data => {
-      if (!request.signal.aborted) setPage({ key, items: data.items.map(movie => ({ ...movie, kind: 'movie' })), cursor: data.nextCursor, loading: false, error: false })
+    void catalog.movies(request.signal, undefined, genre || undefined, series ? 'SERIES' : undefined).then(data => {
+      if (!request.signal.aborted) setPage({ key, items: data.items.map(movie => ({ ...movie, kind: contentKind(movie) })), cursor: data.nextCursor, loading: false, error: false })
     }).catch(() => { if (!request.signal.aborted) setPage({ key, items: [], cursor: null, loading: false, error: true }) }).finally(() => { if (!request.signal.aborted) busy.current = false })
-    else busy.current = false
     return () => request.abort()
   }, [genre, series, key])
   async function loadMore() {
@@ -23,8 +23,8 @@ export function useDiscoveryFeed(genre: string, series: boolean) {
     const request = controller.current; busy.current = true
     setPage(previous => ({ ...previous, loading: true, error: false }))
     try {
-      const data = await catalog.movies(request.signal, page.cursor, genre || undefined)
-      if (!request.signal.aborted) setPage(previous => ({ key, items: Array.from(new Map([...previous.items, ...data.items.map(movie => ({ ...movie, kind: 'movie' as const }))].map(movie => [movie.id, movie])).values()), cursor: data.nextCursor, loading: false, error: false }))
+      const data = await catalog.movies(request.signal, page.cursor, genre || undefined, series ? 'SERIES' : undefined)
+      if (!request.signal.aborted) setPage(previous => ({ key, items: Array.from(new Map([...previous.items, ...data.items.map(movie => ({ ...movie, kind: contentKind(movie) }))].map(movie => [movie.id, movie])).values()), cursor: data.nextCursor, loading: false, error: false }))
     } catch { if (!request.signal.aborted) setPage(previous => ({ ...previous, loading: false, error: true })) }
     finally { if (!request.signal.aborted) busy.current = false }
   }

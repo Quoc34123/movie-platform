@@ -97,7 +97,8 @@ class PlaybackSessions implements MediaAccessPolicy, PlaybackProgressAccess {
             if(media.findPlayable(session.asset()).filter(a->a.movieId().equals(session.movie()) && session.mode().equals(a.kind())).isEmpty()) return false;
             boolean entitled=switch(session.mode()) { case "FULL" -> billing.hasPremium(session.account()); case "TRAILER" -> true; default -> false; };
             return logins.isActive(session.account(),session.login()) && accounts.isVerified(session.account())
-                    && entitled && !movies.findPublished(List.of(session.movie())).isEmpty();
+                    && entitled && movies.findPublished(List.of(session.movie())).stream()
+                        .anyMatch(movie->!"FULL".equals(session.mode()) || !"SERIES".equals(movie.contentType()));
         } catch(IdentityRuleViolation absent) { return false; }
     }
     @EventListener
@@ -107,7 +108,8 @@ class PlaybackSessions implements MediaAccessPolicy, PlaybackProgressAccess {
         profiles.lockOwned(account,profile);
         boolean entitled=switch(mode) { case "FULL" -> billing.hasPremium(account); case "TRAILER" -> true; default -> false; };
         if(!logins.isActive(account,login) || !accounts.isVerified(account) || !entitled) throw new PlaybackProblem(403);
-        if(movies.findPublished(List.of(movie)).isEmpty()) throw new PlaybackProblem(404);
+        var published=movies.findPublished(List.of(movie));
+        if(published.isEmpty() || "FULL".equals(mode) && "SERIES".equals(published.getFirst().contentType())) throw new PlaybackProblem(404);
     }
     private SessionRow owned(UUID account,UUID login,UUID id) {
         return jdbc.query("SELECT *,true AS active FROM playback_sessions WHERE id=? AND account_id=? AND identity_session_id=? AND NOT closed AND expires_at>clock_timestamp()",PlaybackSessions::row,id,account,login).stream().findFirst().orElseThrow(()->new PlaybackProblem(404));

@@ -65,7 +65,7 @@ class CatalogListStore {
         List<UUID> ids = jdbc.query("""
                 SELECT lm.movie_id FROM catalog_list_movies lm
                 JOIN catalog_movies m ON m.id = lm.movie_id
-                WHERE lm.list_id = ? AND m.published ORDER BY lm.position
+                WHERE lm.list_id = ? AND m.published AND m.content_type<>'EPISODE' ORDER BY lm.position
                 """, (rs, row) -> rs.getObject(1, UUID.class), list.id());
         List<CatalogMovie> items = new ArrayList<>();
         for (UUID id : ids) {
@@ -134,7 +134,7 @@ class CatalogListStore {
 
     private void verifyMovies(List<UUID> ids) {
         for (UUID id : ids) {
-            if (jdbc.queryForObject("SELECT count(*) FROM catalog_movies WHERE id = ?", Integer.class, id) != 1)
+            if (jdbc.queryForObject("SELECT count(*) FROM catalog_movies WHERE id = ? AND content_type<>'EPISODE'", Integer.class, id) != 1)
                 throw new CatalogProblem(400);
         }
     }

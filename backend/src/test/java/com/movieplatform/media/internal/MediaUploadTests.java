@@ -58,6 +58,42 @@ class MediaUploadTests {
         assertProblem(404, () -> uploads.create(admin, new UploadInput(UUID.randomUUID(), 4L, "video/mp4")));
     }
 
+    @Test void fullSeriesUploadsRejectBeforeSigningWhileTrailersAndEpisodeSourcesRemainAllowed() {
+        jdbc.update("UPDATE catalog_movies SET content_type='SERIES' WHERE id=?",movie);
+        assertProblem(400,()->uploads.create(admin,new UploadInput(movie,4L,"video/mp4")));
+        assertProblem(400,()->uploads.createMultipart(admin,new MultipartInput(movie,4L,"video/mp4","FULL",null,"a".repeat(64))));
+        verify(objects,never()).grant(anyString(),anyLong(),anyString(),any());
+        verify(objects,never()).beginMultipart(anyString(),anyString(),anyString());
+        assertThat(uploads.create(admin,new UploadInput(movie,4L,"video/mp4","TRAILER",null)).asset().kind()).isEqualTo("TRAILER");
+        UUID episode=UUID.randomUUID();
+        jdbc.update("INSERT INTO catalog_movies(id,title,content_type) VALUES (?,'Episode','EPISODE')",episode);
+        assertThat(uploads.create(admin,new UploadInput(episode,4L,"video/mp4")).asset().kind()).isEqualTo("FULL");
+    }
+
+    @Test void catalogDeletionWinningBeforeMediaLockCannotIssueAnOrphanUploadGrant() throws Exception {
+        try(var lock=jdbc.getDataSource().getConnection();var pool=Executors.newSingleThreadExecutor()) {
+            lock.setAutoCommit(false);
+            try(var revision=lock.prepareStatement("SELECT revision FROM catalog_cache_state WHERE id=1 FOR UPDATE")) {revision.executeQuery().close();}
+            try(var row=lock.prepareStatement("SELECT id FROM catalog_movies WHERE id=? FOR UPDATE")) {row.setObject(1,movie);row.executeQuery().close();}
+            var creating=pool.submit(this::create);
+            try {
+                long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
+                boolean blocked=false;
+                while(System.nanoTime()<until) {
+                    blocked=Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%FOR KEY SHARE%')",Boolean.class));
+                    if(blocked) break;
+                    Thread.sleep(10);
+                }
+                assertThat(blocked).isTrue();
+                verify(objects,never()).grant(anyString(),anyLong(),anyString(),any());
+                try(var delete=lock.prepareStatement("DELETE FROM catalog_movies WHERE id=?")) {delete.setObject(1,movie);delete.executeUpdate();}
+                lock.commit();
+                assertThatThrownBy(()->creating.get(10,TimeUnit.SECONDS)).hasRootCauseInstanceOf(com.movieplatform.catalog.CatalogContentNotFound.class);
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM media_assets WHERE movie_id=?",Integer.class,movie)).isZero();
+            } finally { lock.rollback(); }
+        }
+    }
+
     @Test void completionVerifiesMetadataAndIsIdempotent() {
         var asset = create().asset();
         var completed = uploads.complete(asset.id());
@@ -322,6 +358,24 @@ class MediaUploadTests {
         assertProblem(409,()->uploads.refreshMultipart(expired.asset().id(),new MultipartFingerprint(fingerprint)));
         new MediaUploadCleanup(uploads,objects,objects).sweep();
         verify(objects).abortMultipart(key(expired.asset().id()),"provider-upload");
+    }
+
+    @Test void initialMultipartRefreshFailureRetainsRetryablePendingSourceForCleanup() {
+        when(objects.beginMultipart(anyString(),anyString(),anyString())).thenReturn("provider-upload");
+        when(objects.listParts(anyString(),anyString())).thenThrow(new MediaProblem(503));
+        assertProblem(503,()->uploads.createMultipart(admin,new MultipartInput(movie,4L,"video/mp4","FULL",null,"a".repeat(64))));
+        verify(objects,never()).abortMultipart(anyString(),anyString());
+        UUID source=jdbc.queryForObject("SELECT id FROM media_assets WHERE movie_id=? AND state='pending_upload'",UUID.class,movie);
+        assertThat(uploads.list(20,null,null,null,movie,null).items()).extracting(MediaAsset::id).containsExactly(source);
+        jdbc.update("UPDATE media_assets SET expires_at=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE id=?",source);
+        doThrow(new MediaProblem(503)).doNothing().when(objects).abortMultipart(anyString(),eq("provider-upload"));
+        var cleanup=new MediaUploadCleanup(uploads,objects,objects);
+        cleanup.sweep();
+        assertThat(jdbc.queryForObject("SELECT cleanup_completed_at IS NULL FROM media_assets WHERE id=?",Boolean.class,source)).isTrue();
+        jdbc.update("UPDATE media_assets SET cleanup_retry_at=CURRENT_TIMESTAMP-INTERVAL '1 second' WHERE id=?",source);
+        cleanup.sweep();
+        verify(objects,times(2)).abortMultipart(anyString(),eq("provider-upload"));
+        assertThat(jdbc.queryForObject("SELECT cleanup_completed_at IS NOT NULL FROM media_assets WHERE id=?",Boolean.class,source)).isTrue();
     }
 
     private UploadGrant create() { return uploads.create(admin, new UploadInput(movie, 4L, "video/mp4")); }

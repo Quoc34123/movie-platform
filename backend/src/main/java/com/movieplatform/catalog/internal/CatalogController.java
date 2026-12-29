@@ -19,16 +19,16 @@ class CatalogController {
 
     @GetMapping("/api/v1/movies")
     ResponseEntity<MoviePage> published(@RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) UUID before,
-                                        @RequestParam(required = false) UUID genre) {
+                                        @RequestParam(required = false) UUID genre, @RequestParam(required = false) String contentType) {
         return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(
-                cache.read("movies:" + limit + ":" + before + ":" + genre, MoviePage.class, () -> store.movies(true, limit, before, genre)));
+                cache.read("movies:" + limit + ":" + before + ":" + genre + ":" + contentType, MoviePage.class, () -> store.movies(true, limit, before, genre, contentType)));
     }
 
     @GetMapping("/api/v1/search")
     ResponseEntity<MoviePage> search(@RequestParam String q, @RequestParam(defaultValue = "20") int limit,
-                                    @RequestParam(required = false) UUID before) {
+                                    @RequestParam(required = false) UUID before, @RequestParam(required = false) String contentType) {
         return ResponseEntity.ok().header("Cache-Control", "public, max-age=60").body(
-                cache.read("search:" + limit + ":" + before + ":" + q, MoviePage.class, () -> store.search(q, limit, before)));
+                cache.read("search:" + limit + ":" + before + ":" + q + ":" + contentType, MoviePage.class, () -> store.search(q, limit, before,contentType)));
     }
 
     @GetMapping("/api/v1/genres")
@@ -72,8 +72,8 @@ class CatalogController {
     }
 
     @GetMapping("/api/v1/admin/movies")
-    ResponseEntity<MoviePage> movies(@RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) UUID before) {
-        return ResponseEntity.ok().header("Cache-Control", "no-store").body(store.movies(false, limit, before));
+    ResponseEntity<MoviePage> movies(@RequestParam(defaultValue = "20") int limit, @RequestParam(required = false) UUID before, @RequestParam(required = false) String contentType) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(store.movies(false, limit, before,null,contentType));
     }
 
     @GetMapping("/api/v1/admin/movies/{id}")
