@@ -11,10 +11,12 @@ interface MediaProcessingStorage {
 
 class ProcessingFailure extends RuntimeException {
     private final boolean retryable;
-    ProcessingFailure(boolean retryable) { super("Media processing failed"); this.retryable=retryable; }
+    ProcessingFailure(boolean retryable) { this(retryable,"Media processing failed"); }
+    ProcessingFailure(boolean retryable,String reason) { super(reason); this.retryable=retryable; }
     boolean retryable() { return retryable; }
     static void checkDeadline(Instant deadline) {
-        if(Thread.currentThread().isInterrupted() || !Instant.now().isBefore(deadline)) throw new ProcessingFailure(true);
+        if(Thread.currentThread().isInterrupted()) throw new ProcessingFailure(true,"Media processing interrupted");
+        if(!Instant.now().isBefore(deadline)) throw new ProcessingFailure(true,"Media processing deadline exceeded");
     }
 }
 

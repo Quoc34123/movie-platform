@@ -15,6 +15,10 @@ import java.io.IOException;
 class MediaErrors {
     private final ApiErrorWriter errors;
     MediaErrors(ApiErrorWriter errors) { this.errors = errors; }
+    @ExceptionHandler(com.movieplatform.catalog.CatalogContentNotFound.class)
+    void missing(com.movieplatform.catalog.CatalogContentNotFound failure, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        errors.write(request,response,404);
+    }
     @ExceptionHandler(MediaProblem.class)
     void failure(MediaProblem failure, HttpServletRequest request, HttpServletResponse response) throws IOException {
         errors.write(request, response, failure.status());

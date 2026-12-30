@@ -15,8 +15,9 @@ import java.time.Instant;
 class MediaProcessingStore implements MediaLibrary {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
-    MediaProcessingStore(JdbcTemplate jdbc,PlatformTransactionManager manager) {
-        this.jdbc=jdbc; this.tx=new TransactionTemplate(manager);
+    private final MediaProcessingSettings settings;
+    MediaProcessingStore(JdbcTemplate jdbc,PlatformTransactionManager manager,MediaProcessingSettings settings) {
+        this.jdbc=jdbc; this.tx=new TransactionTemplate(manager); this.settings=settings;
     }
     Optional<ProcessingClaim> claim() {
         return tx.execute(status->{
@@ -37,10 +38,10 @@ class MediaProcessingStore implements MediaLibrary {
             var claim=rows.getFirst();
             jdbc.update("""
                 UPDATE media_assets SET state='processing',processing_token=?,processing_attempts=processing_attempts+1,
-                processing_lease_until=CURRENT_TIMESTAMP+INTERVAL '45 minutes' WHERE id=?
-                """,claim.token(),claim.assetId());
-            jdbc.update("INSERT INTO media_processing_attempts(token,asset_id,state,lease_until) VALUES (?,?,'active',CURRENT_TIMESTAMP+INTERVAL '45 minutes')",
-                    claim.token(),claim.assetId());
+                processing_lease_until=CURRENT_TIMESTAMP+(? * INTERVAL '1 millisecond') WHERE id=?
+                """,claim.token(),settings.lease().toMillis(),claim.assetId());
+            jdbc.update("INSERT INTO media_processing_attempts(token,asset_id,state,lease_until) VALUES (?,?,'active',CURRENT_TIMESTAMP+(? * INTERVAL '1 millisecond'))",
+                    claim.token(),claim.assetId(),settings.lease().toMillis());
             return Optional.of(claim);
         });
     }

@@ -70,3 +70,7 @@
 .note { margin-top: 56px; }
 @media (max-width: 850px) { .home { min-height: 600px; gap: 0; background-position: 60% center; } }
 @media (max-width: 520px) { .home { min-height: 560px; padding: 88px 20px 48px; } .heroCopy h1 { font-size: clamp(42px, 12vw, 60px); } }
+.profileChoice { display: block; width: 100%; min-height: 52px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; padding: 6px; cursor: pointer; }
+.profileChoice:hover:not(:disabled) { background: #ffffff0d; }
+.profileChoice:focus-visible { outline: 2px solid #e7b47a; outline-offset: 3px; }
+.profileChoice:disabled { cursor: wait; opacity: .6; }

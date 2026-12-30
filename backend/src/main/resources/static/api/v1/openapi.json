@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Movie Platform API",
-    "version": "1.23.0",
-    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Public Catalog reads return safe no-store 503 errors if cache coordination or database admission times out. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Verified Free viewers can play separately classified trailers. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only. Admin TMDB title search, metadata preview and unique draft imports are supported; TMDB credentials stay on the server."
+    "version": "1.25.0",
+    "description": "Foundation, Identity authentication, queued verification, password recovery, profiles and Catalog core. Catalog lists, bounded TMDB refresh and public search are available. Public Catalog reads return safe no-store 503 errors if cache coordination or database admission times out. Sandbox Billing, profile-owned My List and authorized Premium playback sessions are available; ordered watch progress, resume and Continue Watching are available. Verified Free viewers can play separately classified trailers. English RFC 9457 errors; X-Request-ID on responses. Identity/admin/playback responses are no-store. Get a CSRF cookie/token before unsafe methods, send the returned masked token in X-CSRF-TOKEN, and reacquire after login/logout/reset. Same-origin only. Admin TMDB title search, metadata preview and unique draft imports are supported; TMDB credentials stay on the server. Series contain ordered seasons and individually playable episodes. Profile-owned series resume selects the latest watched episode or the next published episode after completion. Admin TMDB TV search, preview and durable atomic series/season/episode draft imports are supported."
   },
   "servers": [
     {
@@ -472,6 +472,16 @@
               }
             }
           },
+          "409": {
+            "description": "Progress writer or source replaced; start again to obtain a current binding",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
           "503": {
             "description": "Storage temporarily unavailable",
             "headers": {
@@ -485,16 +495,6 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Progress writer or source replaced; start again to obtain a current binding",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "const": "no-store"
                 }
               }
             }
@@ -847,7 +847,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "description": "Missing/null mode means FULL and requires verified Premium access. TRAILER requires a verified live login, owned profile and published ready separately classified trailer, without Premium. No asset-kind fallback. Both use two active login slots/account and 120-second leases. Only FULL publishes a progress start and returns its exact writeEpoch; TRAILER returns null. A mode change replaces the session UUID.",
+        "description": "Missing/null mode means FULL and requires verified Premium access. TRAILER requires a verified live login, owned profile and published ready separately classified trailer, without Premium. No asset-kind fallback. Both use two active login slots/account and 120-second leases. Only FULL publishes a progress start and returns its exact writeEpoch; TRAILER returns null. A mode change replaces the session UUID. FULL playback requires a playable movie or episode; SERIES parents return404. Episode publication requires its parent to be published. SERIES trailers remain supported.",
         "requestBody": {
           "required": true,
           "content": {
@@ -995,7 +995,7 @@
             "$ref": "#/components/responses/Problem"
           }
         },
-        "description": "Rechecks the server-bound mode/source, live verified login, profile ownership and publication/readiness. FULL also requires current Premium; TRAILER never gains full-film access or progress rights."
+        "description": "Rechecks the server-bound mode/source, live verified login, profile ownership and publication/readiness. FULL also requires current Premium; TRAILER never gains full-film access or progress rights. FULL playback requires a playable movie or episode; SERIES parents return404. Episode publication requires its parent to be published. SERIES trailers remain supported."
       }
     },
     "/api/v1/playback/sessions/{id}": {
@@ -2674,12 +2674,21 @@
               "format": "uuid"
             },
             "description": "Published movie ID from previous page"
+          },
+          {
+            "name": "contentType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MOVIE",
+                "SERIES"
+              ]
+            },
+            "description": "Top-level content only; episodes are excluded. Keep this filter unchanged while following a cursor."
           }
         ],
         "responses": {
-          "503": {
-            "$ref": "#/components/responses/Problem"
-          },
           "200": {
             "description": "Published movie page",
             "headers": {
@@ -2697,6 +2706,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -2731,9 +2743,6 @@
           }
         ],
         "responses": {
-          "503": {
-            "$ref": "#/components/responses/Problem"
-          },
           "200": {
             "description": "Genre page",
             "content": {
@@ -2751,6 +2760,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -2791,12 +2803,21 @@
               "format": "uuid"
             },
             "description": "Filter by genre ID; unknown genres return an empty page."
+          },
+          {
+            "name": "contentType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MOVIE",
+                "SERIES"
+              ]
+            },
+            "description": "Top-level content only; episodes are excluded. Keep this filter unchanged while following a cursor."
           }
         ],
         "responses": {
-          "503": {
-            "$ref": "#/components/responses/Problem"
-          },
           "200": {
             "description": "Published movie page",
             "headers": {
@@ -2814,6 +2835,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -2838,9 +2862,6 @@
         "summary": "Read a published movie",
         "security": [],
         "responses": {
-          "503": {
-            "$ref": "#/components/responses/Problem"
-          },
           "200": {
             "description": "Published movie",
             "headers": {
@@ -2858,6 +2879,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -2891,9 +2915,6 @@
           }
         ],
         "responses": {
-          "503": {
-            "$ref": "#/components/responses/Problem"
-          },
           "200": {
             "description": "Published list page",
             "headers": {
@@ -2910,6 +2931,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -2934,9 +2958,6 @@
         "summary": "Read a published curated list and its published movies",
         "security": [],
         "responses": {
-          "503": {
-            "$ref": "#/components/responses/Problem"
-          },
           "200": {
             "description": "Published list",
             "headers": {
@@ -2953,6 +2974,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -3362,6 +3386,18 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "contentType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MOVIE",
+                "SERIES"
+              ]
+            },
+            "description": "Top-level content only; episodes are excluded. Keep this filter unchanged while following a cursor."
           }
         ],
         "responses": {
@@ -5242,6 +5278,864 @@
           }
         }
       }
+    },
+    "/api/v1/movies/{id}/seasons": {
+      "get": {
+        "operationId": "getPublishedSeriesSeasons",
+        "summary": "getPublishedSeriesSeasons",
+        "description": "404 for non-series or unpublished parent. Only published episodes are returned in season/episode order.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "public, max-age=60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesSeasons"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/movies/{id}/episode-context": {
+      "get": {
+        "operationId": "getEpisodeContext",
+        "summary": "getEpisodeContext",
+        "description": "404 for non-episode, unpublished episode or unpublished parent. Previous/next cross season boundaries.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "public, max-age=60"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeContext"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/movies/{id}/seasons": {
+      "get": {
+        "operationId": "getAdminSeriesSeasons",
+        "summary": "getAdminSeriesSeasons",
+        "description": "",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesSeasons"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSeason",
+        "summary": "createSeason",
+        "description": "ADMIN and CSRF required. Maximum 50 seasons per series; duplicate ordinal or cap returns409.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Season"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeasonInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/seasons/{id}": {
+      "put": {
+        "operationId": "replaceSeason",
+        "summary": "replaceSeason",
+        "description": "",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Season"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeasonInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteEmptySeason",
+        "summary": "deleteEmptySeason",
+        "description": "409 while the season contains episodes.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/seasons/{id}/episodes": {
+      "post": {
+        "operationId": "createEpisode",
+        "summary": "createEpisode",
+        "description": "ADMIN and CSRF required. Maximum1000 episodes per series; duplicate ordinal or cap returns409. Returned id is the existing media-upload/playback movieId.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Episode"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpisodeInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/episodes/{id}": {
+      "put": {
+        "operationId": "replaceEpisode",
+        "summary": "replaceEpisode",
+        "description": "",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Episode"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpisodeInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteEpisode",
+        "summary": "deleteEpisode",
+        "description": "409 while any video source has not completed deletion cleanup. Delete sources first, then retry.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/profiles/{profileId}/series/{seriesId}/resume": {
+      "get": {
+        "operationId": "getProfileSeriesResume",
+        "summary": "getProfileSeriesResume",
+        "description": "Profile-owner only, 404 for foreign profile or unavailable/non-series parent. No progress selects first published episode. Most recent completed episode selects next published episode, or replays the last from zero. Empty series returns null episodeId. Progress is isolated by profile and excludes hidden episodes.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "profileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "seriesId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesResume"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tmdb/series": {
+      "get": {
+        "operationId": "searchTmdbSeries",
+        "summary": "Search TV titles on TMDB using vi-VN metadata",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No-store response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TmdbSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "ADMIN and mutation CSRF required"
+          },
+          "404": {
+            "description": "Source or import job missing"
+          },
+          "409": {
+            "description": "Series already imported"
+          },
+          "429": {
+            "description": "TMDB rate limited; Retry-After is supplied"
+          },
+          "502": {
+            "description": "Provider failed or returned invalid data"
+          },
+          "503": {
+            "description": "TMDB token not configured"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tmdb/series/{tmdbId}": {
+      "get": {
+        "operationId": "previewTmdbSeries",
+        "summary": "Preview regular seasons, limits and an existing imported series",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tmdbId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No-store response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TmdbSeriesPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "ADMIN and mutation CSRF required"
+          },
+          "404": {
+            "description": "Source or import job missing"
+          },
+          "409": {
+            "description": "Series already imported"
+          },
+          "429": {
+            "description": "TMDB rate limited; Retry-After is supplied"
+          },
+          "502": {
+            "description": "Provider failed or returned invalid data"
+          },
+          "503": {
+            "description": "TMDB token not configured"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tmdb/series/{tmdbId}/import": {
+      "post": {
+        "operationId": "importTmdbSeries",
+        "summary": "Enqueue a durable draft import of all regular seasons and episodes",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tmdbId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "No-store response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TmdbSeriesImportStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "ADMIN and mutation CSRF required"
+          },
+          "404": {
+            "description": "Source or import job missing"
+          },
+          "409": {
+            "description": "Series already imported"
+          },
+          "429": {
+            "description": "TMDB rate limited; Retry-After is supplied"
+          },
+          "502": {
+            "description": "Provider failed or returned invalid data"
+          },
+          "503": {
+            "description": "TMDB token not configured"
+          }
+        },
+        "description": "Requires CSRF cookie/header. Repeated active imports return the same job. Fetches run in the worker outside database transactions; root, hierarchy and genres commit atomically as unpublished drafts. Season 0 is excluded. Limits: 50 seasons, 1000 regular episodes, ordinals 1..999. Movie and TV source IDs are separate. Failed jobs may be resubmitted; raw provider errors and tokens are never exposed. No media is fetched."
+      }
+    },
+    "/api/v1/admin/tmdb/series/imports/{jobId}": {
+      "get": {
+        "operationId": "getTmdbSeriesImport",
+        "summary": "Poll an admin-owned series-import workflow",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No-store response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TmdbSeriesImportStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "ADMIN and mutation CSRF required"
+          },
+          "404": {
+            "description": "Source or import job missing"
+          },
+          "409": {
+            "description": "Series already imported"
+          },
+          "429": {
+            "description": "TMDB rate limited; Retry-After is supplied"
+          },
+          "502": {
+            "description": "Provider failed or returned invalid data"
+          },
+          "503": {
+            "description": "TMDB token not configured"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/movies/{id}/episode-context": {
+      "get": {
+        "operationId": "adminEpisodeContext",
+        "summary": "Read private episode context for administration",
+        "description": "Returns parent series title, season and episode numbers, including unpublished content. Administrator access is required; response is never publicly cached.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                },
+                "description": "Private administrative response"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeContext"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Administrator access required"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5458,7 +6352,8 @@
             "maxLength": 255,
             "description": "Optional original basename: nonblank, well-formed Unicode, no path separators or control characters. Never used as a storage key."
           }
-        }
+        },
+        "description": " FULL uploads to SERIES parents are rejected400; upload to the episode id. Series parents may have TRAILER assets."
       },
       "MediaAsset": {
         "type": "object",
@@ -5803,7 +6698,8 @@
           "synopsis",
           "published",
           "genres",
-          "createdAt"
+          "createdAt",
+          "contentType"
         ],
         "properties": {
           "id": {
@@ -5883,6 +6779,14 @@
                 "type": "null"
               }
             ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "MOVIE",
+              "SERIES",
+              "EPISODE"
+            ]
           }
         }
       },
@@ -5922,6 +6826,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "MOVIE",
+              "SERIES"
+            ],
+            "description": "Defaults to MOVIE on create. Omit on update to preserve type; existing types cannot change (409)."
           }
         }
       },
@@ -6920,7 +7832,8 @@
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           }
-        }
+        },
+        "description": " FULL uploads to SERIES parents are rejected400; upload to the episode id. Series parents may have TRAILER assets."
       },
       "MultipartFingerprint": {
         "type": "object",
@@ -6989,6 +7902,416 @@
             "items": {
               "$ref": "#/components/schemas/MultipartPart"
             }
+          }
+        }
+      },
+      "SeasonInput": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          }
+        },
+        "required": [
+          "number",
+          "title"
+        ]
+      },
+      "EpisodeInput": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "synopsis": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "releaseYear": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1888,
+            "maximum": 2100
+          },
+          "published": {
+            "type": "boolean",
+            "default": false
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "title",
+          "synopsis"
+        ]
+      },
+      "Episode": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seriesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "title": {
+            "type": "string"
+          },
+          "synopsis": {
+            "type": "string"
+          },
+          "releaseYear": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "seriesId",
+          "seasonId",
+          "seasonNumber",
+          "number",
+          "title",
+          "synopsis",
+          "releaseYear",
+          "published",
+          "poster"
+        ]
+      },
+      "Season": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seriesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "title": {
+            "type": "string"
+          },
+          "episodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Episode"
+            },
+            "maxItems": 1000
+          }
+        },
+        "required": [
+          "id",
+          "seriesId",
+          "number",
+          "title",
+          "episodes"
+        ]
+      },
+      "SeriesSeasons": {
+        "type": "object",
+        "properties": {
+          "seriesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Season"
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "seriesId",
+          "seasons"
+        ]
+      },
+      "EpisodeSeries": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "backdrop": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "poster",
+          "backdrop"
+        ]
+      },
+      "EpisodeContext": {
+        "type": "object",
+        "properties": {
+          "episode": {
+            "$ref": "#/components/schemas/Episode"
+          },
+          "series": {
+            "$ref": "#/components/schemas/EpisodeSeries"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Episode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Episode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "episode",
+          "series",
+          "previous",
+          "next"
+        ]
+      },
+      "EpisodeProgress": {
+        "type": "object",
+        "properties": {
+          "episodeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "positionSeconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "durationSeconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "completed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "episodeId",
+          "positionSeconds",
+          "durationSeconds",
+          "completed"
+        ]
+      },
+      "SeriesResume": {
+        "type": "object",
+        "properties": {
+          "seriesId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "episodeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "positionSeconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EpisodeProgress"
+            },
+            "maxItems": 1000
+          }
+        },
+        "required": [
+          "seriesId",
+          "episodeId",
+          "positionSeconds",
+          "progress"
+        ]
+      },
+      "TmdbSeasonSummary": {
+        "type": "object",
+        "required": [
+          "tmdbId",
+          "number",
+          "title",
+          "episodeCount"
+        ],
+        "properties": {
+          "tmdbId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "title": {
+            "type": "string"
+          },
+          "episodeCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "TmdbSeriesPreview": {
+        "type": "object",
+        "required": [
+          "series",
+          "seasons",
+          "specialsExcluded",
+          "importable",
+          "importedSeriesId"
+        ],
+        "properties": {
+          "series": {
+            "$ref": "#/components/schemas/TmdbDetails"
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TmdbSeasonSummary"
+            }
+          },
+          "specialsExcluded": {
+            "type": "boolean"
+          },
+          "importable": {
+            "type": "boolean"
+          },
+          "importedSeriesId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "TmdbSeriesImportStatus": {
+        "type": "object",
+        "required": [
+          "jobId",
+          "tmdbId",
+          "status",
+          "seriesId",
+          "seasonCount",
+          "episodeCount"
+        ],
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tmdbId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "seriesId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "seasonCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "episodeCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
           }
         }
       }

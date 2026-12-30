@@ -1,0 +1,11 @@
+.episodes { margin-bottom: var(--space-7); }
+.episodes > :nth-child(2) { max-width: 24rem; }
+.list { list-style: none; padding: 0; margin: var(--space-5) 0 0; }
+.list li { padding: var(--space-4) 0; border-bottom: 1px solid var(--border); }
+.heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3); }
+.heading a { font-weight: 600; }
+.heading span { font-size: var(--text-xs); color: var(--text-secondary); }
+.list p { color: var(--text-secondary); line-height: var(--leading-relaxed); margin-bottom: 0; white-space: pre-line; }
+
+.list li[data-current="true"] { padding-inline: var(--space-4); border-radius: var(--radius-sm); background: var(--surface-elevated); border-inline-start: 3px solid var(--accent); }
+.list li[data-current="true"] .heading a { color: var(--accent); }

@@ -3,9 +3,10 @@ import type { MediaAsset, UploadGrant, MediaPreviewGrant, MediaKind, MediaQuery,
 import type { MultipartGrant } from './multipart'
 import type { SavedMoviePage, WatchProgress, ProgressInput, ContinuePage } from './activity'
 import type { PlaybackSession, PlaybackMode } from './playback'
-import type { AdminMovie, MovieInput } from './admin'
+import type { AdminMovie, MovieInput, SeasonInput, EpisodeInput } from './admin'
+import type { Episode, EpisodeContext, Season, SeriesSeasons, SeriesResume } from './series'
 import type { Genre, Page } from './catalog'
-import type { TmdbPage, TmdbPreview } from './tmdb'
+import type { TmdbPage, TmdbPreview, TmdbSeriesPreview, TmdbSeriesImportStatus } from './tmdb'
 import type { AdminUserQuery, AdminUserPage, AdminUserDetail, GenreUsage } from './administration'
 import { billingQuery, type AdminPlanCatalog, type AdminBillingQuery, type SubscriptionRow, type CheckoutRow, type BillingPage, type BillingAnalytics } from './adminBilling'
 export type Profile = { id: string; name: string }
@@ -35,6 +36,10 @@ export class IdentityClient {
   tmdbSearch(q: string, page: number, signal?: AbortSignal) { return this.request<TmdbPage>(`/admin/tmdb/movies?${new URLSearchParams({ q, page: String(page) })}`, 'GET', undefined, true, signal) }
   tmdbMovie(id: number, signal?: AbortSignal) { return this.request<TmdbPreview>(`/admin/tmdb/movies/${id}`, 'GET', undefined, true, signal) }
   tmdbImport(id: number) { return this.request<AdminMovie>(`/admin/tmdb/movies/${id}/import`, 'POST', undefined, false) }
+  tmdbSeriesSearch(q: string, page: number, signal?: AbortSignal) { return this.request<TmdbPage>(`/admin/tmdb/series?${new URLSearchParams({ q, page: String(page) })}`, 'GET', undefined, true, signal) }
+  tmdbSeries(id: number, signal?: AbortSignal) { return this.request<TmdbSeriesPreview>(`/admin/tmdb/series/${id}`, 'GET', undefined, true, signal) }
+  tmdbSeriesImport(id: number) { return this.request<TmdbSeriesImportStatus>(`/admin/tmdb/series/${id}/import`, 'POST', undefined, false) }
+  tmdbSeriesImportStatus(jobId: string, signal?: AbortSignal) { return this.request<TmdbSeriesImportStatus>(`/admin/tmdb/series/imports/${encodeURIComponent(jobId)}`, 'GET', undefined, true, signal) }
   #access: string | null = null
   #csrf: CsrfGrant | null = null
   #csrfPending: Promise<CsrfGrant> | null = null
@@ -53,7 +58,7 @@ export class IdentityClient {
   adminCheckouts(query: AdminBillingQuery, signal?: AbortSignal) { return this.request<BillingPage<CheckoutRow>>(`/admin/billing/checkouts?${billingQuery(query)}`, 'GET', undefined, true, signal) }
   adminCheckout(id: string, signal?: AbortSignal) { return this.request<CheckoutRow>(`/admin/billing/checkouts/${encodeURIComponent(id)}`, 'GET', undefined, true, signal) }
   adminBillingAnalytics(query: AdminBillingQuery, signal?: AbortSignal) { return this.request<BillingAnalytics>(`/admin/billing/analytics?${billingQuery(query)}`, 'GET', undefined, true, signal) }
-  adminMovies(before?: string | null, signal?: AbortSignal) { return this.request<Page<AdminMovie>>(`/admin/movies?limit=50${before ? `&before=${encodeURIComponent(before)}` : ''}`, 'GET', undefined, true, signal) }
+  adminMovies(before?: string | null, signal?: AbortSignal, contentType?: 'MOVIE' | 'SERIES') { return this.request<Page<AdminMovie>>(`/admin/movies?limit=50${before ? `&before=${encodeURIComponent(before)}` : ''}${contentType ? `&contentType=${contentType}` : ''}`, 'GET', undefined, true, signal) }
   adminGenres(after?: string | null, signal?: AbortSignal) { return this.request<Page<Genre>>(`/admin/genres?limit=50${after ? `&after=${encodeURIComponent(after)}` : ''}`, 'GET', undefined, true, signal) }
   adminGenrePage(after?: string | null, signal?: AbortSignal) { return this.request<Page<Genre>>(`/admin/genres?limit=20${after ? `&after=${encodeURIComponent(after)}` : ''}`, 'GET', undefined, true, signal) }
   adminGenreUsage(id: string, signal?: AbortSignal) { return this.request<GenreUsage>(`/admin/genres/${encodeURIComponent(id)}/usage`, 'GET', undefined, true, signal) }
@@ -63,6 +68,14 @@ export class IdentityClient {
   adminUsers(query: AdminUserQuery, signal?: AbortSignal) { const params = new URLSearchParams(); for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== '') params.set(key, String(value)); return this.request<AdminUserPage>(`/admin/users?${params}`, 'GET', undefined, true, signal) }
   adminUser(id: string, signal?: AbortSignal) { return this.request<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}`, 'GET', undefined, true, signal) }
   adminMovie(id: string, signal?: AbortSignal) { return this.request<AdminMovie>(`/admin/movies/${encodeURIComponent(id)}`, 'GET', undefined, true, signal) }
+  adminSeasons(seriesId: string, signal?: AbortSignal) { return this.request<SeriesSeasons>(`/admin/movies/${encodeURIComponent(seriesId)}/seasons`, 'GET', undefined, true, signal) }
+  adminEpisodeContext(id: string, signal?: AbortSignal) { return this.request<EpisodeContext>(`/admin/movies/${encodeURIComponent(id)}/episode-context`, 'GET', undefined, true, signal) }
+  adminCreateSeason(seriesId: string, input: SeasonInput) { return this.request<Season>(`/admin/movies/${encodeURIComponent(seriesId)}/seasons`, 'POST', input, false) }
+  adminReplaceSeason(id: string, input: SeasonInput) { return this.request<Season>(`/admin/seasons/${encodeURIComponent(id)}`, 'PUT', input, false) }
+  adminDeleteSeason(id: string) { return this.request<void>(`/admin/seasons/${encodeURIComponent(id)}`, 'DELETE', undefined, false) }
+  adminCreateEpisode(seasonId: string, input: EpisodeInput) { return this.request<Episode>(`/admin/seasons/${encodeURIComponent(seasonId)}/episodes`, 'POST', input, false) }
+  adminReplaceEpisode(id: string, input: EpisodeInput) { return this.request<Episode>(`/admin/episodes/${encodeURIComponent(id)}`, 'PUT', input, false) }
+  adminDeleteEpisode(id: string) { return this.request<void>(`/admin/episodes/${encodeURIComponent(id)}`, 'DELETE', undefined, false) }
   adminCreateMovie(input: MovieInput) { return this.request<AdminMovie>('/admin/movies', 'POST', input, false) }
   adminReplaceMovie(id: string, input: MovieInput) { return this.request<AdminMovie>(`/admin/movies/${encodeURIComponent(id)}`, 'PUT', input, false) }
   adminDeleteMovie(id: string) { return this.request<void>(`/admin/movies/${encodeURIComponent(id)}`, 'DELETE', undefined, false) }
@@ -160,6 +173,7 @@ export class IdentityClient {
     this.clear()
   }
   profiles() { return this.request<Profile[]>('/profiles') }
+  seriesResume(profileId: string, seriesId: string, signal?: AbortSignal) { return this.request<SeriesResume>(`/profiles/${encodeURIComponent(profileId)}/series/${encodeURIComponent(seriesId)}/resume`, 'GET', undefined, true, signal) }
   startPlayback(profileId: string, movieId: string, mode: PlaybackMode = 'FULL') { return this.request<PlaybackSession>('/playback/sessions', 'POST', { profileId, movieId, ...(mode === 'FULL' ? {} : { mode }) }) }
   renewPlayback(id: string) { return this.request<PlaybackSession>(`/playback/sessions/${encodeURIComponent(id)}/renew`, 'POST') }
   closePlayback(id: string) { return this.request<void>(`/playback/sessions/${encodeURIComponent(id)}`, 'DELETE') }

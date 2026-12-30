@@ -15,6 +15,10 @@ import java.io.IOException;
 class CatalogErrors {
     private final ApiErrorWriter errors;
     CatalogErrors(ApiErrorWriter errors) { this.errors = errors; }
+    @ExceptionHandler(com.movieplatform.catalog.CatalogDeletionBlocked.class)
+    void blocked(com.movieplatform.catalog.CatalogDeletionBlocked failure, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        errors.write(request,response,409);
+    }
     @ExceptionHandler(CatalogProblem.class)
     void failure(CatalogProblem failure, HttpServletRequest request, HttpServletResponse response) throws IOException {
         if (failure instanceof TmdbRateLimited limited) response.setHeader("Retry-After",Long.toString(limited.seconds));

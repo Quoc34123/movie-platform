@@ -154,8 +154,28 @@ class CatalogPublicCache {
             case CatalogListPage<?> page -> validItems(page.items());
             case CatalogListSummary list -> list.id() != null && list.slug() != null && list.name() != null;
             case CatalogListPublic list -> list.id() != null && list.slug() != null && list.name() != null && validItems(list.movies());
+            case CatalogEpisode episode -> episode.id() != null && episode.seriesId() != null && episode.seasonId() != null
+                    && episode.published() && episode.title() != null && !episode.title().isBlank() && episode.synopsis() != null
+                    && episode.number() >= 1 && episode.number() <= 999 && episode.seasonNumber() >= 1 && episode.seasonNumber() <= 999;
+            case CatalogSeason season -> season.id() != null && season.seriesId() != null && season.title() != null
+                    && !season.title().isBlank() && season.number() >= 1 && season.number() <= 999
+                    && validItems(season.episodes()) && season.episodes().size() <= 1000
+                    && season.episodes().stream().allMatch(episode -> episode.seriesId().equals(season.seriesId())
+                        && episode.seasonId().equals(season.id()) && episode.seasonNumber() == season.number());
+            case SeriesHierarchy hierarchy -> hierarchy.seriesId() != null && validItems(hierarchy.seasons())
+                    && hierarchy.seasons().size() <= 50
+                    && hierarchy.seasons().stream().allMatch(season -> season.seriesId().equals(hierarchy.seriesId()));
+            case EpisodeContext context -> context.series() != null && context.series().id() != null
+                    && context.series().title() != null && !context.series().title().isBlank()
+                    && validContextEpisode(context.episode(), context.series().id())
+                    && (context.previous() == null || validContextEpisode(context.previous(), context.series().id()))
+                    && (context.next() == null || validContextEpisode(context.next(), context.series().id()));
             case null, default -> false;
         };
+    }
+
+    private static boolean validContextEpisode(CatalogEpisode episode, java.util.UUID seriesId) {
+        return validPublicValue(episode) && episode.seriesId().equals(seriesId);
     }
 
     private static boolean validItems(java.util.List<?> items) {

@@ -1,4 +1,7 @@
 import { validateSource } from '../../../services/media'
+import type { MediaAsset } from '../../../services/media'
+export interface MediaTitle { id: string; title: string }
+export function mediaName(asset: MediaAsset, content?: MediaTitle) { return content?.title.trim() || asset.fileName?.trim() || `Video ${asset.id}` }
 export const mediaStates: Record<string, string> = { pending_upload: 'Awaiting upload', uploaded: 'Queued', processing: 'Processing', ready: 'Ready', failed: 'Failed', abandoned: 'Abandoned' }
 export const stateLabel = (state: string) => mediaStates[state] || 'Unknown'
 export function fileSize(bytes: number) { return bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(2)} GiB` : bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MiB` : `${(bytes / 1024).toFixed(1)} KiB` }

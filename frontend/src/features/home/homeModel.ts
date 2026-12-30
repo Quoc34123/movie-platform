@@ -1,3 +1,4 @@
+import { contentKind } from '../../services/catalog'
 import type { FilmList, Genre, Movie } from '../../services/catalog'
 
 export interface HomeMovie extends Movie {
@@ -17,12 +18,12 @@ export interface HomeFeeds {
 export interface GenreArtwork extends Genre { artwork?: string; description?: string }
 /** Live catalog order is not a popularity ranking. Never infer ratings or runtimes. */
 export function liveFeeds(items: Movie[], currentYear: number): HomeFeeds {
-  const movies: HomeMovie[] = items.map(movie => ({ ...movie, kind: 'movie' }))
+  const movies: HomeMovie[] = items.map(movie => ({ ...movie, kind: contentKind(movie) }))
   return {
     movies, featured: movies.filter(movie => !movie.releaseYear || movie.releaseYear <= currentYear).slice(0, 5),
     latest: movies.filter(movie => movie.releaseYear && movie.releaseYear <= currentYear).sort((a, b) => (b.releaseYear || 0) - (a.releaseYear || 0)).slice(0, 12),
     upcoming: movies.filter(movie => movie.releaseYear && movie.releaseYear > currentYear).sort((a, b) => (a.releaseYear || 0) - (b.releaseYear || 0)),
-    trending: [], popular: [], series: [], recommended: [],
+    trending: [], popular: [], series: movies.filter(movie => movie.kind === 'series'), recommended: [],
   }
 }
 export function remainingTime(position: number, duration: number) {

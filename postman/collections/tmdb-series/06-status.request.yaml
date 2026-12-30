@@ -1,0 +1,19 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/tmdb/series/imports/{{series_job_id}}'
+order: 6000
+headers:
+  - key: Authorization
+    value: Bearer {{access_token}}
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.environment.get('access_token') || !pm.environment.get('series_job_id')) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('Import progress matches the documented terminal and pending states', () => {
+        pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        const body=pm.response.json(); pm.expect(body.jobId).to.equal(pm.environment.get('series_job_id'));
+        pm.expect(['queued','processing','succeeded','failed']).to.include(body.status);
+        pm.expect(body.seasonCount).to.be.within(0,50); pm.expect(body.episodeCount).to.be.within(0,1000);
+      });

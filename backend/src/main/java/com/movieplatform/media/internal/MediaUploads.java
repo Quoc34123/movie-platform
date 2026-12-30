@@ -24,6 +24,7 @@ class MediaUploads {
         this.jdbc = jdbc; this.movies = movies; this.objects = objects; this.transactions = new TransactionTemplate(manager);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     UploadGrant create(UUID admin, UploadInput input) {
         validate(admin,input);
         UUID id = UUID.randomUUID();
@@ -41,6 +42,8 @@ class MediaUploads {
         if(!java.util.Set.of("FULL","TRAILER").contains(kind)) throw new MediaProblem(400);
         validateFileName(input.fileName());
         if (!movies.exists(input.movieId())) throw new MediaProblem(404);
+        movies.lockForMedia(input.movieId());
+        if ("FULL".equals(kind) && movies.isSeries(input.movieId())) throw new MediaProblem(400);
     }
 
     private static final long PART_SIZE=16L*1024*1024;
@@ -48,14 +51,19 @@ class MediaUploads {
         if(value==null || !value.matches("[0-9a-f]{64}")) throw new MediaProblem(400);
     }
     MultipartGrant createMultipart(UUID admin, MultipartInput input) {
-        if(input==null) throw new MediaProblem(400);
-        validate(admin,input.upload()); fingerprint(input.sourceFingerprint());
-        UUID id=UUID.randomUUID(); String key="originals/"+input.movieId()+"/"+id+".mp4";
-        String uploadId=objects.beginMultipart(key,input.contentType(),id.toString());
-        try {
-            jdbc.update("INSERT INTO media_assets(id,movie_id,created_by,expected_bytes,content_type,object_key,kind,file_name,multipart_upload_id,source_fingerprint,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP+INTERVAL '2 hours')",
-                id,input.movieId(),admin,input.bytes(),input.contentType(),key,input.kind()==null?"FULL":input.kind(),input.fileName(),uploadId,input.sourceFingerprint());
-        } catch(RuntimeException failure) { try { objects.abortMultipart(key,uploadId); } catch(RuntimeException ignored) { } throw failure; }
+        UUID id=transactions.execute(status -> {
+            if(input==null) throw new MediaProblem(400);
+            validate(admin,input.upload()); fingerprint(input.sourceFingerprint());
+            UUID created=UUID.randomUUID(); String key="originals/"+input.movieId()+"/"+created+".mp4";
+            String uploadId=objects.beginMultipart(key,input.contentType(),created.toString());
+            try {
+                jdbc.update("INSERT INTO media_assets(id,movie_id,created_by,expected_bytes,content_type,object_key,kind,file_name,multipart_upload_id,source_fingerprint,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP+INTERVAL '2 hours')",
+                    created,input.movieId(),admin,input.bytes(),input.contentType(),key,input.kind()==null?"FULL":input.kind(),input.fileName(),uploadId,input.sourceFingerprint());
+            } catch(RuntimeException failure) { try { objects.abortMultipart(key,uploadId); } catch(RuntimeException ignored) { } throw failure; }
+            return created;
+        });
+        // Keep the pending source durable if the provider cannot issue the first part grants.
+        // Its expiry and cleanup worker retain a retry path for aborting the multipart upload.
         return refreshMultipart(id,new MultipartFingerprint(input.sourceFingerprint()));
     }
     MultipartGrant refreshMultipart(UUID id, MultipartFingerprint input) {

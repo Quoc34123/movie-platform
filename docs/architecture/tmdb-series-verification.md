@@ -1,0 +1,19 @@
+# TMDB series import verification — 2026-12-26
+
+Implemented and deployed `/admin/tv/import` to the existing preview stack. Usage and persistence design are in [tmdb-series-import.md](tmdb-series-import.md). Existing unrelated worktree changes were preserved; no commit, push or PR update was performed for this task.
+
+| Check | Result and scope |
+| --- | --- |
+| Focused backend suite | 26 passed, zero failures/skips: 12 series integration checks plus existing TMDB HTTP adapter/controller and module architecture checks. `.artifacts/tmdb-series-final-backend.log`. |
+| Provider simulation | The actual Java HTTP adapter and worker handler requested TV search, root and both seasons through the Postman simulation; PostgreSQL assertions verified one draft series, two seasons and three draft episodes. `.artifacts/tmdb-series-simulation.ndjson`. |
+| Provider failures and concurrency | Mid-season 429, malformed/truncated seasons, unsupported counts/ordinals, duplicate/concurrent enqueue, retries, stale results and source namespace collision are covered. A separate red/green test prevents reporting success before the catalog result is visible. |
+| Frontend checks | 25 passed across new series importer, existing movie importer, catalog content and season/episode management. Full ESLint and TypeScript/Vite build passed. Existing HLS chunk-size warning remains. |
+| Contract | OpenAPI syntax lint passed; seven saved request files linted with zero warnings/errors. New collection lint added to CI. |
+| Live API contract | Five Postman assertions passed through the public HTTPS origin: anonymous protection, CSRF, authenticated search/preview and invalid-ID rejection. Real import/status requests were intentionally skipped without the write opt-in/job ID. Temporary login session was logged out and credential files removed. |
+| Real TMDB hierarchy | Opt-in `CatalogTmdbLiveProviderTests#parsesACompleteTvHierarchyFromTheConfiguredProviderWithoutCatalogWrites` passed: TV ID 1396, five regular seasons, 62 episodes. Uses the real adapter, original configured token and provider HTTP responses; no catalog writes. `.artifacts/tmdb-series-real-provider.log`. |
+| Deployed browser | Edge acceptance passed from TV workspace through preview, one enqueue, URL-backed progress, reload, successful-series link and per-episode upload link. Also checked a 390px viewport and correct `/tv/77` source URL. API responses controlled; no real writes. `.artifacts/tmdb-series-browser.log`, `.artifacts/tmdb-series-import-mobile.png`. |
+| Deployment/data | Flyway advanced from 25 to 26. Before/after counts both 28 MOVIE and one SERIES; no live TMDB import jobs created by acceptance. API, worker, web, media edge, PostgreSQL, Redis, MinIO and Mailpit running; configured health checks passing. |
+
+Testcontainers PostgreSQL startup timed out during broader existing movie import/sync integration attempts on this 8GB host. The decisive series suite instead used a separately named, guarded loopback test database and Redis database 15, without relaxing production timeouts; the test database was dropped afterward. The broader existing integration suites are not reported as passing. Initial live authentication returned a Redis-related 503 during cold startup; a successful internal health probe established the Redis connection, followed by successful public login, API checks and logout. No authentication code or timeout was changed.
+
+Real-provider verification is read-only. Atomic catalog persistence is verified with authored fixtures against PostgreSQL, and browser enqueue/progress is verified with controlled responses. No complete import of a real title was added to the user's live catalog during acceptance. Mobile viewport coverage is not real iPhone/Safari coverage; the earlier device-specific Safari white-page report remains unverified on an actual device.

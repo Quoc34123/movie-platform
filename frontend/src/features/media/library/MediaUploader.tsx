@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { UploadCloud } from 'lucide-react'
 import { Button, Dialog, Input, Select } from '../../../ui'
 import { ApiError, identity } from '../../../services/identity'
@@ -7,8 +7,11 @@ import { fingerprintSource, MULTIPART_THRESHOLD_BYTES, SourceVerificationError, 
 import { useAdminData } from '../../admin/useAdminData'
 import { fileSize, stateLabel, validFile } from './mediaLibraryModel'
 import s from './MediaLibrary.module.css'
-export function MediaUploader({ close, changed, resumeAsset }: { close: () => void; changed: () => void; resumeAsset?: MediaAsset }) {
-  const [file, setFile] = useState<File | null>(null), [movieId, setMovieId] = useState(resumeAsset?.movieId ?? ''), [kind, setKind] = useState<MediaKind>(resumeAsset?.kind ?? 'FULL')
+import { useMediaTitles } from './useMediaTitles'
+export function MediaUploader({ close, changed, resumeAsset, initialMovieId = '', initialKind = 'FULL' }: { close: () => void; changed: () => void; resumeAsset?: MediaAsset; initialMovieId?: string; initialKind?: MediaKind }) {
+  const [file, setFile] = useState<File | null>(null), [movieId, setMovieId] = useState(resumeAsset?.movieId ?? initialMovieId), [kind, setKind] = useState<MediaKind>(resumeAsset?.kind ?? initialKind)
+  const selectedTitles = useMemo(() => [{ movieId: movieId.trim() }], [movieId])
+  const titles = useMediaTitles(selectedTitles)
   const [phase, setPhase] = useState(''), [error, setError] = useState(''), [asset, setAsset] = useState<MediaAsset | null>(resumeAsset ?? null)
   const [multipart, setMultipart] = useState(resumeAsset?.uploadMode === 'MULTIPART'), [acknowledged, setAcknowledged] = useState(0)
   const [uncertain, setUncertain] = useState(false)
@@ -80,6 +83,7 @@ export function MediaUploader({ close, changed, resumeAsset }: { close: () => vo
   return <Dialog open onOpenChange={open => { if (!open) close() }} title={resumeAsset ? 'Resume media upload' : 'Upload media'} description="Private MP4 sources for an existing movie. One source per upload, up to 1 GiB." closeDisabled={!!phase}>
     <form className={s.uploadForm} onSubmit={event => void upload(event)}>
       <Input label="Movie UUID" value={movieId} disabled={!!phase || !!asset} required onChange={event => setMovieId(event.target.value)} />
+      {titles[movieId.trim()] && <p role="status">Media name: <strong>{titles[movieId.trim()].title}</strong></p>}
       <Select label="Media type" value={kind} disabled={!!phase || !!asset} onChange={event => setKind(event.target.value as MediaKind)}><option value="FULL">Full movie</option><option value="TRAILER">Trailer</option></Select>
       <div className={s.dropzone} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (!phase && (!asset || canResume)) choose(event.dataTransfer.files) }}>
         <UploadCloud size={32} aria-hidden="true" /><strong>{canResume ? 'Select the original MP4 source to resume' : 'Drop your MP4 source here'}</strong><Input label="Choose video file" type="file" accept="video/mp4,.mp4" disabled={!!phase || (!!asset && !canResume)} onChange={event => choose(event.target.files)} />

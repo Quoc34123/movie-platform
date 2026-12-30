@@ -1,0 +1,13 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/movies?contentType=EPISODE'
+order: 3000
+queryParams:
+  - key: contentType
+    value: 'EPISODE'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Series contract: 03-invalid-top-level', () => {
+        pm.response.to.have.status(400);
+      });

@@ -54,6 +54,16 @@ class StripeClientTests {
         assertThat(key.get()).isEqualTo("billing.cancel:sub_fixture");
         assertThat(form.get()).isEqualTo("cancel_at_period_end=true");
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"https://disloyal-victory-sphere.ngrok-free.dev","https://films.example.test/"})
+    void checkoutReturnsToConfiguredDeploymentOrigin(String origin) {
+        response.set("{\"id\":\"cs_test_fixture\",\"livemode\":false,\"url\":\"https://checkout.stripe.com/c/pay/cs_test_fixture\"}");
+        var env=new MockEnvironment(); env.setActiveProfiles("billing-test");
+        new StripeClient("sk_test_public_fixture","price_fixture",base,origin,JsonMapper.builder().build(),env).checkout(attempt,2000000000);
+        String decoded=java.net.URLDecoder.decode(form.get(),StandardCharsets.UTF_8);
+        assertThat(decoded).contains("success_url="+origin.replaceAll("/+$","")+"/payment/pending", "cancel_url="+origin.replaceAll("/+$","")+"/payment/cancelled");
+        assertThat(decoded).doesNotContain("localhost");
+    }
     @Test void rejectsLiveModeWrongPriceQuantityAndUnboundedOrFailedResponses() {
         for (String bad:java.util.List.of(subscription().replace("false","true"),subscription().replace("\"quantity\":1","\"quantity\":2"),"x".repeat(65537),"<html>Unavailable</html>")) {
             response.set(bad);

@@ -1,6 +1,6 @@
 package com.movieplatform.catalog;
-
 import java.util.UUID;
-
-/** Public metadata, returned only for currently published movies. */
-public record PublishedMovie(UUID id, String title, Integer releaseYear) { }
+/** Metadata visible under current publication gates. */
+public record PublishedMovie(UUID id, String title, Integer releaseYear, String contentType) {
+    public PublishedMovie(UUID id, String title, Integer releaseYear) { this(id,title,releaseYear,"MOVIE"); }
+}

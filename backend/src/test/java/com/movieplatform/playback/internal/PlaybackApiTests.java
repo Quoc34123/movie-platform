@@ -69,6 +69,40 @@ class PlaybackApiTests {
         jdbc.update("UPDATE catalog_movies SET published=true WHERE id=?",movie);
         jdbc.update("UPDATE media_assets SET state='failed',playable=false WHERE id=?",asset); denied(404);
     }
+    @Test void fullSeriesPlaybackIsRejectedButPublishedSeriesTrailersRemainPlayable() throws Exception {
+        jdbc.update("UPDATE catalog_movies SET content_type='SERIES' WHERE id=?",movie);
+        denied(404);
+        trailerFixture();
+        jdbc.update("UPDATE billing_accounts SET status='canceled' WHERE account_id=?",account);
+        var response=startMode("TRAILER");
+        authorize(cookie(response),204);
+        String id=json.readTree(response.getContentAsString()).get("id").asText();
+        mvc.perform(post(ROOT+"/"+id+"/renew").with(csrf()).header("Authorization","Bearer "+bearer)).andExpect(status().isOk());
+    }
+    @Test void parentPublicationGatesEpisodeStartRenewalAndExistingDeliveryCapability() throws Exception {
+        UUID series=UUID.randomUUID(),season=UUID.randomUUID();
+        jdbc.update("INSERT INTO catalog_movies(id,title,published,content_type) VALUES (?,'Parent',true,'SERIES')",series);
+        jdbc.update("INSERT INTO catalog_seasons(id,series_id,number,title) VALUES (?,?,1,'Season')",season,series);
+        jdbc.update("UPDATE catalog_movies SET content_type='EPISODE' WHERE id=?",movie);
+        jdbc.update("INSERT INTO catalog_episodes(id,series_id,season_id,number) VALUES (?,?,?,1)",movie,series,season);
+        var response=start(bearer);
+        String id=json.readTree(response.getContentAsString()).get("id").asText();
+        authorize(cookie(response),204);
+        jdbc.update("UPDATE catalog_movies SET published=false WHERE id=?",series);
+        denied(404);
+        mvc.perform(post(ROOT+"/"+id+"/renew").with(csrf()).header("Authorization","Bearer "+bearer)).andExpect(status().isNotFound());
+        authorize(cookie(response),403);
+        jdbc.update("UPDATE catalog_movies SET published=true WHERE id=?",series);
+        mvc.perform(post(ROOT+"/"+id+"/renew").with(csrf()).header("Authorization","Bearer "+bearer)).andExpect(status().isOk());
+    }
+    @Test void fullSeriesLegacySessionCannotRenewOrAuthorizeDelivery() throws Exception {
+        var response=start(bearer);
+        String id=json.readTree(response.getContentAsString()).get("id").asText();
+        jdbc.update("UPDATE catalog_movies SET content_type='SERIES' WHERE id=?",movie);
+        mvc.perform(post(ROOT+"/"+id+"/renew").with(csrf()).header("Authorization","Bearer "+bearer)).andExpect(status().isNotFound());
+        authorize(cookie(response),403);
+    }
+
     @Test void repeatedStartReusesDeviceAndRenewalIsBoundToItsIdentitySession() throws Exception {
         var first=start(bearer); String id=json.readTree(first.getContentAsString()).get("id").asText();
         assertThat(json.readTree(start(bearer).getContentAsString()).get("id").asText()).isEqualTo(id);

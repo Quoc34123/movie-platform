@@ -1,0 +1,19 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/movies?contentType=SERIES&limit=20'
+order: 1000
+queryParams:
+  - key: contentType
+    value: 'SERIES'
+  - key: limit
+    value: '20'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Series contract: 01-series-page', () => {
+        pm.response.to.have.status(200);
+        const page=pm.response.json();
+        pm.expect(page.items).to.be.an('array');
+        pm.expect(page.items.length).to.be.at.most(20);
+        page.items.forEach(item => { pm.expect(item.contentType).to.equal('SERIES'); pm.expect(item.published).to.equal(true); });
+      });

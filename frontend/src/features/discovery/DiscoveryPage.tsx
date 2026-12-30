@@ -2,6 +2,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Check, Grid2X2, List, Plus, SlidersHorizontal } from 'lucide-react'
 import { identity, type Account } from '../../services/identity'
+import { useViewingProfile } from '../profiles/useViewingProfile'
 import { Badge, Button, Dialog, Drawer, EmptyState, ErrorState, IconButton, Select, Spinner } from '../../ui'
 import { Artwork } from '../home/HomeRail'
 import type { GenreArtwork, HomeMovie } from '../home/homeModel'
@@ -29,8 +30,8 @@ export function DiscoveryExperience({ mode, account, restoring = false, demo = f
   const latestParams = useRef(params)
   useLayoutEffect(() => { latestParams.current = params }, [params])
   const view = params.get('view') === 'list' ? 'list' : 'grid'; const kind = mode === 'movies' ? 'movie' : mode === 'tv' ? 'series' : undefined
-  const [drawer, setDrawer] = useState(false); const [preview, setPreview] = useState<HomeMovie | null>(null); const [selection, setSelection] = useState('')
-  const profile = account?.profiles.find(profile => profile.id === selection) || account?.profiles[0]
+  const [drawer, setDrawer] = useState(false); const [preview, setPreview] = useState<HomeMovie | null>(null)
+  const { profile, selectProfile: setSelection } = useViewingProfile(account)
   const results = discover(items, filters, sort, kind)
   const category = genres.find(genre => genre.id === filters.genre)
   const [title, description, eyebrow] = copy[mode]
@@ -49,9 +50,9 @@ export function DiscoveryExperience({ mode, account, restoring = false, demo = f
       {account && <div className={s.profile}><Select label="Viewing profile" value={profile?.id || ''} disabled={!profile} onChange={event => setSelection(event.target.value)}>{account.profiles.map(profile => <option value={profile.id} key={profile.id}>{profile.name}</option>)}</Select><Link to="/my-list">Open My List</Link></div>}
       <div className={s.toolbar}><div className={s.mobileFilter}><Button variant="secondary" onClick={() => setDrawer(true)}><SlidersHorizontal size={18} />Filters{filterKeys.filter(key => filters[key]).length ? ` (${filterKeys.filter(key => filters[key]).length})` : ''}</Button></div><p role="status" aria-live="polite">{loading && !items.length ? 'Finding your next story…' : `${results.length} ${results.length === 1 ? 'result' : 'results'} · ${items.filter(movie => !kind || movie.kind === kind).length} loaded`}{hasMore && ' · more available'}</p><SortDropdown value={sort} onChange={value => update('sort', value)} demo={demo} /><div className={s.viewControls} role="group" aria-label="Results view"><IconButton variant="secondary" label="Grid view" aria-pressed={view === 'grid'} onClick={() => update('view', '')}><Grid2X2 size={18} /></IconButton><IconButton variant="secondary" label="List view" aria-pressed={view === 'list'} onClick={() => update('view', 'list')}><List size={18} /></IconButton></div></div>
       <ActiveFilterChips filters={filters} genres={genres} remove={key => update(key, '')} clear={clear} />
-      {!demo && <p className={s.scope}>Filters and sorting apply to loaded titles. Genre filtering uses the catalog API. Country, language, ratings, popularity and series require additional catalog data.</p>}
+      {!demo && <p className={s.scope}>Filters and sorting apply to loaded titles. Genre filtering uses the catalog API. Country, language, ratings and popularity require additional catalog data.</p>}
       {!demo && (sort === 'popular' || sort === 'rating') && <p className={s.scope}>This URL requests unavailable sorting metadata. Titles use alphabetical order until it is supplied. <Button size="sm" variant="secondary" onClick={() => update('sort', 'latest')}>Use latest releases</Button></p>}
-      {!loading && !error && !results.length && <EmptyState title={!demo && mode === 'tv' ? 'TV series are coming soon' : 'No matching titles'} description={!demo && mode === 'tv' ? 'The current backend supplies movies only. Series and episodes need a dedicated catalog API.' : hasMore ? 'Try different filters or load more titles from the catalog.' : 'Try another genre or clear your filters.'} action={!demo && mode === 'tv' ? <Link to="/movies">Browse movies</Link> : filterKeys.some(key => filters[key]) ? <Button variant="secondary" onClick={clear}>Clear all filters</Button> : undefined} />}
+      {!loading && !error && !results.length && <EmptyState title="No matching titles" description={!demo && mode === 'tv' ? 'Published series will appear here as the collection grows.' : hasMore ? 'Try different filters or load more titles from the catalog.' : 'Try another genre or clear your filters.'} action={!demo && mode === 'tv' ? <Link to="/movies">Browse movies</Link> : filterKeys.some(key => filters[key]) ? <Button variant="secondary" onClick={clear}>Clear all filters</Button> : undefined} />}
       <MovieGrid view={view} loading={loading && !items.length}>{results.map(movie => <MovieCard showSynopsis={view === 'list'} movie={movie} key={movie.id} demo={demo} onPreview={setPreview} profileId={profile?.id} save={<SaveAction key={`${account?.id}:${profile?.id}:${demo}:${movie.id}`} movie={movie} demo={demo} profileId={profile?.id} signedIn={!!account} restoring={restoring} />} />)}</MovieGrid>
       {error && <ErrorState title="Could not load the catalog" description={items.length ? 'Your loaded titles are still here. Retry to load the next page.' : 'Check your connection and try again.'} onRetry={retry} />}
       {hasMore && !error && <div className={s.more}><Button variant="secondary" loading={loading} onClick={loadMore}>Load more</Button><span>Discover more from the collection</span></div>}

@@ -34,7 +34,7 @@ class CatalogSearchApiTests {
     @Autowired PlatformTransactionManager manager;
 
     @BeforeEach void clean() {
-        jdbc.execute("TRUNCATE catalog_list_movies, catalog_lists, catalog_movie_genres, catalog_movies, catalog_genres");
+        jdbc.execute("TRUNCATE catalog_tmdb_series_imports, catalog_list_movies, catalog_lists, catalog_movie_genres, catalog_episodes, catalog_seasons, catalog_movies, catalog_genres");
     }
 
     @Test void typoAndSynopsisSearchExcludeDrafts() throws Exception {

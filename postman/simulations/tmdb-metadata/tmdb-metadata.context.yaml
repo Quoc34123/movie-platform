@@ -1,11 +1,39 @@
 purpose:
-  stands_in_for: Authored TMDB v3 subset from official search/movie and movie-details documentation.
+  stands_in_for: Authored TMDB v3 subset from official movie and TV search, details and season-details documentation.
   unblocks: Real Java HTTP adapter and Catalog import without external credentials.
 assumptions:
   - claim: Search/details use Bearer auth and language=en-US; metadata import creates a unique draft.
     evidence: CatalogTmdbClientTests and CatalogTmdbImportTests exercise real HTTP against a local server and real PostgreSQL transactions.
   - claim: Fixture vote, overview and image paths are demonstration values, not current live provider data.
     evidence: postman/mocks/tmdb-metadata/sintel.json is explicitly authored.
+  - id: tv-regular-season-hierarchy
+    status: assumed
+    claim: TV search/details and each regular season use Bearer auth; TV metadata requests use language=vi-VN. Season 0 is excluded by this application's import policy.
+    reason: TV series details enumerate seasons; each season-details operation returns that season's episodes. The existing local model supports only ordinals 1-999.
+    verification: CatalogTmdbSeriesImportTests.importsThroughPostmanSimulationUsingTheRealHttpAdapter, enabled with -Dtmdb.series.simulation-url=http://127.0.0.1:4510/tmdb/3; inspect simulation request events and resulting PostgreSQL assertions.
+    source: https://developer.themoviedb.org/reference/tv-season-details
+    updated_at: '2026-12-26'
+  - id: tv-provider-availability
+    status: unknown
+    claim: The authored TV fixture does not establish current provider data, translations, rate limits or availability.
+    reason: The fixture models only TV ID 77, search Fixture and two regular seasons, using original demonstration metadata.
+    verification: Read-only search and preview on a configured live API can check current provider compatibility; full live import is separate from fixture verification.
+    source: postman/mocks/tmdb-metadata/series.json
+    updated_at: '2026-12-26'
+  - id: tv-owner-discovery
+    status: unknown
+    claim: No owning team's published TMDB mock was discovered in a signed-in organization workspace.
+    reason: This checkout has no signed-in Postman workspace session; local fixture was extended. Orbit endpoint discovery and official TMDB documentation informed the subset.
+    verification: Organization-wide owner/consumer search requires a signed-in session; do not infer provider certification from local checks.
+    source: .artifacts/tmdb-series-orbit-brief.json
+    updated_at: '2026-12-26'
+  - id: tv-selected-provider-read-compatibility
+    status: verified
+    claim: On 2026-12-26 the configured real provider returned a searchable TV ID 1396 and a complete hierarchy of five regular seasons and 62 episodes that passed the Java adapter's validation.
+    reason: Live public API search/preview and the opt-in CatalogTmdbLiveProviderTests TV hierarchy check passed. No catalog writes were made by the real-provider checks.
+    verification: .artifacts/tmdb-series-live-result.json, .artifacts/tmdb-series-real-provider.log, .artifacts/tmdb-series-live-collection.log; the authored simulation separately recorded four request events and passed PostgreSQL hierarchy assertions.
+    source: https://developer.themoviedb.org/reference/tv-season-details
+    updated_at: '2026-12-26'
 limits:
   - Only the operations modeled by handler.js are supported; others return 501.
   - A passing simulation is not proof of provider availability or a provider-certified contract.

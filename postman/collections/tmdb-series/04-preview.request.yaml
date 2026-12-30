@@ -1,0 +1,19 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/admin/tmdb/series/{{tmdb_tv_id}}'
+order: 4000
+headers:
+  - key: Authorization
+    value: Bearer {{access_token}}
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.environment.get('access_token')) pm.execution.skipRequest();
+  - type: afterResponse
+    code: |-
+      pm.test('Series preview separates regular seasons and specials', () => {
+        pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        const body=pm.response.json(); pm.expect(body.series.tmdbId).to.equal(Number(pm.environment.get('tmdb_tv_id')));
+        pm.expect(body.specialsExcluded).to.be.a('boolean'); pm.expect(body.importable).to.be.a('boolean');
+        pm.expect(body.seasons).to.be.an('array'); body.seasons.forEach(season => pm.expect(season.number).to.be.above(0));
+      });

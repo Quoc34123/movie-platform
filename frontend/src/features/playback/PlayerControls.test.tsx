@@ -48,3 +48,45 @@ it('hides controls after playback inactivity and reveals them on pointer movemen
   fireEvent.pointerMove(controls)
   expect(screen.getByRole('slider', { name: 'Seek video' }).closest('[data-visible]')).toHaveAttribute('data-visible', 'true')
 })
+
+it('does not show buffering when fetching stalls while buffered video keeps playing', async () => {
+  const { video } = setup()
+  Object.defineProperty(video, 'readyState', { configurable: true, value: HTMLMediaElement.HAVE_ENOUGH_DATA })
+  await act(async () => { await video.play() })
+  fireEvent.stalled(video)
+  expect(screen.queryByText('Buffering video')).not.toBeInTheDocument()
+})
+
+it('clears a waiting indicator when playback advances or the user pauses', async () => {
+  const { video } = setup()
+  await act(async () => { await video.play() })
+  fireEvent.waiting(video)
+  expect(screen.getByText('Buffering video')).toBeInTheDocument()
+  video.currentTime = 31
+  fireEvent.timeUpdate(video)
+  expect(screen.queryByText('Buffering video')).not.toBeInTheDocument()
+  fireEvent.waiting(video)
+  act(() => video.pause())
+  expect(screen.queryByText('Loading video')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Play video' })).toBeInTheDocument()
+})
+
+it('offers native video fullscreen on iPhone without the document fullscreen API', async () => {
+  const enter = vi.fn(), exit = vi.fn()
+  Object.defineProperty(HTMLVideoElement.prototype, 'webkitEnterFullscreen', { configurable: true, value: enter })
+  Object.defineProperty(HTMLVideoElement.prototype, 'webkitExitFullscreen', { configurable: true, value: exit })
+  try {
+    const { video } = setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Fullscreen' }))
+    expect(enter).toHaveBeenCalledOnce()
+    fireEvent(video, new Event('webkitbeginfullscreen'))
+    await userEvent.click(screen.getByRole('button', { name: 'Exit fullscreen' }))
+    expect(exit).toHaveBeenCalledOnce()
+    fireEvent(video, new Event('webkitendfullscreen'))
+    expect(screen.getByRole('button', { name: 'Fullscreen' })).toBeInTheDocument()
+  } finally {
+    delete (HTMLVideoElement.prototype as HTMLVideoElement & { webkitEnterFullscreen?: unknown }).webkitEnterFullscreen
+    delete (HTMLVideoElement.prototype as HTMLVideoElement & { webkitExitFullscreen?: unknown }).webkitExitFullscreen
+    vi.unstubAllGlobals()
+  }
+})

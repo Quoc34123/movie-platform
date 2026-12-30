@@ -15,3 +15,8 @@ it('never shows negative remaining duration and preserves subminute progress', (
   expect(remainingTime(60, 90)).toBe('Less than a minute left')
   expect(remainingTime(60, 181)).toBe('3 min left')
 })
+
+it('preserves live series kind in home feeds', () => {
+  const show = { id: 'show', title: 'Series', contentType: 'SERIES' as const, synopsis: '', releaseYear: 2026, genres: [], createdAt: '' }
+  expect(liveFeeds([show], 2026).series[0]).toMatchObject({ id: 'show', kind: 'series' })
+})

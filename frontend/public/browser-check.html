@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Kiểm tra mở trang</title>
+  <style>
+    #browser-check { position: relative; z-index: 2147483647; margin: 12px; padding: 18px; background: #fff; color: #111; border: 2px solid #555; border-radius: 12px; font: 16px/1.5 system-ui, sans-serif; }
+    #browser-check h1 { color: #111; font-size: 22px; }
+    #browser-check p, #browser-check a { color: #111; }
+    #browser-check pre { white-space: pre-wrap; overflow-wrap: anywhere; color: #111; background: #eee; padding: 12px; font: 13px/1.5 monospace; }
+    #browser-check button { padding: 12px; border: 1px solid #555; border-radius: 6px; background: #222; color: #fff; font: inherit; }
+  </style>
+</head>
+<body>
+  <section id="browser-check">
+    <h1>Kiểm tra mở trang trên iPhone</h1>
+    <p>Trang này thử tải giao diện và hiện lỗi ngay trên thiết bị. Không ghi lại mật khẩu hoặc nội dung tài khoản. Bạn có thể gửi ảnh phần kết quả bên dưới.</p>
+    <pre id="check-result" aria-live="polite">HTML: đã tải được.
+</pre>
+    <button id="copy-result" type="button">Sao chép kết quả</button>
+    <p><a href="/login?next=%2Fadmin%2Ftv">Mở trang đăng nhập</a></p>
+    <noscript>JavaScript đang tắt. Hãy bật JavaScript trong cài đặt Safari để mở web.</noscript>
+  </section>
+  <div id="root"></div>
+  <script>
+    (function () {
+      var result = document.getElementById('check-result');
+      var count = 0;
+      function log(message) {
+        if (count++ < 24) result.textContent += String(message).slice(0, 700) + '\n';
+      }
+      function path(value) {
+        try { return new URL(value, location.href).pathname; } catch (_) { return 'unknown'; }
+      }
+      window.addEventListener('error', function (event) {
+        if (event.message) log('Lỗi JavaScript: ' + event.message + ' (' + path(event.filename) + ':' + event.lineno + ')');
+        else if (event.target && event.target !== window) log('Không tải được: ' + path(event.target.src || event.target.href || ''));
+      }, true);
+      window.addEventListener('unhandledrejection', function (event) {
+        log('Lỗi tải trang: ' + (event.reason && event.reason.message || String(event.reason)));
+      });
+      document.getElementById('copy-result').onclick = function () {
+        if (!navigator.clipboard) { log('Bạn có thể chụp ảnh kết quả.'); return; }
+        navigator.clipboard.writeText(result.textContent).then(function () {
+          document.getElementById('copy-result').textContent = 'Đã sao chép';
+        }, function () { log('Không sao chép được; bạn có thể chụp ảnh kết quả.'); });
+      };
+      log('JavaScript: đang chạy.');
+      log('Trình duyệt: ' + navigator.userAgent);
+      fetch('/?browser-check=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' }).then(function (response) {
+        log('Trang chính: HTTP ' + response.status);
+        if (!response.ok) throw new Error('Không tải được HTML.');
+        return response.text();
+      }).then(function (html) {
+        var parsed = new DOMParser().parseFromString(html, 'text/html');
+        var entry = parsed.querySelector('script[type="module"][src]');
+        if (!entry) throw new Error('Không tìm thấy JavaScript của web; nội dung có thể là trang xác nhận ngrok.');
+        var url = new URL(entry.getAttribute('src'), location.origin);
+        if (url.origin !== location.origin || url.pathname.indexOf('/assets/') !== 0) throw new Error('Đường dẫn giao diện không hợp lệ.');
+        return fetch(url.href, { cache: 'no-store', credentials: 'same-origin' }).then(function (response) {
+          var type = response.headers.get('Content-Type') || '';
+          log('File giao diện: HTTP ' + response.status + ' / ' + type);
+          if (!response.ok || type.indexOf('javascript') < 0) throw new Error('File JavaScript không tải đúng định dạng.');
+          return url;
+        });
+      }).then(function (url) {
+        history.replaceState(null, '', '/admin/tv?browser-check=1');
+        var script = document.createElement('script');
+        script.type = 'module';
+        script.src = url.href;
+        script.onload = function () { log('Module giao diện: đã tải.'); };
+        script.onerror = function () { log('Module giao diện: không tải được.'); };
+        document.head.appendChild(script);
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          log('Giao diện: ' + (root.childElementCount ? 'đã tạo nội dung.' : 'chưa tạo được nội dung.'));
+          var heading = root.querySelector('h1');
+          if (heading) log('Màn hình: ' + heading.textContent);
+        }, 12000);
+      }).catch(function (error) { log('Kết quả: ' + error.message); });
+    })();
+  </script>
+</body>
+</html>

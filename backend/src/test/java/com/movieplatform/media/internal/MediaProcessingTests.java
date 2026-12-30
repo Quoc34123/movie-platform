@@ -47,6 +47,18 @@ class MediaProcessingTests {
             assertThat(store.claimGarbage()).isEmpty();
         }
     }
+    @Test void longProcessingLeaseProtectsBothAssetAndOutputUntilTheWorkerDeadline() {
+        var claim=store.claim().orElseThrow();
+        assertThat(jdbc.queryForObject("""
+            SELECT a.processing_lease_until=p.lease_until
+                AND a.processing_lease_until>clock_timestamp()+INTERVAL '6 hours'
+                AND a.processing_lease_until<=clock_timestamp()+INTERVAL '6 hours 15 minutes'
+            FROM media_assets a JOIN media_processing_attempts p ON p.token=a.processing_token
+            WHERE a.id=? AND p.token=?
+            """,Boolean.class,asset,claim.token())).isTrue();
+        assertThat(store.claimGarbage()).isEmpty();
+        assertThat(store.publish(claim)).isTrue();
+    }
     @Test void expiredWorkerCannotPublishOrDamageReplacement() {
         var old=store.claim().orElseThrow(); expire();
         var replacement=store.claim().orElseThrow();

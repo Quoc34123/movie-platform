@@ -1,0 +1,17 @@
+# Import episodic series from TMDB
+
+The administrator searches TV titles or enters a TMDB TV ID, previews regular seasons and their episode counts, and requests a durable import. The existing Movies importer remains unchanged. Add the entry point to both TV Series and Seasons and Episodes, and retain a direct link from the mixed catalog.
+
+TMDB TV details enumerate seasons; each season endpoint supplies its episodes. Fetch these separately with the existing bounded/authenticated HTTP transport. Prefer vi-VN metadata for the new TV workflow. Existing movie requests retain en-US. Missing optional metadata remains empty/null; structural names may fall back to Season N / Episode N. Source identity and season/episode ordinals must match the requested hierarchy. No video or soundtrack is fetched.
+
+Enqueue work through the existing transactional JobQueue and worker heartbeat/retry infrastructure. The POST returns 202 and a pollable job ID promptly. Repeated requests for an active TMDB TV ID return the same job; retries after failure create a new job. Worker redelivery is fenced by the current job ID and completed import marker. Assemble and validate the whole bounded hierarchy before opening the write transaction. Commit root, seasons, episodes, genre associations and completed marker atomically under the catalog revision lock. Provider failure produces no partial catalog. Never publish imported records automatically or touch media/progress.
+
+Retain existing limits: 50 regular seasons, 1,000 total regular episodes, ordinals 1–999. TMDB season 0 specials are explicitly excluded and shown in preview. Unsupported counts disable import in preview; actual fetched counts and IDs are validated again in the worker. Provider payload sizes, calls and retries stay bounded. No external HTTP while holding database locks.
+
+TMDB movie IDs and TV IDs are separate namespaces. Migration V26 replaces the old global tmdb_id uniqueness with uniqueness by content_type and tmdb_id. Movie lookup/sync remains restricted to MOVIE; a colliding movie ID must not block a TV import or overwrite it. Episode local identities stay compatible with upload/playback.
+
+Catalog owns a per-TV import record and result. Jobs exposes a small status-reader interface so Catalog does not read jobs-owned SQL. Only ADMIN can search, preview, enqueue or poll; mutation CSRF and no-store responses follow existing rules. Provider token and raw failure messages never appear in responses/jobs/logs. A removed imported series is handled safely; stale worker deliveries cannot recreate it.
+
+API (additive): GET /api/v1/admin/tmdb/series?q=&page=; GET /series/{tmdbId}; POST /series/{tmdbId}/import; GET /series/imports/{jobId}. Status returns queued/processing/succeeded/failed, result seriesId and final counts. Frontend preserves the job ID in the URL for reload recovery and cancels stale reads on navigation.
+
+Verification: real HTTP fixture/simulation for provider success, malformed data, wrong IDs, 429 and mid-season failure; real PostgreSQL migration/atomicity/idempotency/namespace tests; admin role/CSRF/no-store API checks; frontend search/preview/import/poll/recovery/navigation checks. Deploy current local images only after checks, preserving volumes and prior changes. The 8GB workstation requires serial builds/tests and temporary Java-service pauses. Real Safari blank-page diagnosis remains a separate pending report.

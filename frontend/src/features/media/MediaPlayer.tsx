@@ -6,9 +6,9 @@ import { PlayerControls, type StreamSettings } from '../playback/PlayerControls'
 import styles from '../playback/Player.module.css'
 import { applyPlaybackDefaults, defaultPreferences, preferredTrack, type PlaybackPreferences } from '../account/playbackPreferences'
 
-export function MediaPlayer({ grant, label, expiredText, failureText = 'Playback unavailable. Please try again.', onFailure, resumePosition = 0, onPosition, onCheckpoint, preferences }: {
+export function MediaPlayer({ grant, label, expiredText, failureText = 'Playback unavailable. Please try again.', onFailure, resumePosition = 0, onPosition, onCheckpoint, preferences, onEnded, autoPlay = false }: {
   grant: MediaPreviewGrant; label: string; expiredText: string; failureText?: string; onFailure?: () => void
-  resumePosition?: number; onPosition?: (position: Position) => void; onCheckpoint?: () => void
+  resumePosition?: number; onPosition?: (position: Position) => void; onCheckpoint?: () => void; onEnded?: () => void; autoPlay?: boolean
   preferences?: PlaybackPreferences
 }) {
   const video = useRef<HTMLVideoElement>(null)
@@ -97,8 +97,9 @@ export function MediaPlayer({ grant, label, expiredText, failureText = 'Playback
           if (Number.isFinite(resumePosition) && resumePosition > 0) element.currentTime = Math.min(resumePosition, Math.max(0, element.duration - 0.1))
           applyPlaybackDefaults(element, defaults.current)
           sample()
+          if (autoPlay) void element.play().catch(() => { /* Browser policy requires a fresh Play gesture. */ })
         }
-      }} onTimeUpdate={sample} onPause={checkpoint} onSeeked={checkpoint} onEnded={checkpoint}
+      }} onTimeUpdate={sample} onPause={checkpoint} onSeeked={checkpoint} onEnded={() => { checkpoint(); onEnded?.() }}
       onError={() => { if (!failed.current) { failed.current = true; stop.current(); setError(failureText); failure.current?.() } }} />
     <PlayerControls video={video} root={root} onSeek={value => { if (video.current) video.current.currentTime = value }} onVolume={value => { if (video.current) video.current.volume = value }} onMute={value => { if (video.current) video.current.muted = value }} onRate={value => { if (video.current) video.current.playbackRate = value }} label={label} stream={stream} error={!!error}
       onQuality={id => { if (engine.current) { engine.current.currentLevel = id; setStream(previous => ({ ...previous, quality: id })) } }}

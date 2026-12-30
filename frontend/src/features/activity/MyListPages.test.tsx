@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { MyListPage, SaveMovie } from './MyListPages'
 import { identity } from '../../services/identity'
 
+beforeEach(() => { sessionStorage.clear() })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 const account = { id: 'a', email: 'a@example.test', role: 'VIEWER' as const, emailVerified: false, profiles: [{ id: 'p1', name: 'Main' }, { id: 'p2', name: 'Family' }] }
 const movie = { movieId: 'm1', title: 'Sintel', releaseYear: 2010, savedAt: '2026-12-10T00:00:00Z' }

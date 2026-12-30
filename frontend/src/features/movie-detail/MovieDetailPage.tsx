@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { contentKind } from '../../services/catalog'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Check, ChevronDown, Play, Plus, Share2, Star } from 'lucide-react'
 import { catalog, CatalogError } from '../../services/catalog'
@@ -11,6 +12,7 @@ import { movieAccess, movieUrl, resumeAvailable, type GalleryImage, type MovieDe
 import { useDetailResource } from './useDetailResource'
 import { useMovieMetadata } from './useMovieMetadata'
 import s from './MovieDetail.module.css'
+import { useViewingProfile } from '../profiles/useViewingProfile'
 
 const Demo = import.meta.env.DEV ? lazy(() => import('./MovieDetailDemo')) : null
 export function MovieDetailPage({ account }: { account: Account | null }) {
@@ -21,14 +23,14 @@ function LiveDetail({ id, account }: { id: string; account: Account | null }) {
   const load = useCallback((signal: AbortSignal) => catalog.movie(id, signal), [id]); const movie = useDetailResource(id, load)
   if (movie.loading) return <DetailSkeleton />
   if (movie.error || !movie.data) return <main className={s.failure}><ErrorState title={movie.error instanceof CatalogError && movie.error.status === 404 ? 'Film not found' : 'Could not load this film'} description="The film may be unavailable, or the catalog could not be reached." onRetry={movie.error instanceof CatalogError && movie.error.status === 404 ? undefined : movie.retry} /><Link to="/browse">Browse films</Link></main>
-  return <MovieDetailExperience movie={{ ...movie.data, kind: 'movie' }} account={account} />
+  return <MovieDetailExperience movie={{ ...movie.data, kind: contentKind(movie.data) }} account={account} />
 }
 export function DetailSkeleton() { return <main className={s.loading} aria-label="Loading movie details"><Skeleton height="32rem" label="Loading movie details" /><Skeleton width="65%" height="3rem" /><Skeleton height="8rem" /></main> }
 export function MovieDetailExperience({ movie, account, demo = false, similar = [], recommendations = [] }: { movie: MovieDetails; account: Account | null; demo?: boolean; similar?: HomeMovie[]; recommendations?: HomeMovie[] }) {
+  useLayoutEffect(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }) }, [movie.id])
   const [profileParams, setProfileParams] = useSearchParams()
-  const selected = profileParams.get('profile') || ''
-  const profile = account?.profiles.find(profile => profile.id === selected) || account?.profiles[0]
-  function setSelected(value: string) { setProfileParams(previous => { const next = new URLSearchParams(previous); next.set('profile', value); return next }, { replace: true }) }
+  const { profile, selectProfile } = useViewingProfile(account, profileParams.get('profile'))
+  function setSelected(value: string) { selectProfile(value); setProfileParams(previous => { const next = new URLSearchParams(previous); next.set('profile', value); return next }, { replace: true }) }
   useMovieMetadata(movie, demo)
   return <main className={s.page}>{demo && <div className={s.preview}><Badge tone="warning">Development preview</Badge><span>Fictional film, metadata, credits and reviews. No account changes or real playback.</span><Link to="/browse">Explore live films</Link></div>}
     <MovieBody key={`${movie.id}:${account?.id || 'guest'}:${profile?.id || 'none'}`} movie={movie} account={account} profileId={profile?.id} demo={demo} similar={similar} recommendations={recommendations} profileControl={account && <Select label="Viewing profile" value={profile?.id || ''} disabled={!profile} onChange={event => setSelected(event.target.value)}>{account.profiles.map(profile => <option value={profile.id} key={profile.id}>{profile.name}</option>)}</Select>} />
@@ -41,8 +43,11 @@ function MovieBody({ movie, account, profileId, profileControl, demo, similar, r
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const loadBilling = useCallback(() => identity.billingSubscription(), [])
   const billing = useDetailResource(account?.id || 'guest', !demo && account ? loadBilling : null, true)
+  const isSeries = movie.contentType === 'SERIES'
+  const loadSeriesResume = useCallback((signal: AbortSignal) => identity.seriesResume(profileId!, movie.id, signal), [profileId, movie.id])
+  const seriesResume = useDetailResource(`${profileId}:${movie.id}`, isSeries && !demo && profileId ? loadSeriesResume : null, true)
   const loadProgress = useCallback(async () => { try { return await identity.watchProgress(profileId!, movie.id) } catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error } }, [profileId, movie.id])
-  const progress = useDetailResource(`${profileId}:${movie.id}`, !demo && profileId ? loadProgress : null, true)
+  const progress = useDetailResource(`${profileId}:${movie.id}`, !demo && profileId && !isSeries ? loadProgress : null, true)
   const loadMembership = useCallback(async (signal: AbortSignal) => {
     let cursor: string | null = null; const seen = new Set<string>()
     do { const page = await identity.myList(profileId!, cursor); if (signal.aborted) throw new Error('Cancelled'); if (page.items.some(item => item.movieId === movie.id)) return true; cursor = page.nextCursor; if (cursor) { if (seen.has(cursor)) throw new Error('Repeated catalog cursor'); seen.add(cursor) } } while (cursor)
@@ -50,7 +55,7 @@ function MovieBody({ movie, account, profileId, profileControl, demo, similar, r
   }, [profileId, movie.id])
   const membership = useDetailResource(`${profileId}:${movie.id}`, !demo && profileId ? loadMembership : null, true)
   const access = demo ? 'allowed' : movieAccess(account, profileId, billing.data?.premium, !!billing.error)
-  const resume = demo ? false : resumeAvailable(progress.data)
+  const resume = demo ? false : (isSeries ? (seriesResume.data?.positionSeconds || 0) > 0 : resumeAvailable(progress.data))
   const saved = demo ? demoSaved : membership.data
   async function toggleSaved() {
     if (inFlight.current || (!demo && saved === undefined)) return
@@ -75,7 +80,10 @@ function MovieBody({ movie, account, profileId, profileControl, demo, similar, r
     if (demo) return <Button onClick={previewAction}><Play size={18} fill="currentColor" />Watch Now</Button>
     if (access === 'checking') return <Button loading>Checking access</Button>
     if (access === 'unavailable') return <Button variant="secondary" onClick={billing.retry}>Retry access check</Button>
-    return <Link className={s.primary} to={access === 'allowed' ? watchHref(movie.id, profileId) : gateHref}><Play size={18} fill="currentColor" />{access === 'signin' ? 'Sign in to watch' : access === 'verify' ? 'Verify email to watch' : access === 'profile' ? 'Create a profile to watch' : access === 'upgrade' ? 'Get Premium to watch' : resume ? 'Resume Watching' : 'Watch Now'}</Link>
+    if (access === 'allowed' && isSeries && seriesResume.loading) return <Button loading>Loading episodes</Button>
+    if (access === 'allowed' && isSeries && seriesResume.error) return <Button variant="secondary" onClick={seriesResume.retry}>Retry episodes</Button>
+    if (access === 'allowed' && isSeries && !seriesResume.data?.episodeId) return <Button disabled>No episodes available</Button>
+    return <Link className={s.primary} to={access === 'allowed' ? watchHref(isSeries ? seriesResume.data!.episodeId! : movie.id, profileId) : gateHref}><Play size={18} fill="currentColor" />{access === 'signin' ? 'Sign in to watch' : access === 'verify' ? 'Verify email to watch' : access === 'profile' ? 'Create a profile to watch' : access === 'upgrade' ? 'Get Premium to watch' : resume ? 'Resume Watching' : 'Watch Now'}</Link>
   }
   const canTrailer = demo || (!!account?.emailVerified && !!profileId)
   const synopsisId = 'movie-synopsis'
@@ -101,7 +109,7 @@ function SimilarFilms({ movie }: { movie: MovieDetails }) {
   const related = useDetailResource(genre || 'catalog', genre ? load : null)
   if (!genre) return <section className={s.unavailable}><h2>Similar Movies</h2><p>Add a genre to this catalog record to discover related films.</p></section>
   if (related.error) return <ErrorState title="Could not load similar films" onRetry={related.retry} />
-  return <RelatedFilms title="Similar Movies" items={(related.data?.items || []).filter(item => item.id !== movie.id).slice(0, 8).map(item => ({ ...item, kind: 'movie' }))} loading={related.loading} />
+  return <RelatedFilms title="Similar Movies" items={(related.data?.items || []).filter(item => item.id !== movie.id).slice(0, 8).map(item => ({ ...item, kind: contentKind(item) }))} loading={related.loading} />
 }
 function RelatedFilms({ title, items, demo = false, loading = false }: { title: string; items: HomeMovie[]; demo?: boolean; loading?: boolean }) {
   const navigate = useNavigate()

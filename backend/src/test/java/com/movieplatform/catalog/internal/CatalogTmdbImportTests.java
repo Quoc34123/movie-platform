@@ -64,7 +64,7 @@ class CatalogTmdbImportTests {
     @Autowired CatalogTmdbImport imports;
     @Autowired CatalogTmdbClient client;
     @BeforeEach void reset() {
-        jdbc.execute("TRUNCATE catalog_list_movies,catalog_lists,catalog_movie_genres,catalog_movies,catalog_genres CASCADE");
+        jdbc.execute("TRUNCATE catalog_list_movies,catalog_lists,catalog_movie_genres,catalog_episodes, catalog_seasons, catalog_movies,catalog_genres CASCADE");
         upstreamStatus.set(200); calls.set(0); details = DETAIL;
     }
     @AfterAll static void stop() { upstream.stop(0); }

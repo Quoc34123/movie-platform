@@ -1,0 +1,10 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/movies/00000000-0000-0000-0000-000000000001/seasons'
+order: 4000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Series contract: 04-missing-seasons', () => {
+        pm.response.to.have.status(404);
+      });

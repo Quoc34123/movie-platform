@@ -1,7 +1,7 @@
 import { LoginRedirect } from './features/auth/AuthRedirect'
 import './features/account/accountHistoryEvents'
 import { lazy, Suspense, useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useSearchParams, useLocation, createRoutesFromElements, matchRoutes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useSearchParams, useLocation, useNavigate, createRoutesFromElements, matchRoutes } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import { ApiError, identity, type Account, type Profile } from './services/identity'
 import styles from './App.module.css'
@@ -10,6 +10,7 @@ import { Spinner } from './ui'
 import { ApplicationLayout } from './layouts/Layouts'
 import { SystemBoundary, SystemPage, OfflineNotice } from './features/support/SystemPage'
 import { HomePage } from './features/home/HomePage'
+import { useViewingProfile } from './features/profiles/useViewingProfile'
 
 const AccountPage = lazy(() => import('./features/account/AccountPage').then(module => ({ default: module.AccountPage })))
 const Login = lazy(() => import('./features/auth/AuthPages').then(module => ({ default: module.Login })))
@@ -33,7 +34,6 @@ const AccountDeleted = lazy(() => import('./features/identity/AccountPrivacy').t
 const Privacy = lazy(() => import('./features/identity/AccountPrivacy').then(module => ({ default: module.Privacy })))
 const SupportPage = lazy(() => import('./layouts/SupportPages').then(module => ({ default: module.SupportPage })))
 const AdminDashboard = lazy(() => import('./features/admin/AdminPages').then(module => ({ default: module.AdminDashboard })))
-const AdminCapabilityPage = lazy(() => import('./features/admin/AdminPages').then(module => ({ default: module.AdminCapabilityPage })))
 const SettingsPage = lazy(() => import('./features/admin/SettingsPage').then(module => ({ default: module.SettingsPage })))
 const SubscriptionManagement = lazy(() => import('./features/admin/billing/SubscriptionManagement').then(module => ({ default: module.SubscriptionManagement })))
 const TransactionManagement = lazy(() => import('./features/admin/billing/TransactionManagement').then(module => ({ default: module.TransactionManagement })))
@@ -43,6 +43,7 @@ const UserManager = lazy(() => import('./features/admin/management/UserManager')
 const MediaLibraryPage = lazy(() => import('./features/media/library/MediaLibraryPage').then(module => ({ default: module.MediaLibraryPage })))
 const MovieManager = lazy(() => import('./features/admin/content/MovieManager').then(module => ({ default: module.MovieManager })))
 const TmdbImport = lazy(() => import('./features/admin/content/TmdbImport').then(module => ({ default: module.TmdbImport })))
+const TmdbSeriesImport = lazy(() => import('./features/admin/content/TmdbSeriesImport').then(module => ({ default: module.TmdbSeriesImport })))
 const MovieForm = lazy(() => import('./features/admin/content/MovieForm').then(module => ({ default: module.MovieForm })))
 const MovieDetail = lazy(() => import('./features/admin/content/MovieDetail').then(module => ({ default: module.MovieDetail })))
 const HelpPage = lazy(() => import('./features/support/HelpPage').then(module => ({ default: module.HelpPage })))
@@ -92,6 +93,9 @@ function Credits() {
 }
 
 function Profiles({ account, onUpdate }: { account: Account; onUpdate: (value: Account) => void }) {
+  const { profile: viewing, selectProfile } = useViewingProfile(account)
+  const navigate = useNavigate()
+  function watch(id: string) { selectProfile(id); navigate('/') }
   const [name, setName] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
@@ -109,13 +113,13 @@ function Profiles({ account, onUpdate }: { account: Account; onUpdate: (value: A
   function remove(profile: Profile) {
     void action.run(async () => { await identity.deleteProfile(profile.id); setDeleting(null); await reload() })
   }
-  return <Page tag="YOUR SPACE" title="Who's watching?" subtitle="Create up to three profiles for this account.">
+  return <Page tag="YOUR SPACE" title="Who's watching?" subtitle="Choose a profile to start watching. You can create up to three profiles for this account.">
     <div className={styles.profileList}>{account.profiles.map((profile, index) => <div className={styles.profile} key={profile.id}>
       <span className={styles.avatar}>{index + 1}</span><div className={styles.profileName}>
       {editing === profile.id ? <form className={styles.inline} onSubmit={event => rename(event, profile)}>
         <input aria-label="Profile name" name="name" defaultValue={profile.name} required maxLength={200} />
         <button disabled={action.busy}>Save</button><button type="button" onClick={() => setEditing(null)}>Cancel</button>
-      </form> : <><strong>{profile.name}</strong><small>Viewing profile</small></>}</div>
+      </form> : <button type="button" className={styles.profileChoice} disabled={action.busy} aria-label={`Watch as ${profile.name}`} onClick={() => watch(profile.id)}><strong>{profile.name}</strong><small>{viewing?.id === profile.id ? 'Current profile · Start watching' : 'Start watching with this profile'}</small></button>}</div>
       {editing !== profile.id && <div className={styles.inline}><button onClick={() => { setEditing(profile.id); setDeleting(null) }}>Rename</button>
         {account.profiles.length > 1 && <button aria-label={`Delete ${profile.name}`} onClick={() => setDeleting(profile.id)}><Trash2 size={17} /></button>}</div>}
       {deleting === profile.id && <div className={styles.confirm}><span>Delete {profile.name}?</span><button disabled={action.busy} onClick={() => remove(profile)}>Delete</button><button onClick={() => setDeleting(null)}>Cancel</button></div>}
@@ -177,6 +181,7 @@ function Shell() {
       <Route path="/admin/movies" element={<MovieManager />} />
       <Route path="/admin/movies/new" element={<MovieForm />} />
       <Route path="/admin/movies/import" element={<TmdbImport />} />
+      <Route path="/admin/tv/import" element={<TmdbSeriesImport />} />
       <Route path="/admin/movies/:id" element={<MovieDetail />} />
       <Route path="/admin/movies/:id/edit" element={<MovieForm />} />
       <Route path="/admin/genres" element={<GenreManager />} />
@@ -186,7 +191,8 @@ function Shell() {
       <Route path="/admin/subscriptions" element={<SubscriptionManagement />} />
       <Route path="/admin/transactions" element={<TransactionManagement />} />
       <Route path="/admin/settings" element={<SettingsPage />} />
-      {['tv', 'episodes'].map(section => <Route key={section} path={`/admin/${section}`} element={<AdminCapabilityPage section={section} />} />)}
+      <Route path="/admin/tv" element={<MovieManager key="series" mode="series" />} />
+      <Route path="/admin/episodes" element={<MovieManager key="episodes" mode="episodes" />} />
       <Route path="/search" element={<SearchPage key={account?.id || 'guest'} scope={account?.id || 'guest'} />} />
       <Route path="/pricing" element={<Pricing account={account} onSessionExpired={() => setAccount(null)} />} />
       <Route path="/checkout" element={<CheckoutPage account={account} onSessionExpired={() => setAccount(null)} />} />

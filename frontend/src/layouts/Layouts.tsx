@@ -5,6 +5,7 @@ import { Avatar, Button, Dialog, Drawer, IconButton, Spinner } from '../ui'
 import { catalog, type Genre } from '../services/catalog'
 import type { Account } from '../services/identity'
 import s from './Layouts.module.css'
+import { useViewingProfile } from '../features/profiles/useViewingProfile'
 
 const AdminShell = lazy(() => import('../features/admin/AdminShell').then(module => ({ default: module.AdminShell })))
 const SearchOverlay = lazy(() => import('../features/search/SearchOverlay').then(module => ({ default: module.SearchOverlay })))
@@ -23,9 +24,10 @@ function Genres() {
   return <details ref={root} className={s.dropdown} onToggle={event => { if (event.currentTarget.open) void load() }} onKeyDown={event => { if (event.key === 'Escape') { root.current?.removeAttribute('open'); root.current?.querySelector('summary')?.focus() } }}><summary>Genres <ChevronDown size={14} aria-hidden="true" /></summary><div className={s.dropdownPanel}><Link to="/genres">All genres</Link>{loading && <p role="status">Loading genres…</p>}{failed && <Button variant="ghost" onClick={() => void load()}>Retry loading genres</Button>}{genres.map(genre => <Link key={genre.id} to={`/browse?genre=${encodeURIComponent(genre.id)}`}>{genre.name}</Link>)}</div></details>
 }
 function AccountMenu({ account }: { account: Account }) {
+  const { profile } = useViewingProfile(account)
   const root = useRef<HTMLDetailsElement>(null); const location = useLocation()
   useEffect(() => { root.current?.removeAttribute('open') }, [location.key])
-  return <details className={s.dropdown} ref={root} onKeyDown={event => { if (event.key === 'Escape') { root.current?.removeAttribute('open'); root.current?.querySelector('summary')?.focus() } }}><summary aria-label="Account menu"><Avatar name={account.profiles[0]?.name || account.email} size="sm" /><ChevronDown size={14} aria-hidden="true" /></summary><div className={s.dropdownPanel}><span className={s.accountEmail}>{account.email}</span><Link to="/profiles">Profiles</Link><Link to="/continue-watching">Continue watching</Link><Link to="/watch-history">Watch history</Link><Link to="/subscription">Subscription</Link><Link to="/settings">Account settings</Link>{account.role === 'ADMIN' && <Link to="/admin">Admin dashboard</Link>}</div></details>
+  return <details className={s.dropdown} ref={root} onKeyDown={event => { if (event.key === 'Escape') { root.current?.removeAttribute('open'); root.current?.querySelector('summary')?.focus() } }}><summary aria-label="Account menu"><Avatar name={profile?.name || account.email} size="sm" /><ChevronDown size={14} aria-hidden="true" /></summary><div className={s.dropdownPanel}><span className={s.accountEmail}>{account.email}</span><Link to="/profiles">Profiles</Link><Link to="/continue-watching">Continue watching</Link><Link to="/watch-history">Watch history</Link><Link to="/subscription">Subscription</Link><Link to="/settings">Account settings</Link>{account.role === 'ADMIN' && <Link to="/admin">Admin dashboard</Link>}</div></details>
 }
 function Footer() {
   return <footer className={s.footer}><div className={s.footerGrid}><div><Brand /><p>A home for memorable films and the people who love them.</p><p className={s.muted}>Sandbox memberships. A portfolio streaming experience.</p></div><div><h2>Explore</h2><Link to="/movies">Movies</Link><Link to="/tv">TV Series</Link><Link to="/genres">Movie categories</Link><Link to="/browse">Discover</Link></div><div><h2>Support</h2><Link to="/help">Help center</Link><Link to="/faq">FAQ</Link><Link to="/terms">Terms of service</Link><Link to="/privacy">Privacy policy</Link><Link to="/cookies">Cookies &amp; storage</Link></div><div><h2>About the platform</h2><Link to="/credits">Credits</Link><Link to="/social">Social channels</Link><Link to="/pricing">Membership plans</Link></div></div><div className={s.copyright}>© {new Date().getFullYear()} Movie Platform. All rights reserved.</div></footer>
