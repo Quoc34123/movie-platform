@@ -26,7 +26,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
-it('discovers recent films and curated lists from home and opens movie detail safely', async () => {
+it('discovers recent films from home and opens movie detail safely', async () => {
   render(<App />)
   // Wait for the async catalog response with a cheap text query before scanning the hero's roles.
   await screen.findByText('Interstellar', { selector: 'h1' })
@@ -38,9 +38,9 @@ it('discovers recent films and curated lists from home and opens movie detail sa
   expect(screen.getByText(/2014/)).toBeInTheDocument()
 })
 
-it('opens a curated list from home', async () => {
+it('opens a curated list directly', async () => {
+  window.history.replaceState(null, '', '/lists/space')
   render(<App />)
-  await userEvent.click(await screen.findByRole('link', { name: /Space stories/i }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Space stories' })).toBeInTheDocument()
   expect(await screen.findByRole('link', { name: 'Interstellar' })).toBeInTheDocument()
 })

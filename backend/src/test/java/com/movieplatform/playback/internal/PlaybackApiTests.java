@@ -215,6 +215,25 @@ class PlaybackApiTests {
         authorize(cookie(trailer),403);
         mvc.perform(post(ROOT+"/"+id+"/renew").with(csrf()).header("Authorization","Bearer "+bearer)).andExpect(status().isNotFound());
     }
+    @Test void qualifiedViewsRequireAcceptedFullProgressAndCannotBeInflatedByRestartsOrOldWriters() throws Exception {
+        var binding=json.readTree(start(bearer).getContentAsString());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_qualified_views WHERE profile_id=?",Long.class,profile)).isZero();
+        progress(binding,1,900,3600,204); // seeking/resuming at minute 15 is not fifteen minutes watched
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_qualified_views WHERE profile_id=?",Long.class,profile)).isZero();
+        jdbc.update("UPDATE activity_watch_progress SET view_seconds=20,view_position_seconds=900,view_observed_at=clock_timestamp()-INTERVAL '10 seconds' WHERE profile_id=? AND movie_id=?",profile,movie);
+        progress(binding,2,910,3600,204);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_qualified_views WHERE profile_id=?",Long.class,profile)).isEqualTo(1);
+        var before=jdbc.queryForMap("SELECT * FROM activity_watch_progress WHERE profile_id=? AND movie_id=?",profile,movie);
+        progress(binding,2,950,3600,204);
+        assertThat(jdbc.queryForMap("SELECT * FROM activity_watch_progress WHERE profile_id=? AND movie_id=?",profile,movie)).isEqualTo(before);
+        var current=json.readTree(start(bearer).getContentAsString());
+        assertThat(jdbc.queryForObject("SELECT view_seconds FROM activity_watch_progress WHERE profile_id=? AND movie_id=?",Double.class,profile,movie)).isZero();
+        progress(binding,3,950,3600,409);
+        progress(current,1,910,3600,204);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_qualified_views WHERE profile_id=?",Long.class,profile)).isEqualTo(1);
+        mvc.perform(delete("/api/v1/profiles/"+profile+"/watch-history").with(csrf()).header("Authorization","Bearer "+bearer)).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_qualified_views WHERE profile_id=?",Long.class,profile)).isEqualTo(1);
+    }
     @Test void progressAcceptsBackwardSeekButIgnoresDuplicateAndStaleSequences() throws Exception {
         var binding=json.readTree(start(bearer).getContentAsString());
         progress(binding,1,70,100,204); progress(binding,3,20,100,204);

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Uses the existing real database/login fixture and security chain. */
 class LibraryApiTests extends MyListApiTests {
+    @org.springframework.beans.factory.annotation.Autowired QualifiedViews qualifiedViews;
     String history(UUID id) { return "/api/v1/profiles/"+id+"/watch-history"; }
     String continuing() { return "/api/v1/profiles/"+profile+"/continue-watching"; }
     void checkpoint(UUID id, boolean completed) {
@@ -69,7 +70,7 @@ class LibraryApiTests extends MyListApiTests {
         UUID asset=jdbc.queryForObject("SELECT asset_id FROM activity_watch_progress WHERE profile_id=?",UUID.class,profile);
         org.mockito.Mockito.when(access.authorize(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any()))
             .thenReturn(new com.movieplatform.playback.PlaybackProgressAccess.ProgressSource(asset,"test/master.m3u8"));
-        var store=new WatchProgressStore(jdbc,profiles,ids->java.util.List.of(new com.movieplatform.catalog.PublishedMovie(movie,"Sintel",2010)),access);
+        var store=new WatchProgressStore(jdbc,profiles,ids->java.util.List.of(new com.movieplatform.catalog.PublishedMovie(movie,"Sintel",2010)),access,qualifiedViews);
         new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(tx->{
             var row=store.read(owner,profile,movie);
             var input=new ProgressInput(row.sessionId(),row.writeEpoch(),java.math.BigDecimal.ONE,40.0,100.0);

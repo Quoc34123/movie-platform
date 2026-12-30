@@ -3,8 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Check, Grid2X2, List, Plus, SlidersHorizontal } from 'lucide-react'
 import { identity, type Account } from '../../services/identity'
 import { useViewingProfile } from '../profiles/useViewingProfile'
-import { Badge, Button, Dialog, Drawer, EmptyState, ErrorState, IconButton, Select, Spinner } from '../../ui'
-import { Artwork } from '../home/HomeRail'
+import { Badge, Button, Dialog, Drawer, EmptyState, ErrorState, IconButton, Spinner } from '../../ui'
 import type { GenreArtwork, HomeMovie } from '../home/homeModel'
 import { ActiveFilterChips, ContentFilter, GenreCard, MovieCard, MovieGrid, SortDropdown } from './DiscoveryComponents'
 import { discover, filterKeys, readFilters, readSort, type DiscoveryMovie } from './discoveryModel'
@@ -31,10 +30,9 @@ export function DiscoveryExperience({ mode, account, restoring = false, demo = f
   useLayoutEffect(() => { latestParams.current = params }, [params])
   const view = params.get('view') === 'list' ? 'list' : 'grid'; const kind = mode === 'movies' ? 'movie' : mode === 'tv' ? 'series' : undefined
   const [drawer, setDrawer] = useState(false); const [preview, setPreview] = useState<HomeMovie | null>(null)
-  const { profile, selectProfile: setSelection } = useViewingProfile(account)
+  const { profile } = useViewingProfile(account)
   const results = discover(items, filters, sort, kind)
-  const category = genres.find(genre => genre.id === filters.genre)
-  const [title, description, eyebrow] = copy[mode]
+  const [title, description] = copy[mode]
   function change(edit: (next: URLSearchParams) => void) { const next = new URLSearchParams(latestParams.current); edit(next); latestParams.current = next; setParams(next) }
   function update(key: string, value: string) { change(next => { if (value) next.set(key, value); else next.delete(key) }) }
   function clear() { change(next => { filterKeys.forEach(key => next.delete(key)) }) }
@@ -43,11 +41,9 @@ export function DiscoveryExperience({ mode, account, restoring = false, demo = f
     {demo && <div className={s.preview}><Badge tone="warning">Development preview</Badge><span>Fictional titles and metadata. No real playback or account changes.</span><Link to={mode === 'discover' ? '/browse' : `/${mode}`}>Exit preview</Link></div>}
     <nav className={s.sectionNav} aria-label="Browse content">{[['/browse', 'Discover', 'discover'], ['/movies', 'Movies', 'movies'], ['/tv', 'TV Series', 'tv'], ['/genres', 'Genres', 'genres']].map(([path, label, value]) => <Link key={path} aria-current={mode === value ? 'page' : undefined} to={`${path}${demo ? '?preview=cinema' : ''}`}>{label}</Link>)}</nav>
     <header className={s.heading}><span className={s.eyebrow}>YOUR NEXT GREAT STORY</span><h1>{title}</h1><p>{description}</p></header>
-    <section className={s.banner} aria-label="Featured category"><Artwork src={category?.artwork || (demo ? items.find(movie => !kind || movie.kind === kind)?.backdrop : undefined)} title={category?.name || title} /><div className={s.bannerShade} /><div><span className={s.eyebrow}>{eyebrow}</span><h2>{category?.name || (mode === 'tv' ? 'Stories worth staying in for.' : 'Find your kind of cinema.')}</h2><p>{category?.description || 'New perspectives. Unforgettable characters. Explore at your own pace.'}</p><a href="#catalog-results">Explore the collection <span aria-hidden="true">↗</span></a></div></section>
     {mode === 'genres' && !filters.genre && genres.length > 0 && <section className={s.genreGrid} aria-label="Choose a genre">{genres.map(genre => <GenreCard key={genre.id} genre={genre} preview={demo} />)}</section>}
     {genreError && <ErrorState title="Could not load genres" onRetry={retryGenres} />}
     <div className={s.catalog} id="catalog-results"><aside className={s.sidebar} aria-label="Content filters"><h2>Refine your discovery</h2><ContentFilter {...filterProps} /></aside><section className={s.results} aria-label="Discover results">
-      {account && <div className={s.profile}><Select label="Viewing profile" value={profile?.id || ''} disabled={!profile} onChange={event => setSelection(event.target.value)}>{account.profiles.map(profile => <option value={profile.id} key={profile.id}>{profile.name}</option>)}</Select><Link to="/my-list">Open My List</Link></div>}
       <div className={s.toolbar}><div className={s.mobileFilter}><Button variant="secondary" onClick={() => setDrawer(true)}><SlidersHorizontal size={18} />Filters{filterKeys.filter(key => filters[key]).length ? ` (${filterKeys.filter(key => filters[key]).length})` : ''}</Button></div><p role="status" aria-live="polite">{loading && !items.length ? 'Finding your next story…' : `${results.length} ${results.length === 1 ? 'result' : 'results'} · ${items.filter(movie => !kind || movie.kind === kind).length} loaded`}{hasMore && ' · more available'}</p><SortDropdown value={sort} onChange={value => update('sort', value)} demo={demo} /><div className={s.viewControls} role="group" aria-label="Results view"><IconButton variant="secondary" label="Grid view" aria-pressed={view === 'grid'} onClick={() => update('view', '')}><Grid2X2 size={18} /></IconButton><IconButton variant="secondary" label="List view" aria-pressed={view === 'list'} onClick={() => update('view', 'list')}><List size={18} /></IconButton></div></div>
       <ActiveFilterChips filters={filters} genres={genres} remove={key => update(key, '')} clear={clear} />
       {!demo && <p className={s.scope}>Filters and sorting apply to loaded titles. Genre filtering uses the catalog API. Country, language, ratings and popularity require additional catalog data.</p>}

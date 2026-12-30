@@ -1,0 +1,26 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/v1/rankings'
+order: 1000
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Rankings are public, bounded and never cache personal viewing data', () => {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');
+        const data = pm.response.json();
+        pm.expect(Object.keys(data).sort()).to.deep.equal(['popular', 'trending']);
+        [['trending', 10], ['popular', 12]].forEach(([name, cap]) => {
+          pm.expect(data[name]).to.be.an('array');
+          pm.expect(data[name].length).to.be.at.most(cap);
+          pm.expect(new Set(data[name].map(movie => movie.id)).size).to.equal(data[name].length);
+          data[name].forEach(movie => {
+            pm.expect(movie.published).to.equal(true);
+            pm.expect(movie.contentType).to.be.oneOf(name === 'popular' ? ['MOVIE'] : ['MOVIE', 'SERIES']);
+            pm.expect(movie).not.to.have.property('profileId');
+            pm.expect(movie).not.to.have.property('accountId');
+            pm.expect(movie.title).to.be.a('string');
+            pm.expect(movie.genres).to.be.an('array');
+          });
+        });
+      });

@@ -6136,6 +6136,65 @@
           }
         }
       }
+    },
+    "/api/v1/rankings": {
+      "get": {
+        "operationId": "homeRankings",
+        "summary": "Rank published titles by qualified local viewing",
+        "description": "Trending contains at most 10 published movies or series ranked by qualified views during today and the preceding six UTC dates. Popular contains at most 12 published MOVIE titles ranked by lifetime qualified views. One view requires 30 seconds of conservative checkpoint evidence during authorized FULL playback, deduplicated by profile/title/UTC date; episode views belong to their published parent series. Trailers and zero-view titles are excluded. Counts start at deployment with no historical backfill. Equal counts sort by ascending title UUID. Reads are anonymous and no-store; profile/account identifiers and individual viewing records are never returned.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Ranked movie cards; empty arrays until qualified views accumulate",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "trending",
+                    "popular"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "trending": {
+                      "type": "array",
+                      "maxItems": 10,
+                      "items": {
+                        "$ref": "#/components/schemas/Movie"
+                      }
+                    },
+                    "popular": {
+                      "type": "array",
+                      "maxItems": 12,
+                      "items": {
+                        "$ref": "#/components/schemas/Movie"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "trending": [],
+                  "popular": []
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "components": {

@@ -241,6 +241,18 @@ class CatalogStore implements com.movieplatform.catalog.CatalogMovies, com.movie
         return new MoviePage(items, more ? items.getLast().id() : null);
     }
 
+    List<CatalogMovie> rankingCards(List<UUID> ids) {
+        if(ids==null || ids.size()>50) throw new IllegalArgumentException("Ranking card lookup is bounded to 50 titles");
+        if(ids.isEmpty()) return List.of();
+        String placeholders=String.join(",",Collections.nCopies(ids.size(),"?"));
+        var rows=jdbc.query("""
+            SELECT id,title,synopsis,release_year,published,created_at,tmdb_id,release_date,runtime_minutes,
+                   poster_url,backdrop_url,vote_average,content_type
+            FROM catalog_movies WHERE published AND content_type IN ('MOVIE','SERIES') AND id IN (%s)
+            """.formatted(placeholders),CatalogStore::row,ids.toArray());
+        return hydrate(rows);
+    }
+
     private List<CatalogMovie> hydrate(List<MovieRow> rows) {
         if (rows.isEmpty()) return List.of();
         List<UUID> ids = rows.stream().map(MovieRow::id).toList();

@@ -1,9 +1,11 @@
 import { LoginRedirect } from '../auth/AuthRedirect'
 import { useViewingProfile } from '../profiles/useViewingProfile'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Link, NavLink, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Bookmark, Clock3, History, Play, RefreshCw, Trash2 } from 'lucide-react'
 import { type Account } from '../../services/identity'
+import { catalog } from '../../services/catalog'
+import { useDetailResource } from '../movie-detail/useDetailResource'
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, IconButton, Input, ProgressBar, Select, Skeleton, Toast, ToastRegion } from '../../ui'
 import { Artwork } from '../home/HomeRail'
 import { remainingTime, watchHref } from '../home/homeModel'
@@ -68,11 +70,13 @@ function LibraryContent({ profile, profileName, kind }: { profile: string; profi
 }
 
 function LibraryCard({ item, kind, profile, disabled, onRemove }: { item: LibraryEntry; kind: LibraryKind; profile: string; disabled: boolean; onRemove: () => void }) {
+  const loadMovie = useCallback((signal: AbortSignal) => catalog.movie(item.movieId, signal), [item.movieId])
+  const movie = useDetailResource(item.movieId, loadMovie)
   const progress = 'positionSeconds' in item ? item : null
   const finished = !!progress && progressPercent(progress.positionSeconds, progress.durationSeconds) >= 95
   const Heading = kind === 'history' ? 'h3' : 'h2'
   return <article className={`${s.card} ${kind === 'watchlist' ? s.poster : s.landscape}`}>
-    <div className={s.art}><Artwork title={item.title} /><Link to={watchHref(item.movieId, profile)} className={s.play} aria-label={`${progress && !finished ? 'Resume' : 'Play'} ${item.title}`}><Play size={22} fill="currentColor" aria-hidden="true" /></Link>{finished && <span className={s.finished}>Finished</span>}</div>
+    <div className={s.art}><Artwork src={movie.data?.poster || movie.data?.backdrop} title={item.title} /><Link to={watchHref(item.movieId, profile)} className={s.play} aria-label={`${progress && !finished ? 'Resume' : 'Play'} ${item.title}`}><Play size={22} fill="currentColor" aria-hidden="true" /></Link>{finished && <span className={s.finished}>Finished</span>}</div>
     <div className={s.cardBody}><div className={s.cardHeading}><Heading><Link to={`/movies/${item.movieId}?profile=${encodeURIComponent(profile)}`}>{item.title}</Link></Heading><IconButton variant="ghost" label={`Remove ${item.title}`} disabled={disabled} onClick={onRemove}><Trash2 size={18} /></IconButton></div><p className={s.meta}>{item.releaseYear || 'Year unavailable'} · Movie</p>
       {progress ? <><ProgressBar label={`${item.title} progress`} value={progress.positionSeconds} max={progress.durationSeconds} /><div className={s.progressMeta}><span>{durationLabel(progress.positionSeconds)} of {durationLabel(progress.durationSeconds)}</span><span>{finished ? 'Finished' : remainingTime(progress.positionSeconds, progress.durationSeconds)}</span></div><time dateTime={progress.updatedAt}>{new Date(progress.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></> : <time dateTime={entryDate(item)}>Saved {new Date(entryDate(item)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>}
     </div>
