@@ -3,6 +3,7 @@ export type ContentType = 'MOVIE' | 'SERIES' | 'EPISODE'
 export function contentKind(movie: { contentType?: ContentType }): 'movie' | 'series' { return movie.contentType === 'SERIES' ? 'series' : 'movie' }
 export interface Movie { contentType?: ContentType; id: string; title: string; synopsis: string; releaseYear: number | null; genres: Genre[]; createdAt: string; tmdbId?: number | null; releaseDate?: string | null; runtimeMinutes?: number | null; poster?: string | null; backdrop?: string | null; rating?: { value: number; source: 'TMDB' | 'Platform' | 'IMDb' | 'Demo' } | null }
 export interface Page<T> { items: T[]; nextCursor: string | null }
+export interface HomeRankings { trending: Movie[]; popular: Movie[] }
 export interface FilmList { id: string; slug: string; name: string; description: string | null }
 export interface FilmListDetail extends FilmList { movies: Movie[] }
 
@@ -38,7 +39,14 @@ function pageQuery(before?: string | null, genre?: string, contentType?: 'MOVIE'
   return params
 }
 
+async function readRankings(signal: AbortSignal): Promise<HomeRankings> {
+  const data = await readCatalog<HomeRankings>('rankings', signal)
+  if (!data || !Array.isArray(data.trending) || !Array.isArray(data.popular)) throw new CatalogError(502)
+  return data
+}
+
 export const catalog = {
+  rankings: readRankings,
   movies: (signal: AbortSignal, before?: string | null, genre?: string, contentType?: 'MOVIE' | 'SERIES') => readCatalog<Page<Movie>>(`movies?${pageQuery(before, genre, contentType)}`, signal),
   search: (q: string, signal: AbortSignal, before?: string | null) => {
     const params = new URLSearchParams({ q }); params.set('limit', '20')

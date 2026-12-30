@@ -29,8 +29,9 @@ class WatchProgressStore {
     private final IdentityProfiles profiles;
     private final PublishedMovies movies;
     private final PlaybackProgressAccess playback;
-    WatchProgressStore(JdbcTemplate jdbc,IdentityProfiles profiles,PublishedMovies movies,PlaybackProgressAccess playback) {
-        this.jdbc=jdbc; this.profiles=profiles; this.movies=movies; this.playback=playback;
+    private final QualifiedViews views;
+    WatchProgressStore(JdbcTemplate jdbc,IdentityProfiles profiles,PublishedMovies movies,PlaybackProgressAccess playback,QualifiedViews views) {
+        this.jdbc=jdbc; this.profiles=profiles; this.movies=movies; this.playback=playback; this.views=views;
     }
     @EventListener
     @Transactional(propagation=Propagation.MANDATORY)
@@ -46,6 +47,11 @@ class WatchProgressStore {
             updated_at=CASE WHEN activity_watch_progress.asset_id=excluded.asset_id AND activity_watch_progress.manifest_key=excluded.manifest_key THEN activity_watch_progress.updated_at ELSE clock_timestamp() END,
             asset_id=excluded.asset_id,manifest_key=excluded.manifest_key,session_id=excluded.session_id,write_epoch=excluded.write_epoch,last_sequence=0
             """,event.profileId(),event.movieId(),event.assetId(),event.manifestKey(),event.sessionId(),event.writeEpoch());
+        jdbc.update("""
+            UPDATE activity_watch_progress SET view_position_seconds=position_seconds,view_observed_at=clock_timestamp(),
+                view_seconds=0,view_day=(clock_timestamp() AT TIME ZONE 'UTC')::date,view_recorded=false
+            WHERE profile_id=? AND movie_id=?
+            """,event.profileId(),event.movieId());
     }
     WatchProgress read(UUID account,UUID profile,UUID movie) {
         profiles.lockOwned(account,profile);
@@ -67,10 +73,11 @@ class WatchProgressStore {
                 (rs,n)->rs.getObject("asset_id",UUID.class).equals(source.assetId()) && rs.getString("manifest_key").equals(source.manifestKey())
                         && rs.getObject("session_id",UUID.class).equals(input.sessionId()) && rs.getObject("write_epoch",UUID.class).equals(input.writeEpoch()),profile,movie);
         if(binding.isEmpty() || !binding.getFirst()) throw new WatchProgressProblem(409);
-        jdbc.update("""
+        int accepted=jdbc.update("""
             UPDATE activity_watch_progress SET position_seconds=?,duration_seconds=?,completed=?,last_sequence=?,updated_at=clock_timestamp(),continue_hidden=false
             WHERE profile_id=? AND movie_id=? AND write_epoch=? AND last_sequence<?
             """,input.positionSeconds(),input.durationSeconds(),input.positionSeconds()>=input.durationSeconds()*0.95,sequence,profile,movie,input.writeEpoch(),sequence);
+        if(accepted==1) views.accepted(profile,movie);
     }
     ContinuePage page(UUID account,UUID profile,int limit,String before) {
         return page(account,profile,limit,before,false);

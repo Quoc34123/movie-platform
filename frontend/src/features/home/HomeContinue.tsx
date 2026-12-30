@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Play } from 'lucide-react'
 import { identity, type Profile } from '../../services/identity'
+import { catalog } from '../../services/catalog'
+import { series } from '../../services/series'
+import { useDetailResource } from '../movie-detail/useDetailResource'
 import type { ContinueMovie } from '../../services/activity'
 import { ProgressBar } from '../../ui'
 import { Artwork, HomeRail, RetryFeed } from './HomeRail'
@@ -10,7 +13,26 @@ import s from './HomePage.module.css'
 
 export interface HomeProgress extends ContinueMovie { artwork?: string }
 function ProgressCards({ items, movies, profile, onDemo }: { items: HomeProgress[]; movies: HomeMovie[]; profile?: Profile; onDemo?: () => void }) {
-  return <>{items.map(item => <article className={s.continueCard} key={item.movieId}><div className={s.continueArt}><Artwork src={item.artwork || movies.find(movie => movie.id === item.movieId)?.backdrop} title={item.title} /><span className={s.continueShade} />{onDemo ? <button type="button" onClick={onDemo} className={s.resumeLink} aria-label={`Resume ${item.title}`}><Play size={24} fill="currentColor" /></button> : <Link className={s.resumeLink} to={watchHref(item.movieId, profile?.id)} aria-label={`Resume ${item.title}`}><Play size={24} fill="currentColor" /></Link>}<span className={s.remaining}>{remainingTime(item.positionSeconds, item.durationSeconds)}</span></div><ProgressBar label={`${item.title} progress`} value={item.positionSeconds} max={item.durationSeconds} /><h3>{item.title}</h3><p>{item.releaseYear || 'Film'} · {profile?.name || 'Preview profile'}</p></article>)}</>
+  return <>{items.map(item => <ProgressCard key={item.movieId} item={item} movies={movies} profile={profile} onDemo={onDemo} />)}</>
+}
+function ProgressCard({ item, movies, profile, onDemo }: { item: HomeProgress; movies: HomeMovie[]; profile?: Profile; onDemo?: () => void }) {
+  const listed = movies.find(movie => movie.id === item.movieId)
+  const provided = item.artwork || listed?.backdrop || listed?.poster
+  const loadArtwork = useCallback(async (signal: AbortSignal) => {
+    const movie = await catalog.movie(item.movieId, signal)
+    if (movie.backdrop) return movie.backdrop
+    if (movie.contentType === 'EPISODE') {
+      try {
+        const context = await series.context(item.movieId, signal)
+        return context.series.backdrop || movie.poster || context.series.poster
+      } catch (error) {
+        if (signal.aborted) throw error
+      }
+    }
+    return movie.poster
+  }, [item.movieId])
+  const artwork = useDetailResource(item.movieId, provided || onDemo ? null : loadArtwork)
+  return <article className={s.continueCard} ><div className={s.continueArt}><Artwork src={provided || artwork.data} title={item.title} /><span className={s.continueShade} />{onDemo ? <button type="button" onClick={onDemo} className={s.resumeLink} aria-label={`Resume ${item.title}`}><Play size={24} fill="currentColor" /></button> : <Link className={s.resumeLink} to={watchHref(item.movieId, profile?.id)} aria-label={`Resume ${item.title}`}><Play size={24} fill="currentColor" /></Link>}<span className={s.remaining}>{remainingTime(item.positionSeconds, item.durationSeconds)}</span></div><ProgressBar label={`${item.title} progress`} value={item.positionSeconds} max={item.durationSeconds} /><h3>{item.title}</h3><p>{item.releaseYear || 'Film'} · {profile?.name || 'Preview profile'}</p></article>
 }
 function LiveProgress({ profile, movies }: { profile: Profile; movies: HomeMovie[] }) {
   const [state, setState] = useState<{ items: HomeProgress[]; loading: boolean; error: boolean }>({ items: [], loading: true, error: false }); const [attempt, setAttempt] = useState(0)

@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { LibraryPage } from './LibraryPage'
 import { identity } from '../../services/identity'
+import { catalog } from '../../services/catalog'
 
 const account = { id: 'a', email: 'a@example.test', role: 'VIEWER' as const, emailVerified: true, profiles: [{ id: 'p1', name: 'Main' }, { id: 'p2', name: 'Family' }] }
 const saved = { movieId: 'm1', title: 'The Quiet Signal', releaseYear: 2026, savedAt: '2026-12-12T12:00:00Z' }
 const progress = { movieId: 'm1', title: 'The Quiet Signal', releaseYear: 2026, positionSeconds: 600, durationSeconds: 3600, updatedAt: new Date().toISOString() }
 beforeEach(() => {
   sessionStorage.clear()
+  vi.spyOn(catalog, 'movie').mockResolvedValue({ id: 'm1', title: 'The Quiet Signal', synopsis: '', releaseYear: 2026, genres: [], createdAt: '2026-12-12T12:00:00Z', poster: '/posters/quiet.jpg', backdrop: '/backdrops/quiet.jpg' })
   vi.spyOn(identity, 'myList').mockResolvedValue({ items: [saved], nextCursor: null })
   vi.spyOn(identity, 'continueWatching').mockResolvedValue({ items: [progress], nextCursor: null })
   vi.spyOn(identity, 'watchHistory').mockResolvedValue({ items: [progress], nextCursor: null })
@@ -20,6 +22,30 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 function mount(kind: 'watchlist' | 'continue' | 'history' = 'watchlist') { render(<MemoryRouter><LibraryPage kind={kind} account={account} /></MemoryRouter>) }
+
+it.each(['watchlist', 'continue', 'history'] as const)('shows catalog artwork on %s cards', async kind => {
+  mount(kind)
+  const card = (await screen.findByRole('heading', { name: saved.title })).closest('article')!
+  await waitFor(() => expect(card.querySelector('img')).toHaveAttribute('src', '/posters/quiet.jpg'))
+  fireEvent.load(card.querySelector('img')!)
+  expect(card).not.toHaveTextContent('Artwork unavailable')
+})
+
+it('uses the backdrop when a saved film has no poster', async () => {
+  vi.mocked(catalog.movie).mockResolvedValue({ id: 'm1', title: saved.title, synopsis: '', releaseYear: 2026, genres: [], createdAt: saved.savedAt, poster: null, backdrop: '/backdrops/quiet.jpg' })
+  mount()
+  const card = (await screen.findByRole('heading', { name: saved.title })).closest('article')!
+  await waitFor(() => expect(card.querySelector('img')).toHaveAttribute('src', '/backdrops/quiet.jpg'))
+})
+
+it('keeps saved films usable when their catalog artwork cannot be loaded', async () => {
+  vi.mocked(catalog.movie).mockRejectedValue(new Error('offline'))
+  mount()
+  const card = (await screen.findByRole('heading', { name: saved.title })).closest('article')!
+  expect(card).toHaveTextContent('Artwork unavailable')
+  expect(screen.getByRole('link', { name: 'Play The Quiet Signal' })).toHaveAttribute('href', '/watch/m1?profile=p1')
+  expect(screen.getByRole('button', { name: 'Remove The Quiet Signal' })).toBeEnabled()
+})
 
 it('removes optimistically and restores a failed removal', async () => {
   let reject!: (error: Error) => void

@@ -3,6 +3,12 @@ import { catalog } from './catalog'
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('rejects malformed ranking payloads so they cannot crash the home page', async () => {
+  vi.stubGlobal('location', new URL('https://movies.example.com'))
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: [], nextCursor: null }))))
+  await expect(catalog.rankings(new AbortController().signal)).rejects.toMatchObject({ status: 502 })
+})
+
 it('loads public films through ngrok without sending account cookies', async () => {
   vi.stubGlobal('location', new URL('https://disloyal-victory-sphere.ngrok-free.dev'))
   const fetcher = vi.fn(async (_url: string, init: RequestInit) =>

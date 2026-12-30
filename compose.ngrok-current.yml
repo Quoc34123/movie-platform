@@ -1,0 +1,13 @@
+# Reuse this checkout's existing database and media volumes for an HTTPS demo.
+# docker compose --env-file .env.ngrok.local -p feature-project-setup
+#   -f docker-compose.yml -f compose.ngrok-current.yml up -d --no-build
+services:
+  web:
+    ports: !override
+      - '127.0.0.1:${MOVIE_HTTP_PORT:-8080}:8080'
+      - '127.0.0.1:${MOVIE_TUNNEL_PORT:-8083}:8080'
+      - '[::1]:${MOVIE_TUNNEL_PORT:-8083}:8080'
+    volumes: !override
+      - ./infrastructure/nginx/tunnel.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
